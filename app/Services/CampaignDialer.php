@@ -195,6 +195,12 @@ class CampaignDialer
     {
         $free = $this->freeAgents($campaign, $members);
         $inFlight = $this->inFlight($campaign);
+
+        // Never place more calls than free agents can take.
+        if ($free <= 0 || $inFlight >= $free) {
+            return 0;
+        }
+
         $lines = (int) floor($free * $this->effectiveRatio($campaign)) - $inFlight;
 
         if ($campaign->max_lines !== null) {

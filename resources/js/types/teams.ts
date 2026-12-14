@@ -10,6 +10,7 @@ export type Team = {
     isCurrent?: boolean;
     /** internal = extensions + video meetings only (no call-center screens). */
     usageMode?: 'call_center' | 'internal';
+    crmEnabled?: boolean;
 };
 
 export type TeamMember = {

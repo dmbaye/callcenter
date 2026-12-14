@@ -2,12 +2,15 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\Campaign;
+use App\Models\CrmRecord;
 use App\Models\Team;
 use App\Models\User;
 use App\Services\AgentStates;
 use App\Services\AsteriskAmi;
 use App\Services\AsteriskQueueMembers;
 use App\Services\CallStats;
+use App\Services\Crm\CrmRecordService;
 use App\Services\TeamAgents;
 use Carbon\Carbon;
 use Illuminate\Http\JsonResponse;
@@ -73,7 +76,17 @@ class SupervisorMonitoringController extends Controller
     private function snapshot(Team $team): array
     {
         $agents = $this->teamAgents->for($team);
-        $teamQueues = $team->callQueues()->orderBy('name')->get(['name', 'asterisk_name']);
+        $outboundCampaignQueueIds = Campaign::query()
+            ->where('team_id', $team->id)
+            ->where('kind', Campaign::KIND_OUTBOUND)
+            ->whereNotNull('call_queue_id')
+            ->pluck('call_queue_id')
+            ->all();
+
+        $teamQueues = $team->callQueues()
+            ->when($outboundCampaignQueueIds !== [], fn ($q) => $q->whereNotIn('id', $outboundCampaignQueueIds))
+            ->orderBy('name')
+            ->get(['name', 'asterisk_name']);
         $queueLabels = $teamQueues->pluck('name', 'asterisk_name')->all();
         $queueNames = $teamQueues->pluck('asterisk_name')->all();
 
@@ -225,6 +238,26 @@ class SupervisorMonitoringController extends Controller
             report($exception);
         }
 
+        $crmNames = $this->crmNamesForPhones($team, collect($waiting)->pluck('caller')
+            ->merge(collect($agentRows->all())->map(fn (array $a) => $a['call']['caller'] ?? null))
+            ->filter()
+            ->values()
+            ->all());
+
+        $waiting = $waiting->map(function (array $entry) use ($crmNames) {
+            $entry['crm_name'] = $crmNames[$this->normalizePhone($entry['caller'] ?? '')] ?? null;
+
+            return $entry;
+        })->values();
+
+        $agentRows = $agentRows->map(function (array $agent) use ($crmNames) {
+            if (is_array($agent['call'] ?? null)) {
+                $agent['call']['crm_name'] = $crmNames[$this->normalizePhone($agent['call']['caller'] ?? '')] ?? null;
+            }
+
+            return $agent;
+        })->values();
+
         return [
             'live' => $live,
             'agents' => $agentRows->all(),
@@ -356,5 +389,35 @@ class SupervisorMonitoringController extends Controller
         }
 
         return null;
+    }
+
+    /**
+     * @param  list<string>  $phones
+     * @return array<string, string>
+     */
+    private function crmNamesForPhones(Team $team, array $phones): array
+    {
+        $normalized = collect($phones)
+            ->map(fn ($phone) => $this->normalizePhone($phone))
+            ->filter()
+            ->unique()
+            ->values();
+
+        if ($normalized->isEmpty()) {
+            return [];
+        }
+
+        return CrmRecord::query()
+            ->where('team_id', $team->id)
+            ->whereNotNull('primary_phone')
+            ->whereIn('primary_phone', $normalized->all())
+            ->get(['primary_phone', 'display_name'])
+            ->mapWithKeys(fn (CrmRecord $record) => [(string) $record->primary_phone => $record->display_name ?: (string) $record->primary_phone])
+            ->all();
+    }
+
+    private function normalizePhone(mixed $value): string
+    {
+        return (string) (app(CrmRecordService::class)->normalizePhone($value) ?? '');
     }
 }

@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { intlLocale, t } from '@/lib/i18n';
+import { formatDateWith } from '@/lib/format';
+import { t } from '@/lib/i18n';
 import {
     CalendarClock,
     Hourglass,
@@ -188,7 +189,7 @@ const schedule = computed(() => {
         return null;
     }
 
-    const format = new Intl.DateTimeFormat(intlLocale(), {
+    const label = formatDateWith(start, {
         weekday: 'long',
         day: 'numeric',
         month: 'long',
@@ -198,7 +199,7 @@ const schedule = computed(() => {
     const early =
         start.getTime() - Date.now() > (props.joinEarlyMinutes ?? 10) * 60_000;
 
-    return { label: format.format(start), early };
+    return { label, early };
 });
 
 onMounted(start);

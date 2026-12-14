@@ -1,46 +1,21 @@
 <script setup lang="ts">
 import { t } from '@/lib/i18n';
 import { Head, usePage } from '@inertiajs/vue3';
-import {
-    Headphones,
-    Mic,
-    Phone,
-    PhoneIncoming,
-    RefreshCw,
-    UserRound,
-} from '@lucide/vue';
+import { Activity, Clock, Headphones, Mic, Phone, PhoneIncoming, RefreshCw, Search, Signal, UserRound } from '@lucide/vue';
 import axios from 'axios';
-import { computed, onMounted, onUnmounted, ref } from 'vue';
-
+import { computed, onMounted, onUnmounted, ref, watch } from 'vue';
+import Heading from '@/components/Heading.vue';
 import StatCard from '@/components/StatCard.vue';
 import StatusLight from '@/components/StatusLight.vue';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import {
-    Card,
-    CardContent,
-    CardDescription,
-    CardHeader,
-    CardTitle,
-} from '@/components/ui/card';
-import {
-    Table,
-    TableBody,
-    TableCell,
-    TableHead,
-    TableHeader,
-    TableRow,
-} from '@/components/ui/table';
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { Input } from '@/components/ui/input';
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { useLiveMonitoring } from '@/composables/useLiveMonitoring';
 import { listen, whisper } from '@/routes/monitoring';
-import { formatDuration } from '@/lib/format';
-import type {
-    MonitoringSummary,
-    QueueSummary,
-    ServiceLevelSummary,
-    SupervisorAgent,
-    WaitingCall,
-} from '@/types';
+import { formatDateWith, formatDuration } from '@/lib/format';
+import type { MonitoringSummary, QueueSummary, ServiceLevelSummary, SupervisorAgent, WaitingCall } from '@/types';
 
 const props = defineProps<{
     agents: SupervisorAgent[];
@@ -52,511 +27,329 @@ const props = defineProps<{
     amiAvailable: boolean;
 }>();
 
-/** Green at or above the team target, amber within 10 points, red below. */
-function serviceLevelTone(
-    percent: number | null,
-): 'default' | 'good' | 'warn' | 'bad' {
+function serviceLevelTone(percent: number | null): 'default' | 'good' | 'warn' | 'bad' {
     const target = snapshot.value.serviceLevel?.target ?? 80;
-
-    if (percent === null) {
-        return 'default';
-    }
-
-    if (percent >= target) {
-        return 'good';
-    }
-
+    if (percent === null) return 'default';
+    if (percent >= target) return 'good';
     return percent >= target - 10 ? 'warn' : 'bad';
 }
 
 const page = usePage();
 const teamSlug = computed(() => page.props.currentTeam?.slug ?? '');
 
-const {
-    snapshot,
-    loading,
-    error: liveError,
-    load,
-    connected,
-} = useLiveMonitoring(props);
+const { snapshot, loading, error: liveError, load, connected } = useLiveMonitoring(props);
 
+const lastSyncedAt = ref<Date | null>(new Date());
 const nowTick = ref(Date.now());
 let tickTimer: number | undefined;
-onMounted(() => {
-    tickTimer = window.setInterval(() => {
-        nowTick.value = Date.now();
-    }, 1000);
-});
-onUnmounted(() => {
-    if (tickTimer) window.clearInterval(tickTimer);
-});
+onMounted(() => { tickTimer = window.setInterval(() => { nowTick.value = Date.now(); }, 1000); });
+onUnmounted(() => { if (tickTimer) window.clearInterval(tickTimer); });
 
-function sinceLastCallSeconds(agent: SupervisorAgent): number | null {
-    if (agent.status === 'busy' || agent.call) {
-        return 0;
-    }
+watch(() => snapshot.value, () => { lastSyncedAt.value = new Date(); }, { deep: false });
 
-    if (!agent.lastCallAt) {
-        return null;
-    }
-
-    return Math.max(0, Math.floor((nowTick.value - new Date(agent.lastCallAt).getTime()) / 1000));
+async function refreshNow() {
+    await load();
+    lastSyncedAt.value = new Date();
 }
 
+function sinceLastCallSeconds(agent: SupervisorAgent): number | null {
+    if (agent.status === 'busy' || agent.call) return 0;
+    if (!agent.lastCallAt) return null;
+    return Math.max(0, Math.floor((nowTick.value - new Date(agent.lastCallAt).getTime()) / 1000));
+}
 function sinceLastCallLabel(agent: SupervisorAgent): string {
     const seconds = sinceLastCallSeconds(agent);
     return seconds === null ? '—' : formatDuration(seconds);
 }
 
-const inCall = computed(() =>
-    snapshot.value.agents.filter((a) => a.status === 'busy'),
-);
-const free = computed(() =>
-    snapshot.value.agents.filter((a) => a.status === 'available'),
-);
-const unavailable = computed(() =>
-    snapshot.value.agents.filter((a) =>
-        ['ringing', 'paused', 'offline'].includes(a.status),
-    ),
-);
+const agentSearch = ref('');
+const agentFilter = ref<'all' | 'available' | 'busy' | 'paused' | 'offline'>('all');
+const queueFilter = ref('all');
+
+const filteredAgentsBase = computed(() => {
+    const q = agentSearch.value.trim().toLowerCase();
+    return snapshot.value.agents.filter((a) => {
+        if (q && !`${a.name} ${a.extension} ${a.queue}`.toLowerCase().includes(q)) return false;
+        return true;
+    });
+});
+
+const inCall = computed(() => filteredAgentsBase.value.filter((a) => a.status === 'busy'));
+const free = computed(() => filteredAgentsBase.value.filter((a) => a.status === 'available' && (agentFilter.value === 'all' || agentFilter.value === 'available')));
+const unavailable = computed(() => filteredAgentsBase.value.filter((a) => {
+    const isUnavailable = ['ringing', 'paused', 'offline'].includes(a.status);
+    if (!isUnavailable) return false;
+    if (agentFilter.value === 'all') return true;
+    if (agentFilter.value === 'paused') return a.status === 'paused';
+    if (agentFilter.value === 'offline') return a.status === 'offline';
+    if (agentFilter.value === 'busy') return false;
+    if (agentFilter.value === 'available') return false;
+    return true;
+}));
+
+const visibleWaiting = computed(() => {
+    return snapshot.value.waiting.filter((call) => queueFilter.value === 'all' || call.queue === queueFilter.value);
+});
+
+const queueNames = computed(() => [...new Set(snapshot.value.waiting.map((c) => c.queue))]);
 
 const waitingTone = computed(() => {
     const { waiting, longest_wait } = snapshot.value.summary;
-
     if (waiting === 0) return 'default';
-
     return longest_wait >= 60 ? 'bad' : 'warn';
 });
 
-const statusLabel = (status: SupervisorAgent['status']) =>
-    ({
-        available: 'Libre',
-        busy: 'En communication',
-        ringing: 'Sonnerie',
-        paused: 'En pause',
-        offline: 'Déconnecté',
-    })[status];
-
-/** Paused agents show the state they chose (Non prêt – Déjeuner, Post-appel…). */
+const statusLabel = (status: SupervisorAgent['status']) => ({ available: t('Disponible'), busy: t('En communication'), ringing: t('Sonnerie'), paused: t('En pause'), offline: t('Déconnecté') })[status];
 const agentLabel = (agent: SupervisorAgent) => {
-    if (agent.status === 'paused') {
-        return agent.stateLabel || statusLabel(agent.status);
-    }
-
-    if (agent.status === 'offline' && agent.state === 'logged_out') {
-        return 'Déconnecté des files';
-    }
-
+    if (agent.status === 'paused') return agent.stateLabel || statusLabel(agent.status);
+    if (agent.status === 'offline' && agent.state === 'logged_out') return t('Déconnecté des files');
     return statusLabel(agent.status);
 };
-
-// Refreshed with each snapshot (live updates or polling), precise enough for "since".
 const timeInState = (agent: SupervisorAgent) => {
-    if (!agent.stateSince || agent.status === 'offline') {
-        return null;
-    }
-
-    return formatDuration(
-        Math.max(
-            0,
-            Math.floor(
-                (Date.now() - new Date(agent.stateSince).getTime()) / 1000,
-            ),
-        ),
-    );
+    if (!agent.stateSince || agent.status === 'offline') return null;
+    return formatDuration(Math.max(0, Math.floor((Date.now() - new Date(agent.stateSince).getTime()) / 1000)));
 };
-
-const statusVariant = (status: SupervisorAgent['status']) =>
-    (
-        ({
-            available: 'positive',
-            busy: 'informative',
-            ringing: 'notice',
-            paused: 'notice',
-            offline: 'neutral',
-        }) as const
-    )[status];
+const statusVariant = (status: SupervisorAgent['status']) => (({ available: 'positive', busy: 'informative', ringing: 'notice', paused: 'notice', offline: 'neutral' }) as const)[status];
 
 const actionAgent = ref<number | null>(null);
 const actionError = ref('');
 const notice = ref('');
-
 const error = computed(() => actionError.value || liveError.value);
 
-const runMonitor = async (
-    agent: SupervisorAgent,
-    mode: 'listen' | 'whisper',
-) => {
+const runMonitor = async (agent: SupervisorAgent, mode: 'listen' | 'whisper') => {
     actionAgent.value = agent.id;
     actionError.value = '';
     notice.value = '';
-
     try {
-        const response = await axios.post<{ message: string }>(
-            (mode === 'listen' ? listen : whisper).url(teamSlug.value),
-            { agent: agent.id },
-            { headers: { Accept: 'application/json' } },
-        );
+        const response = await axios.post<{ message: string }>((mode === 'listen' ? listen : whisper).url(teamSlug.value), { agent: agent.id }, { headers: { Accept: 'application/json' } });
         notice.value = response.data.message;
     } catch (e: any) {
-        actionError.value =
-            e?.response?.data?.message ??
-            'Impossible de démarrer la surveillance.';
+        actionError.value = e?.response?.data?.message ?? t('Impossible de démarrer la surveillance.');
     } finally {
         actionAgent.value = null;
     }
 };
+
+const kpiCards = computed(() => {
+    const s = snapshot.value;
+    const cards = [] as { label: string; value: string | number; delta?: string; trend?: 'up' | 'down' | 'neutral'; tone?: any }[];
+    if (s.serviceLevel) {
+        cards.push({
+            label: t('Niveau de service'),
+            value: s.serviceLevel.percent === null ? '—' : `${s.serviceLevel.percent} %`,
+            delta: t('Objectif : :target %', { target: s.serviceLevel.target }),
+            trend: s.serviceLevel.percent !== null && s.serviceLevel.percent >= s.serviceLevel.target ? 'up' : 'down',
+            tone: serviceLevelTone(s.serviceLevel.percent),
+        });
+    }
+    cards.push({ label: t('Appels en attente'), value: s.summary.waiting, delta: t('Plus longue attente : :v', { v: formatDuration(s.summary.longest_wait) }), trend: s.summary.waiting === 0 ? 'up' : 'down', tone: waitingTone.value });
+    cards.push({ label: t('Agents disponibles'), value: s.summary.free, delta: t('Sur :total agent(s)', { total: s.summary.agents }), trend: s.summary.free > 0 ? 'up' : 'down', tone: s.summary.free > 0 ? 'good' : 'default' });
+    cards.push({ label: t('Appels actifs'), value: s.summary.in_call, delta: t(':ringing en sonnerie', { ringing: s.summary.ringing }), trend: 'neutral', tone: s.summary.in_call > 0 ? 'info' : 'default' });
+    return cards;
+});
+
+const queueStats = computed(() => {
+    const waiting = visibleWaiting.value;
+    return {
+        total: waiting.length,
+        avg: waiting.length ? Math.round(waiting.reduce((sum, c) => sum + c.wait, 0) / waiting.length) : 0,
+        longest: waiting.reduce((max, c) => Math.max(max, c.wait), 0),
+        overThreshold: waiting.filter((c) => c.wait >= 60).length,
+    };
+});
 </script>
 
 <template>
-    <Head title="Supervision" />
+    <Head :title="t('Supervision')" />
 
-    <div class="flex h-full flex-1 flex-col gap-6 overflow-x-auto p-4">
-        <div
-            class="flex flex-col gap-1 sm:flex-row sm:items-end sm:justify-between"
-        >
-            <div>
-                <h1 class="text-2xl font-semibold tracking-tight">
-                    {{ t('Surveillance en temps réel') }}
-                </h1>
-                <p class="text-sm text-muted-foreground">
-                    {{
-                        t(
-                            'Appels en attente, agents en communication et agents disponibles. :p0',
-                            {
-                                p0: connected
-                                    ? t('Mise à jour en temps réel.')
-                                    : t('Actualisé toutes les 3 secondes.'),
-                            },
-                        )
-                    }}
-                </p>
+    <div class="flex h-full flex-1 flex-col gap-5 overflow-x-auto p-4">
+        <div class="flex flex-col gap-3 lg:flex-row lg:items-start lg:justify-between">
+            <div class="space-y-1">
+                <Heading :title="t('Supervision en temps réel')" :description="t('Surveillez les files, les appels en cours et la disponibilité des agents.')" />
+                <div class="flex flex-wrap items-center gap-3 text-xs text-muted-foreground">
+                    <span class="inline-flex items-center gap-1.5">
+                        <span class="relative flex size-2.5">
+                            <span v-if="connected" class="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-400 opacity-75"></span>
+                            <span class="relative inline-flex size-2.5 rounded-full" :class="connected ? 'bg-emerald-500' : 'bg-amber-500'"></span>
+                        </span>
+                        {{ connected ? t('Connexion temps réel active') : t('Mode rafraîchissement automatique') }}
+                    </span>
+                    <span class="inline-flex items-center gap-1.5"><Clock class="size-3.5" />{{ t('Dernière synchro :') }} {{ lastSyncedAt ? formatDateWith(lastSyncedAt, { hour: '2-digit', minute: '2-digit', second: '2-digit' }) : '—' }}</span>
+                </div>
             </div>
-            <Button
-                variant="outline"
-                size="sm"
-                :disabled="loading"
-                @click="load"
-            >
-                <RefreshCw :class="['h-4 w-4', loading && 'animate-spin']" />
+            <Button variant="outline" size="sm" :disabled="loading" @click="refreshNow">
+                <RefreshCw :class="['mr-2 size-4', loading && 'animate-spin']" />
                 {{ t('Rafraîchir') }}
             </Button>
         </div>
 
-        <div
-            class="grid gap-3 sm:grid-cols-2 lg:grid-cols-4"
-            :class="snapshot.serviceLevel ? 'xl:grid-cols-8' : 'xl:grid-cols-7'"
-        >
-            <StatCard
-                v-if="snapshot.serviceLevel"
-                :label="t('Niveau de service')"
-                :value="
-                    snapshot.serviceLevel.percent === null
-                        ? '—'
-                        : `${snapshot.serviceLevel.percent} %`
-                "
-                :tone="serviceLevelTone(snapshot.serviceLevel.percent)"
-                :title="
-                    t(
-                        'Objectif : :target % des appels décrochés dans le délai de chaque file',
-                        {
-                            target: snapshot.serviceLevel.target,
-                        },
-                    )
-                "
-            />
-            <StatCard
-                :label="t('File d\'attente')"
-                :value="snapshot.summary.waiting"
-                :tone="waitingTone"
-            />
-            <StatCard
-                :label="t('Plus longue attente')"
-                :value="formatDuration(snapshot.summary.longest_wait)"
-                :tone="waitingTone"
-            />
-            <StatCard
-                :label="t('En communication')"
-                :value="snapshot.summary.in_call"
-                :tone="snapshot.summary.in_call > 0 ? 'info' : 'default'"
-            />
-            <StatCard
-                :label="t('Agents libres')"
-                :value="snapshot.summary.free"
-                :tone="snapshot.summary.free > 0 ? 'good' : 'default'"
-            />
-            <StatCard label="Sonnerie" :value="snapshot.summary.ringing" />
-            <StatCard :label="t('En pause')" :value="snapshot.summary.paused" />
-            <StatCard
-                :label="t('Désconnecté')"
-                :value="snapshot.summary.offline"
-            />
+        <div class="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
+            <StatCard v-for="card in kpiCards" :key="card.label" :label="card.label" :value="card.value" :delta="card.delta" :trend="card.trend" :tone="card.tone" />
         </div>
 
-        <div
-            v-if="!snapshot.live"
-            class="rounded-md border border-notice/30 bg-notice/5 p-3 text-sm"
-        >
-            {{
-                t(
-                    "Les données Asterisk en temps réel ne sont pas disponibles (AMI non configuré ou inaccessible). La présence dans la file d'attente reste affichée, mais les appels en attente, la détection des appels en cours ainsi que les fonctions d'écoute et de chuchotement nécessitent l'AMI.",
-                )
-            }}
+        <div v-if="!snapshot.live" class="rounded-md border border-amber-300/50 bg-amber-50/60 p-3 text-sm text-amber-900 dark:border-amber-900/50 dark:bg-amber-950/20 dark:text-amber-200">
+            {{ t("Les données Asterisk en temps réel ne sont pas disponibles. La présence file d'attente reste affichée, mais les appels en attente et les actions d'écoute/chuchotement nécessitent l'AMI.") }}
         </div>
-        <div
-            v-if="notice"
-            class="rounded-md border border-primary/30 bg-primary/5 p-3 text-sm"
-        >
-            {{ notice }}
-        </div>
-        <div
-            v-if="error"
-            class="rounded-md border border-destructive/30 bg-destructive/5 p-3 text-sm text-destructive"
-        >
-            {{ error }}
-        </div>
+        <div v-if="notice" class="rounded-md border border-primary/30 bg-primary/5 p-3 text-sm">{{ notice }}</div>
+        <div v-if="error" class="rounded-md border border-destructive/30 bg-destructive/5 p-3 text-sm text-destructive">{{ error }}</div>
 
-        <!-- Appels in queue -->
-        <Card>
-            <CardHeader>
-                <CardTitle class="flex items-center gap-2">
-                    <PhoneIncoming class="h-5 w-5" />
-                    {{ t('Appels en attente') }}
-                </CardTitle>
-                <CardDescription>
-                    {{
-                        t(
-                            "Appelants en attente d'un agent à l'heure actuelle, par file d'attente.",
-                        )
-                    }}
-                </CardDescription>
+        <!-- Waiting calls -->
+        <Card class="overflow-hidden">
+            <CardHeader class="border-b bg-muted/20">
+                <div class="flex flex-col gap-3 lg:flex-row lg:items-start lg:justify-between">
+                    <div>
+                        <CardTitle class="flex items-center gap-2"><PhoneIncoming class="size-4" />{{ t('Appels en attente') }} <Badge variant="secondary" class="rounded-full">{{ visibleWaiting.length }}</Badge></CardTitle>
+                        <CardDescription>{{ t("Appelants en attente d'un agent, par file d'attente.") }}</CardDescription>
+                    </div>
+                    <div class="flex flex-wrap items-center gap-2">
+                        <select v-if="queueNames.length > 0" v-model="queueFilter" class="border-input bg-background h-9 rounded-md border px-3 text-sm">
+                            <option value="all">{{ t('Toutes les files') }}</option>
+                            <option v-for="q in queueNames" :key="q" :value="q">{{ q }}</option>
+                        </select>
+                    </div>
+                </div>
+                <div class="mt-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+                    <div class="rounded-lg border bg-background p-3"><div class="text-xs text-muted-foreground">{{ t('Total en attente') }}</div><div class="mt-1 text-lg font-semibold">{{ queueStats.total }}</div></div>
+                    <div class="rounded-lg border bg-background p-3"><div class="text-xs text-muted-foreground">{{ t('Attente moyenne') }}</div><div class="mt-1 text-lg font-semibold">{{ formatDuration(queueStats.avg) }}</div></div>
+                    <div class="rounded-lg border bg-background p-3"><div class="text-xs text-muted-foreground">{{ t('Plus longue attente') }}</div><div class="mt-1 text-lg font-semibold" :class="queueStats.longest >= 60 ? 'text-destructive' : ''">{{ formatDuration(queueStats.longest) }}</div></div>
+                    <div class="rounded-lg border bg-background p-3"><div class="text-xs text-muted-foreground">{{ t('Seuil dépassé') }}</div><div class="mt-1 text-lg font-semibold" :class="queueStats.overThreshold > 0 ? 'text-amber-600' : ''">{{ queueStats.overThreshold }}</div></div>
+                </div>
             </CardHeader>
-            <CardContent class="space-y-4">
-                <div class="rounded-md border">
+            <CardContent class="p-0">
+                <div class="overflow-x-auto">
                     <Table>
                         <TableHeader>
-                            <TableRow>
-                                <TableHead class="w-20">{{
-                                    t('Position')
-                                }}</TableHead>
+                            <TableRow class="bg-muted/30 hover:bg-muted/30">
+                                <TableHead class="w-24">{{ t('Position') }}</TableHead>
+                                <TableHead>{{ t('Appelant') }}</TableHead>
                                 <TableHead>{{ t('Numéro') }}</TableHead>
                                 <TableHead>{{ t("File d'attente") }}</TableHead>
-                                <TableHead class="text-right">{{
-                                    t('En attente')
-                                }}</TableHead>
+                                <TableHead class="text-right">{{ t('En attente') }}</TableHead>
                             </TableRow>
                         </TableHeader>
                         <TableBody>
-                            <TableRow
-                                v-for="call in snapshot.waiting"
-                                :key="`${call.queue}-${call.position}-${call.caller}`"
-                            >
-                                <TableCell class="font-mono"
-                                    >#{{ call.position }}</TableCell
-                                >
-                                <TableCell>
-                                    <div class="font-medium">
-                                        {{ call.caller || 'Inconnu' }}
-                                    </div>
-                                    <div
-                                        v-if="
-                                            call.name &&
-                                            call.name !== call.caller
-                                        "
-                                        class="text-xs text-muted-foreground"
-                                    >
-                                        {{ call.name }}
-                                    </div>
+                            <TableRow v-for="call in visibleWaiting" :key="`${call.queue}-${call.position}-${call.caller}`" :class="call.wait >= 60 ? 'bg-amber-50/40 dark:bg-amber-950/10' : ''">
+                                <TableCell class="font-mono">#{{ call.position }}</TableCell>
+                                <TableCell class="font-medium">
+                                    <div>{{ (call as any).crm_name || (call.name && call.name !== call.caller ? call.name : (call.caller || t('Inconnu'))) }}</div>
+                                    <div v-if="(call as any).crm_name" class="text-xs text-muted-foreground">{{ t('Contact CRM') }}</div>
                                 </TableCell>
-                                <TableCell>{{ call.queue }}</TableCell>
-                                <TableCell
-                                    class="text-right font-mono tabular-nums"
-                                    :class="
-                                        call.wait >= 60 &&
-                                        'font-semibold text-negative'
-                                    "
-                                >
-                                    {{ formatDuration(call.wait) }}
-                                </TableCell>
+                                <TableCell class="text-muted-foreground">{{ call.caller || '—' }}</TableCell>
+                                <TableCell><Badge variant="outline" class="rounded-full">{{ call.queue }}</Badge></TableCell>
+                                <TableCell class="text-right font-mono tabular-nums" :class="call.wait >= 60 ? 'font-semibold text-destructive' : 'text-muted-foreground'">{{ formatDuration(call.wait) }}</TableCell>
                             </TableRow>
-                            <TableRow v-if="snapshot.waiting.length === 0">
-                                <TableCell
-                                    colspan="4"
-                                    class="h-20 text-center text-muted-foreground"
-                                >
-                                    {{ t("Aucun appelant n'est en attente.") }}
+                            <TableRow v-if="visibleWaiting.length === 0">
+                                <TableCell colspan="5" class="py-12 text-center">
+                                    <div class="mx-auto flex max-w-sm flex-col items-center gap-2">
+                                        <PhoneIncoming class="size-8 text-muted-foreground/50" />
+                                        <p class="font-medium">{{ t("Aucun appel en attente") }}</p>
+                                        <p class="text-sm text-muted-foreground">{{ t("Aucun appelant n'est en attente pour le moment.") }}</p>
+                                    </div>
                                 </TableCell>
                             </TableRow>
                         </TableBody>
                     </Table>
                 </div>
 
-                <div
-                    v-if="snapshot.queues.length > 0"
-                    class="grid gap-3 sm:grid-cols-2 xl:grid-cols-3"
-                >
-                    <div
-                        v-for="queue in snapshot.queues"
-                        :key="queue.name"
-                        class="rounded-md border p-3 text-sm"
-                    >
-                        <div class="mb-2 font-medium">{{ queue.name }}</div>
-                        <dl
-                            class="grid grid-cols-2 gap-x-4 gap-y-1 text-muted-foreground"
-                        >
-                            <dt>{{ t('En attente') }}</dt>
-                            <dd class="text-right text-foreground tabular-nums">
-                                {{ queue.waiting }}
-                            </dd>
-                            <dt>{{ t('Agents libres') }}</dt>
-                            <dd class="text-right text-foreground tabular-nums">
-                                {{ queue.free }}
-                            </dd>
-                            <dt>{{ t('En communication') }}</dt>
-                            <dd class="text-right text-foreground tabular-nums">
-                                {{ queue.in_call }}
-                            </dd>
-                            <dt>{{ t('Traités') }}</dt>
-                            <dd class="text-right text-foreground tabular-nums">
-                                {{ queue.completed }}
-                            </dd>
-                            <dt>{{ t('Abandons') }}</dt>
-                            <dd class="text-right text-foreground tabular-nums">
-                                {{ queue.abandoned }}
-                            </dd>
-                            <template v-if="queue.service_level">
-                                <dt
-                                    :title="
-                                        t('Appels décrochés en moins de :s s', {
-                                            s: queue.service_level.threshold,
-                                        })
-                                    "
-                                >
-                                    {{
-                                        t('Niveau de service (:s s)', {
-                                            s: queue.service_level.threshold,
-                                        })
-                                    }}
-                                </dt>
-                                <dd
-                                    class="text-right tabular-nums"
-                                    :class="
-                                        queue.completed === 0
-                                            ? 'text-foreground'
-                                            : queue.service_level.percent >=
-                                                (snapshot.serviceLevel
-                                                    ?.target ?? 80)
-                                              ? 'font-medium text-positive-strong'
-                                              : 'font-medium text-negative-strong'
-                                    "
-                                >
-                                    {{
-                                        queue.completed === 0
-                                            ? '—'
-                                            : `${queue.service_level.percent} %`
-                                    }}
-                                </dd>
-                            </template>
-                        </dl>
+                <div v-if="snapshot.queues.length > 0" class="border-t">
+                    <div class="px-4 py-3">
+                        <h3 class="text-sm font-medium">{{ t('Détail par file') }}</h3>
+                    </div>
+                    <div class="overflow-x-auto">
+                        <Table>
+                            <TableHeader>
+                                <TableRow class="bg-muted/30 hover:bg-muted/30">
+                                    <TableHead>{{ t('File') }}</TableHead>
+                                    <TableHead class="text-right">{{ t('En attente') }}</TableHead>
+                                    <TableHead class="text-right">{{ t('Agents libres') }}</TableHead>
+                                    <TableHead class="text-right">{{ t('En communication') }}</TableHead>
+                                    <TableHead class="text-right">{{ t('Traités') }}</TableHead>
+                                    <TableHead class="text-right">{{ t('Abandons') }}</TableHead>
+                                    <TableHead class="text-right">{{ t('Niveau de service') }}</TableHead>
+                                </TableRow>
+                            </TableHeader>
+                            <TableBody>
+                                <TableRow v-for="queue in snapshot.queues" :key="queue.name">
+                                    <TableCell class="font-medium">
+                                        <div class="flex items-center gap-2">
+                                            <span>{{ queue.name }}</span>
+                                            <Badge v-if="queue.waiting > 0" variant="outline" class="rounded-full">{{ queue.waiting }} {{ t('en attente') }}</Badge>
+                                        </div>
+                                    </TableCell>
+                                    <TableCell class="text-right tabular-nums" :class="queue.waiting > 0 ? 'font-medium text-amber-600' : 'text-muted-foreground'">{{ queue.waiting }}</TableCell>
+                                    <TableCell class="text-right tabular-nums">{{ queue.free }}</TableCell>
+                                    <TableCell class="text-right tabular-nums">{{ queue.in_call }}</TableCell>
+                                    <TableCell class="text-right tabular-nums">{{ queue.completed }}</TableCell>
+                                    <TableCell class="text-right tabular-nums">{{ queue.abandoned }}</TableCell>
+                                    <TableCell class="text-right tabular-nums">
+                                        <span v-if="queue.service_level" :class="queue.completed === 0 ? 'text-muted-foreground' : queue.service_level.percent >= (snapshot.serviceLevel?.target ?? 80) ? 'font-medium text-emerald-600' : 'font-medium text-destructive'">
+                                            {{ queue.completed === 0 ? '—' : `${queue.service_level.percent} %` }}
+                                        </span>
+                                        <span v-else class="text-muted-foreground">—</span>
+                                    </TableCell>
+                                </TableRow>
+                            </TableBody>
+                        </Table>
                     </div>
                 </div>
             </CardContent>
         </Card>
 
-        <!-- Agents in communication -->
-        <Card>
-            <CardHeader>
-                <CardTitle class="flex items-center gap-2">
-                    <Phone class="h-5 w-5" />
-                    {{ t('Agents en communication') }}
-                    <Badge>{{ inCall.length }}</Badge>
-                </CardTitle>
-                <CardDescription>
-                    {{
-                        t(
-                            "Écoutez en silence ou chuchotez pour guider l'agent sans que l'interlocuteur ne vous entende.",
-                        )
-                    }}
-                </CardDescription>
+        <!-- Active calls -->
+        <Card class="overflow-hidden">
+            <CardHeader class="border-b bg-muted/20">
+                <CardTitle class="flex items-center gap-2"><Phone class="size-4" />{{ t('Agents en communication') }} <Badge variant="secondary" class="rounded-full">{{ inCall.length }}</Badge></CardTitle>
+                <CardDescription>{{ t("Surveillez les conversations en cours. Écoute silencieuse ou chuchotement selon les permissions.") }}</CardDescription>
             </CardHeader>
-            <CardContent>
-                <div class="rounded-md border">
+            <CardContent class="p-0">
+                <div class="overflow-x-auto">
                     <Table>
                         <TableHeader>
-                            <TableRow>
+                            <TableRow class="bg-muted/30 hover:bg-muted/30">
                                 <TableHead>{{ t('Agent') }}</TableHead>
                                 <TableHead>{{ t('Appelant') }}</TableHead>
-                                <TableHead class="text-right">{{
-                                    t('Durée')
-                                }}</TableHead>
-                                <TableHead class="text-right">{{
-                                    t('Depuis dernier appel')
-                                }}</TableHead>
-                                <TableHead class="text-right">{{
-                                    t('Actions')
-                                }}</TableHead>
+                                <TableHead>{{ t('File / campagne') }}</TableHead>
+                                <TableHead class="text-right">{{ t('Durée') }}</TableHead>
+                                <TableHead class="text-right">{{ t('Depuis dernier appel') }}</TableHead>
+                                <TableHead class="text-right">{{ t('Actions') }}</TableHead>
                             </TableRow>
                         </TableHeader>
                         <TableBody>
                             <TableRow v-for="agent in inCall" :key="agent.id">
                                 <TableCell>
-                                    <div class="font-medium">
-                                        {{ agent.name }}
-                                    </div>
-                                    <div
-                                        class="font-mono text-xs text-muted-foreground"
-                                    >
-                                        {{ agent.extension }} ·
-                                        {{ agent.queue }}
+                                    <div class="flex items-center gap-3">
+                                        <div class="flex size-9 items-center justify-center rounded-full bg-primary/10 text-xs font-semibold text-primary">{{ agent.name.split(/\s+/).slice(0,2).map((p:string)=>p[0]).join('') }}</div>
+                                        <div>
+                                            <div class="font-medium">{{ agent.name }}</div>
+                                            <div class="text-xs text-muted-foreground">{{ agent.extension }}</div>
+                                        </div>
                                     </div>
                                 </TableCell>
-                                <TableCell>{{
-                                    agent.call?.caller || t('Appel en cours')
-                                }}</TableCell>
-                                <TableCell
-                                    class="text-right font-mono tabular-nums"
-                                >
-                                    {{ formatDuration(agent.call?.duration) }}
+                                <TableCell class="font-medium">
+                                    <div>{{ (agent.call as any)?.crm_name || agent.call?.caller || t('Appel en cours') }}</div>
+                                    <div v-if="(agent.call as any)?.crm_name && agent.call?.caller" class="text-xs text-muted-foreground">{{ agent.call?.caller }}</div>
                                 </TableCell>
-                                <TableCell class="text-right font-mono tabular-nums text-muted-foreground">
-                                    {{ sinceLastCallLabel(agent) }}
-                                </TableCell>
+                                <TableCell><Badge variant="outline" class="rounded-full">{{ agent.queue || '—' }}</Badge></TableCell>
+                                <TableCell class="text-right font-mono tabular-nums">{{ formatDuration(agent.call?.duration) }}</TableCell>
+                                <TableCell class="text-right font-mono tabular-nums text-muted-foreground">{{ sinceLastCallLabel(agent) }}</TableCell>
                                 <TableCell>
                                     <div class="flex justify-end gap-2">
-                                        <Button
-                                            size="sm"
-                                            variant="outline"
-                                            :disabled="
-                                                !snapshot.live ||
-                                                actionAgent === agent.id
-                                            "
-                                            @click="runMonitor(agent, 'listen')"
-                                        >
-                                            <Headphones class="h-4 w-4" />
-                                            {{ t('Écouter') }}
+                                        <Button size="sm" variant="outline" :disabled="!snapshot.live || actionAgent === agent.id" @click="runMonitor(agent, 'listen')">
+                                            <Headphones class="mr-2 size-4" />{{ t('Écouter') }}
                                         </Button>
-                                        <Button
-                                            size="sm"
-                                            :disabled="
-                                                !snapshot.live ||
-                                                actionAgent === agent.id
-                                            "
-                                            @click="
-                                                runMonitor(agent, 'whisper')
-                                            "
-                                        >
-                                            <Mic class="h-4 w-4" />
-                                            {{ t('Chuchoter') }}
+                                        <Button size="sm" :disabled="!snapshot.live || actionAgent === agent.id" @click="runMonitor(agent, 'whisper')">
+                                            <Mic class="mr-2 size-4" />{{ t('Chuchoter') }}
                                         </Button>
                                     </div>
                                 </TableCell>
                             </TableRow>
                             <TableRow v-if="inCall.length === 0">
-                                <TableCell
-                                    colspan="4"
-                                    class="h-20 text-center text-muted-foreground"
-                                >
-                                    {{ t("Personne n'est en communication.") }}
+                                <TableCell colspan="6" class="py-12 text-center">
+                                    <div class="mx-auto flex max-w-sm flex-col items-center gap-2">
+                                        <Phone class="size-8 text-muted-foreground/50" />
+                                        <p class="font-medium">{{ t('Aucun agent en communication') }}</p>
+                                        <p class="text-sm text-muted-foreground">{{ t("Personne n'est en communication pour le moment.") }}</p>
+                                    </div>
                                 </TableCell>
                             </TableRow>
                         </TableBody>
@@ -565,238 +358,120 @@ const runMonitor = async (
             </CardContent>
         </Card>
 
-        <div class="grid gap-6 lg:grid-cols-2">
-            <!-- Agents libres -->
-            <Card>
-                <CardHeader>
-                    <CardTitle class="flex items-center gap-2">
-                        {{ t('Agents libres') }}
-                        <Badge class="bg-positive text-white hover:bg-positive">
-                            {{ free.length }}
-                        </Badge>
-                    </CardTitle>
-                    <CardDescription>
-                        {{
-                            t(
-                                "Connecté à la file d'attente et prêt à prendre un appel.",
-                            )
-                        }}
-                    </CardDescription>
+        <!-- Agent availability -->
+        <div class="grid gap-4 xl:grid-cols-2">
+            <Card class="overflow-hidden">
+                <CardHeader class="border-b bg-muted/20">
+                    <div class="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+                        <div>
+                            <CardTitle class="flex items-center gap-2">{{ t('Agents disponibles') }} <Badge class="rounded-full bg-emerald-600 text-white hover:bg-emerald-600">{{ free.length }}</Badge></CardTitle>
+                            <CardDescription>{{ t("Connectés à la file d'attente et prêts à prendre un appel.") }}</CardDescription>
+                        </div>
+                    </div>
                 </CardHeader>
-                <CardContent>
-                    <ul class="divide-y rounded-md border">
-                        <li
-                            v-for="agent in free"
-                            :key="agent.id"
-                            class="flex items-center gap-3 p-3"
-                        >
-                            <div
-                                class="flex h-9 w-9 items-center justify-center rounded-full bg-muted"
-                            >
-                                <UserRound class="h-4 w-4" />
+                <CardContent class="p-0">
+                    <div class="border-b p-3">
+                        <div class="flex flex-wrap gap-2">
+                            <div class="relative min-w-[220px] flex-1">
+                                <Search class="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
+                                <Input v-model="agentSearch" :placeholder="t('Rechercher un agent...')" class="pl-9" />
                             </div>
+                            <select v-model="agentFilter" class="border-input bg-background h-9 rounded-md border px-3 text-sm">
+                                <option value="all">{{ t('Tous') }}</option>
+                                <option value="available">{{ t('Disponibles') }}</option>
+                                <option value="busy">{{ t('En appel') }}</option>
+                                <option value="paused">{{ t('En pause') }}</option>
+                                <option value="offline">{{ t('Déconnectés') }}</option>
+                            </select>
+                        </div>
+                    </div>
+                    <ul class="divide-y">
+                        <li v-for="agent in free" :key="agent.id" class="flex items-center gap-3 px-4 py-3">
+                            <div class="flex size-9 items-center justify-center rounded-full bg-muted"><UserRound class="size-4" /></div>
                             <div class="min-w-0 flex-1">
-                                <div class="truncate font-medium">
-                                    {{ agent.name }}
-                                </div>
-                                <div
-                                    class="font-mono text-xs text-muted-foreground"
-                                >
-                                    {{ agent.extension }} · {{ agent.queue }}
-                                </div>
-                                <div class="text-xs text-muted-foreground">
-                                    {{ t('Depuis dernier appel') }}: {{ sinceLastCallLabel(agent) }}
-                                </div>
+                                <div class="truncate font-medium">{{ agent.name }}</div>
+                                <div class="text-xs text-muted-foreground">{{ agent.extension }} · {{ agent.queue || '—' }}</div>
                             </div>
-                            <span
-                                class="h-2.5 w-2.5 rounded-full bg-positive"
-                            />
+                            <div class="text-right">
+                                <StatusLight variant="positive">{{ t('Disponible') }}</StatusLight>
+                                <div class="mt-1 text-xs text-muted-foreground">{{ t('Dernier appel') }}: {{ sinceLastCallLabel(agent) }}</div>
+                            </div>
                         </li>
-                        <li
-                            v-if="free.length === 0"
-                            class="p-6 text-center text-sm text-muted-foreground"
-                        >
-                            {{ t('Aucun agent libre.') }}
-                        </li>
+                        <li v-if="free.length === 0" class="p-8 text-center text-sm text-muted-foreground">{{ t('Aucun agent disponible.') }}</li>
                     </ul>
                 </CardContent>
             </Card>
 
-            <!-- Not available -->
-            <Card>
-                <CardHeader>
-                    <CardTitle class="flex items-center gap-2">
-                        {{ t('Pas disponible') }}
-                        <Badge variant="secondary">{{
-                            unavailable.length
-                        }}</Badge>
-                    </CardTitle>
-                    <CardDescription>
-                        {{
-                            t(
-                                "En attente de réponse, en pause ou déconnecté de la file d'attente.",
-                            )
-                        }}
-                    </CardDescription>
+            <Card class="overflow-hidden">
+                <CardHeader class="border-b bg-muted/20">
+                    <CardTitle class="flex items-center gap-2">{{ t('Agents indisponibles') }} <Badge variant="secondary" class="rounded-full">{{ unavailable.length }}</Badge></CardTitle>
+                    <CardDescription>{{ t('En pause, en sonnerie, ou déconnectés des files.') }}</CardDescription>
                 </CardHeader>
-                <CardContent>
-                    <ul class="divide-y rounded-md border">
-                        <li
-                            v-for="agent in unavailable"
-                            :key="agent.id"
-                            class="flex items-center gap-3 p-3"
-                        >
-                            <div
-                                class="flex h-9 w-9 items-center justify-center rounded-full bg-muted"
-                            >
-                                <UserRound class="h-4 w-4" />
-                            </div>
+                <CardContent class="p-0">
+                    <ul class="divide-y">
+                        <li v-for="agent in unavailable" :key="agent.id" class="flex items-center gap-3 px-4 py-3">
+                            <div class="flex size-9 items-center justify-center rounded-full bg-muted"><UserRound class="size-4" /></div>
                             <div class="min-w-0 flex-1">
-                                <div class="truncate font-medium">
-                                    {{ agent.name }}
-                                </div>
-                                <div
-                                    class="font-mono text-xs text-muted-foreground"
-                                >
-                                    {{ agent.extension }} · {{ agent.queue }}
-                                </div>
-                                <div class="text-xs text-muted-foreground">
-                                    {{ t('Depuis dernier appel') }}: {{ sinceLastCallLabel(agent) }}
-                                </div>
+                                <div class="truncate font-medium">{{ agent.name }}</div>
+                                <div class="text-xs text-muted-foreground">{{ agent.extension }} · {{ agent.queue || '—' }}</div>
+                                <div class="text-xs text-muted-foreground">{{ t('Dernier appel') }}: {{ sinceLastCallLabel(agent) }}</div>
                             </div>
                             <div class="flex flex-col items-end gap-0.5">
-                                <StatusLight
-                                    :variant="statusVariant(agent.status)"
-                                    >{{ agentLabel(agent) }}</StatusLight
-                                >
-                                <span
-                                    v-if="timeInState(agent)"
-                                    class="text-xs text-muted-foreground tabular-nums"
-                                >
-                                    {{
-                                        t('depuis :p0', {
-                                            p0: timeInState(agent),
-                                        })
-                                    }}
-                                </span>
+                                <StatusLight :variant="statusVariant(agent.status)">{{ agentLabel(agent) }}</StatusLight>
+                                <span v-if="timeInState(agent)" class="text-xs text-muted-foreground tabular-nums">{{ t('depuis :p0', { p0: timeInState(agent) }) }}</span>
                             </div>
                         </li>
-                        <li
-                            v-if="unavailable.length === 0"
-                            class="p-6 text-center text-sm text-muted-foreground"
-                        >
-                            {{
-                                t(
-                                    'Tout le monde est soit libre, soit en communication.',
-                                )
-                            }}
-                        </li>
+                        <li v-if="unavailable.length === 0" class="p-8 text-center text-sm text-muted-foreground">{{ t('Tout le monde est disponible ou en communication.') }}</li>
                     </ul>
                 </CardContent>
             </Card>
         </div>
 
-        <!-- Agent call details (today, from Asterisk CDR) -->
-        <Card>
-            <CardHeader>
-                <CardTitle>{{ t("Détails de l'appel de l'agent") }}</CardTitle>
-                <CardDescription>
-                    {{
-                        t(
-                            'Performances des appels du jour issues du CDR Asterisk. Les appels sont dédoublonnés par ID lié.',
-                        )
-                    }}
-                </CardDescription>
+        <!-- Performance -->
+        <Card class="overflow-hidden">
+            <CardHeader class="border-b bg-muted/20">
+                <div class="flex flex-col gap-3 lg:flex-row lg:items-start lg:justify-between">
+                    <div>
+                        <CardTitle class="flex items-center gap-2"><Activity class="size-4" />{{ t('Performance des agents') }}</CardTitle>
+                        <CardDescription>{{ t("Performances des appels du jour issues du CDR Asterisk.") }}</CardDescription>
+                    </div>
+                </div>
+                <div class="mt-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+                    <div class="rounded-lg border bg-background p-3"><div class="text-xs text-muted-foreground">{{ t('Total appels') }}</div><div class="mt-1 text-lg font-semibold">{{ snapshot.agentCallDetails.reduce((s,a)=>s+a.total_calls,0) }}</div></div>
+                    <div class="rounded-lg border bg-background p-3"><div class="text-xs text-muted-foreground">{{ t('Répondus') }}</div><div class="mt-1 text-lg font-semibold">{{ snapshot.agentCallDetails.reduce((s,a)=>s+a.answered,0) }}</div></div>
+                    <div class="rounded-lg border bg-background p-3"><div class="text-xs text-muted-foreground">{{ t('Manqués') }}</div><div class="mt-1 text-lg font-semibold">{{ snapshot.agentCallDetails.reduce((s,a)=>s+a.missed,0) }}</div></div>
+                    <div class="rounded-lg border bg-background p-3"><div class="text-xs text-muted-foreground">{{ t('Temps total') }}</div><div class="mt-1 text-lg font-semibold">{{ formatDuration(snapshot.agentCallDetails.reduce((s,a)=>s+a.total_duration_seconds,0)) }}</div></div>
+                </div>
             </CardHeader>
-            <CardContent>
-                <div class="overflow-x-auto rounded-md border">
+            <CardContent class="p-0">
+                <div class="overflow-x-auto">
                     <Table>
                         <TableHeader>
-                            <TableRow>
+                            <TableRow class="bg-muted/30 hover:bg-muted/30">
                                 <TableHead>{{ t('Agent') }}</TableHead>
-                                <TableHead class="text-right">{{
-                                    t("Nombre total d'appels")
-                                }}</TableHead>
-                                <TableHead class="text-right">{{
-                                    t('Répondue')
-                                }}</TableHead>
-                                <TableHead class="text-right">{{
-                                    t('Manquée')
-                                }}</TableHead>
-                                <TableHead class="text-right">{{
-                                    t('DMR')
-                                }}</TableHead>
-                                <TableHead class="text-right">{{
-                                    t('DMC')
-                                }}</TableHead>
-                                <TableHead class="text-right">{{
-                                    t('DMT')
-                                }}</TableHead>
+                                <TableHead class="text-right">{{ t('Total appels') }}</TableHead>
+                                <TableHead class="text-right">{{ t('Répondus') }}</TableHead>
+                                <TableHead class="text-right">{{ t('Manqués') }}</TableHead>
+                                <TableHead class="text-right">{{ t('DMR') }}</TableHead>
+                                <TableHead class="text-right">{{ t('DMC') }}</TableHead>
+                                <TableHead class="text-right">{{ t('DMT') }}</TableHead>
                             </TableRow>
                         </TableHeader>
                         <TableBody>
-                            <TableRow
-                                v-for="agent in snapshot.agentCallDetails"
-                                :key="agent.id"
-                            >
+                            <TableRow v-for="agent in snapshot.agentCallDetails" :key="agent.id">
                                 <TableCell>
-                                    <div class="font-medium">
-                                        {{ agent.name }}
-                                    </div>
-                                    <div
-                                        class="font-mono text-xs text-muted-foreground"
-                                    >
-                                        {{ agent.extension }}
-                                    </div>
+                                    <div class="font-medium">{{ agent.name }}</div>
+                                    <div class="font-mono text-xs text-muted-foreground">{{ agent.extension }}</div>
                                 </TableCell>
-                                <TableCell class="text-right tabular-nums">{{
-                                    agent.total_calls
-                                }}</TableCell>
-                                <TableCell class="text-right tabular-nums">{{
-                                    agent.answered
-                                }}</TableCell>
-                                <TableCell class="text-right tabular-nums">{{
-                                    agent.missed
-                                }}</TableCell>
-                                <TableCell
-                                    class="text-right font-mono tabular-nums"
-                                >
-                                    {{
-                                        formatDuration(agent.avg_answer_seconds)
-                                    }}
-                                </TableCell>
-                                <TableCell
-                                    class="text-right font-mono tabular-nums"
-                                >
-                                    {{
-                                        formatDuration(
-                                            agent.avg_duration_seconds,
-                                        )
-                                    }}
-                                </TableCell>
-                                <TableCell
-                                    class="text-right font-mono tabular-nums"
-                                >
-                                    {{
-                                        formatDuration(
-                                            agent.total_duration_seconds,
-                                        )
-                                    }}
-                                </TableCell>
+                                <TableCell class="text-right tabular-nums">{{ agent.total_calls }}</TableCell>
+                                <TableCell class="text-right tabular-nums">{{ agent.answered }}</TableCell>
+                                <TableCell class="text-right tabular-nums">{{ agent.missed }}</TableCell>
+                                <TableCell class="text-right font-mono tabular-nums">{{ formatDuration(agent.avg_answer_seconds) }}</TableCell>
+                                <TableCell class="text-right font-mono tabular-nums">{{ formatDuration(agent.avg_duration_seconds) }}</TableCell>
+                                <TableCell class="text-right font-mono tabular-nums">{{ formatDuration(agent.total_duration_seconds) }}</TableCell>
                             </TableRow>
-                            <TableRow
-                                v-if="snapshot.agentCallDetails.length === 0"
-                            >
-                                <TableCell
-                                    colspan="7"
-                                    class="h-20 text-center text-muted-foreground"
-                                >
-                                    {{
-                                        t(
-                                            "Aucun enregistrement d'appel d'agent trouvé pour aujourd'hui.",
-                                        )
-                                    }}
-                                </TableCell>
+                            <TableRow v-if="snapshot.agentCallDetails.length === 0">
+                                <TableCell colspan="7" class="py-12 text-center text-muted-foreground">{{ t("Aucun enregistrement d'appel d'agent trouvé pour aujourd'hui.") }}</TableCell>
                             </TableRow>
                         </TableBody>
                     </Table>

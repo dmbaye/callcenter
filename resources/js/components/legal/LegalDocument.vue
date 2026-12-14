@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { Head, Link } from '@inertiajs/vue3';
 import { computed } from 'vue';
+import { formatDateWith } from '@/lib/format';
 
 /**
  * Layout of the legal pages: title, last update, table of contents and
@@ -15,9 +16,7 @@ const props = defineProps<{
 }>();
 
 const updated = computed(() =>
-    new Intl.DateTimeFormat('fr-FR', { dateStyle: 'long' }).format(
-        new Date(`${props.updatedAt}T00:00:00`),
-    ),
+    formatDateWith(new Date(`${props.updatedAt}T00:00:00`), { dateStyle: 'long' }),
 );
 
 const documents = [

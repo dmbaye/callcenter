@@ -9,6 +9,7 @@ use App\Http\Controllers\Settings\Asterisk\QueueScheduleController;
 use App\Http\Controllers\Settings\Asterisk\QueuesController;
 use App\Http\Controllers\Settings\Asterisk\VoicemailController;
 use App\Http\Controllers\Settings\AvatarController;
+use App\Http\Controllers\Settings\CrmController;
 use App\Http\Controllers\Settings\NotificationPreferencesController;
 use App\Http\Controllers\Settings\PauseReasonsController;
 use App\Http\Controllers\Settings\ProfileController;
@@ -116,6 +117,10 @@ Route::middleware(['auth', 'verified'])->group(function () {
         Route::put('order', [PauseReasonsController::class, 'reorder'])->name('reorder');
         Route::put('{reason}', [PauseReasonsController::class, 'update'])->whereNumber('reason')->name('update');
         Route::delete('{reason}', [PauseReasonsController::class, 'destroy'])->whereNumber('reason')->name('destroy');
+    });
+
+    Route::middleware(EnsureCurrentTeamMatches::class)->group(function () {
+        Route::get('settings/crm', [CrmController::class, 'edit'])->name('crm-settings.edit');
     });
 
     Route::prefix('settings/wrap-up-outcomes')->name('wrap-up-outcomes.')->middleware([EnsureCurrentTeamMatches::class, EnsureCallCenterMode::class])->group(function () {

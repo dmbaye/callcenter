@@ -1,8 +1,8 @@
 <script setup lang="ts">
 import { intlLocale, t } from '@/lib/i18n';
 import { Head, router, usePage } from '@inertiajs/vue3';
-import { Activity, History, Phone, PhoneCall } from '@lucide/vue';
-import { computed } from 'vue';
+import { PhoneCall } from '@lucide/vue';
+import { computed, ref } from 'vue';
 
 import AgentPerformanceTable from '@/components/AgentPerformanceTable.vue';
 import PendingInvitationsModal from '@/components/PendingInvitationsModal.vue';
@@ -17,8 +17,8 @@ import {
 } from '@/components/ui/card';
 import { useLiveMonitoring } from '@/composables/useLiveMonitoring';
 import { useSoftphone } from '@/composables/useSoftphone';
-import { formatDuration, formatTime } from '@/lib/format';
-import { calls as callsRoute, dashboard, monitoring } from '@/routes';
+import { formatDuration, formatTime, formatDateWith } from '@/lib/format';
+import { dashboard } from '@/routes';
 import type {
     CallSummary,
     DashboardCall,
@@ -27,9 +27,11 @@ import type {
     Team,
 } from '@/types';
 
-defineProps<{
+const props = defineProps<{
     pendingInvitations?: DashboardInvitation[];
+    filters?: { range: string };
     today: CallSummary;
+    previous?: CallSummary;
     roster: RosterAgent[];
     missedList: DashboardCall[];
 }>();
@@ -63,11 +65,20 @@ const { openDialer } = useSoftphone();
 
 const callBack = (number: string) => openDialer(number);
 
-const todayLabel = new Intl.DateTimeFormat(intlLocale(), {
+const todayLabel = formatDateWith(new Date(), {
     weekday: 'long',
     day: 'numeric',
     month: 'long',
-}).format(new Date());
+});
+const range = ref(props.filters?.range || '7d');
+function applyRange(next: string) {
+    range.value = next;
+    router.get(dashboard(slug.value).url, { range: next }, { preserveState: true, preserveScroll: true, replace: true });
+}
+const rangeLabel = computed(() => ({ today: t("Aujourd'hui"), '7d': t('7 jours'), '30d': t('30 jours') } as Record<string, string>)[range.value] ?? t('7 jours'));
+function pctChange(current: number, previous: number) { if (previous === 0) return current > 0 ? 100 : 0; return Math.round(((current - previous) / previous) * 100); }
+function deltaLabel(current: number, previous: number) { const p = pctChange(current, previous); const sign = p > 0 ? '+' : ''; return `${sign}${p}%`; }
+function trendOf(current: number, previous: number): 'up' | 'down' | 'neutral' { if (current === previous) return 'neutral'; return current > previous ? 'up' : 'down'; }
 </script>
 
 <template>
@@ -97,31 +108,12 @@ const todayLabel = new Intl.DateTimeFormat(intlLocale(), {
                     }}
                 </p>
             </div>
-            <div class="flex shrink-0 flex-wrap gap-2">
-                <Button
-                    v-if="$page.props.billing?.features?.monitoring !== false"
-                    class="gap-2"
-                    @click="router.visit(monitoring(slug).url)"
-                >
-                    <Activity class="h-4 w-4" />
-                    {{ t('Supervision en direct') }}
-                </Button>
-                <Button
-                    variant="outline"
-                    class="gap-2"
-                    @click="router.visit(callsRoute(slug).url)"
-                >
-                    <History class="h-4 w-4" />
-                    {{ t('Historique des appels') }}
-                </Button>
-                <Button
-                    variant="outline"
-                    class="gap-2"
-                    @click="router.visit(dashboard(slug).url + '?view=agent')"
-                >
-                    <Phone class="h-4 w-4" />
-                    {{ t('Ma vue agent') }}
-                </Button>
+            <div class="flex shrink-0 flex-wrap items-center gap-2">
+                <div class="inline-flex items-center rounded-full border bg-background p-1 shadow-sm">
+                    <button v-for="opt in [{v:'today',l:t('Aujourd’hui')},{v:'7d',l:t('7 jours')},{v:'30d',l:t('30 jours')}]" :key="opt.v" type="button" class="rounded-full px-3 py-1.5 text-sm font-medium transition" :class="range===opt.v ? 'bg-primary text-primary-foreground shadow-sm' : 'text-muted-foreground hover:text-foreground'" @click="applyRange(opt.v)">
+                        {{ opt.l }}
+                    </button>
+                </div>
             </div>
         </div>
 
@@ -163,33 +155,34 @@ const todayLabel = new Intl.DateTimeFormat(intlLocale(), {
             </p>
         </div>
 
-        <!-- Aujourd'hui -->
+        <!-- Période -->
         <div>
             <h2
                 class="mb-2 text-sm font-medium tracking-wide text-muted-foreground uppercase"
             >
-                Aujourd'hui
+                {{ rangeLabel }}
             </h2>
             <div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-                <StatCard label="Appels" :value="today.total" />
+                <StatCard :label="t('Appels')" :value="today.total" :delta="previous ? deltaLabel(today.total, previous.total) : undefined" :trend="previous ? trendOf(today.total, previous.total) : undefined" />
                 <StatCard
                     :label="t('Répondus')"
                     :value="today.answered"
                     tone="good"
-                    :hint="
-                        today.total > 0
-                            ? `${today.answer_rate} % des appels`
-                            : undefined
-                    "
+                    :delta="previous ? `${deltaLabel(today.answered, previous.answered)} · ${today.answer_rate}% ${t('répondus')}` : (today.total > 0 ? `${today.answer_rate} % ${t('des appels')}` : undefined)"
+                    :trend="previous ? trendOf(today.answered, previous.answered) : undefined"
                 />
                 <StatCard
                     :label="t('Manqués')"
                     :value="today.missed"
                     :tone="today.missed > 0 ? 'bad' : 'default'"
+                    :delta="previous ? deltaLabel(today.missed, previous.missed) : undefined"
+                    :trend="previous ? trendOf(today.missed, previous.missed) : undefined"
                 />
                 <StatCard
                     :label="t('Durée moy. de conversation')"
                     :value="formatDuration(today.avg_talk_seconds)"
+                    :delta="previous ? deltaLabel(today.avg_talk_seconds ?? 0, previous.avg_talk_seconds ?? 0) : undefined"
+                    :trend="previous ? trendOf(today.avg_talk_seconds ?? 0, previous.avg_talk_seconds ?? 0) : undefined"
                 />
             </div>
         </div>

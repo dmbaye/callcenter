@@ -28,11 +28,28 @@ export function formatDuration(seconds: number | null | undefined): string {
     return h > 0 ? `${h}:${pad(m)}:${pad(s)}` : `${m}:${pad(s)}`;
 }
 
+export function formatDateWith(
+    value: string | Date | null | undefined,
+    options: Intl.DateTimeFormatOptions,
+): string {
+    if (!value) {
+        return '—';
+    }
+
+    const date = value instanceof Date
+        ? value
+        : new Date(value.includes('T') ? value : value.replace(' ', 'T'));
+
+    return Number.isNaN(date.getTime())
+        ? '—'
+        : new Intl.DateTimeFormat(intlLocale(), options).format(date);
+}
+
 export function formatDay(date: string): string {
-    return new Intl.DateTimeFormat(intlLocale(), {
+    return formatDateWith(`${date}T00:00:00`, {
         weekday: 'short',
         day: 'numeric',
-    }).format(new Date(`${date}T00:00:00`));
+    });
 }
 
 /** "2026-10-05 14:32:10" (CDR time) → "14:32" */

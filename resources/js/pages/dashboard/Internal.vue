@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { formatDateWith } from '@/lib/format';
 import { Head, Link, usePage } from '@inertiajs/vue3';
 import {
     ArrowRight,
@@ -115,10 +116,10 @@ function meetingTime(meeting: TodayMeeting): string {
         return '';
     }
 
-    return new Intl.DateTimeFormat(intlLocale(), {
+    return formatDateWith(new Date(meeting.scheduledAt), {
         hour: '2-digit',
         minute: '2-digit',
-    }).format(new Date(meeting.scheduledAt));
+    });
 }
 </script>
 

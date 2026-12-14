@@ -1,37 +1,22 @@
 <script setup lang="ts">
-import { intlLocale, t } from '@/lib/i18n';
+import { t } from '@/lib/i18n';
 import { Head, router } from '@inertiajs/vue3';
-import { computed, reactive, watch } from 'vue';
+import { computed, reactive, ref, watch } from 'vue';
 
+import Heading from '@/components/Heading.vue';
 import StatCard from '@/components/StatCard.vue';
 import StatusLight from '@/components/StatusLight.vue';
+import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import {
-    Card,
-    CardContent,
-    CardDescription,
-    CardHeader,
-    CardTitle,
-} from '@/components/ui/card';
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import PaginationBar from '@/components/PaginationBar.vue';
-import {
-    Select,
-    SelectContent,
-    SelectItem,
-    SelectTrigger,
-    SelectValue,
-} from '@/components/ui/select';
-import {
-    Table,
-    TableBody,
-    TableCell,
-    TableHead,
-    TableHeader,
-    TableRow,
-} from '@/components/ui/table';
-import { formatDuration } from '@/lib/format';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import { SlidersHorizontal } from '@lucide/vue';
+import { formatDateTime, formatDuration } from '@/lib/format';
 import type { Paginated } from '@/types';
 
 type StateValue = 'ready' | 'not_ready' | 'wrap_up' | 'dnd' | 'logged_out';
@@ -61,30 +46,16 @@ type ReasonTotals = { reason: string; count: number; seconds: number };
 
 const props = defineProps<{
     logs: Paginated<LogRow>;
-    summary: {
-        pause_seconds: number;
-        pauses: number;
-        longest_pause: number;
-        agents: number;
-    };
+    summary: { pause_seconds: number; pauses: number; longest_pause: number; agents: number };
     perAgent: AgentTotals[];
     reasons: ReasonTotals[];
-    filters: {
-        from: string;
-        to: string;
-        agent: number | null;
-        state: StateValue | null;
-        per_page?: number | string | null;
-    };
+    filters: { from: string; to: string; agent: number | null; state: StateValue | null; per_page?: number | string | null };
     agents: { id: number; name: string }[];
     states: { value: StateValue; label: string }[];
     maxRangeDays: number;
 }>();
 
-const stateVariant: Record<
-    StateValue,
-    'positive' | 'notice' | 'informative' | 'negative' | 'neutral'
-> = {
+const stateVariant: Record<StateValue, 'positive' | 'notice' | 'informative' | 'negative' | 'neutral'> = {
     ready: 'positive',
     not_ready: 'notice',
     wrap_up: 'informative',
@@ -95,14 +66,13 @@ const stateVariant: Record<
 const stateColumns: { value: StateValue; label: string }[] = [
     { value: 'ready', label: t('Prêt') },
     { value: 'not_ready', label: t('Non prêt') },
-    { value: 'wrap_up', label: 'Post-appel' },
+    { value: 'wrap_up', label: t('Post-appel') },
     { value: 'dnd', label: t('Ne pas déranger') },
     { value: 'logged_out', label: t('Déconnecté') },
 ];
 
 const today = new Date().toISOString().slice(0, 10);
-
-// "all" because a Select item cannot have an empty value.
+const filtersOpen = ref(false);
 const form = reactive({
     from: props.filters.from,
     to: props.filters.to,
@@ -128,17 +98,10 @@ function setPerPage(perPage: number): void {
 }
 
 function applyFilters(page?: number): void {
-    router.get(props.logs.path, buildQuery(page), {
-        preserveState: true,
-        preserveScroll: true,
-        replace: true,
-    });
+    router.get(props.logs.path, buildQuery(page), { preserveState: true, preserveScroll: true, replace: true });
 }
 
-watch(
-    () => [form.from, form.to, form.agent, form.state],
-    () => applyFilters(),
-);
+watch(() => [form.from, form.to, form.agent, form.state], () => applyFilters());
 
 function setRange(days: number): void {
     const end = new Date();
@@ -152,20 +115,11 @@ function focusAgent(userId: number): void {
     form.agent = String(userId);
 }
 
-const hasFilters = computed(
-    () =>
-        form.from !== today ||
-        form.to !== today ||
-        form.agent !== 'all' ||
-        form.state !== 'all' ||
-        form.per_page !== '10',
-);
-
+const hasFilters = computed(() => form.from !== today || form.to !== today || form.agent !== 'all' || form.state !== 'all' || form.per_page !== '10');
 const activeRange = computed(() => {
     const from = new Date(`${form.from}T00:00:00`);
     const to = new Date(`${form.to}T00:00:00`);
     const diff = Math.round((to.getTime() - from.getTime()) / 86400000) + 1;
-
     return [1, 7, 30].includes(diff) ? diff : null;
 });
 
@@ -177,281 +131,113 @@ function resetFilters(): void {
     form.per_page = '10';
 }
 
-const averagePause = computed(() =>
-    props.summary.pauses > 0
-        ? props.summary.pause_seconds / props.summary.pauses
-        : null,
-);
-
-const maxReasonSeconds = computed(() =>
-    Math.max(1, ...props.reasons.map((reason) => reason.seconds)),
-);
-
-const dateTime = new Intl.DateTimeFormat(intlLocale(), {
-    day: '2-digit',
-    month: '2-digit',
-    hour: '2-digit',
-    minute: '2-digit',
-});
+const averagePause = computed(() => (props.summary.pauses > 0 ? props.summary.pause_seconds / props.summary.pauses : null));
+const maxReasonSeconds = computed(() => Math.max(1, ...props.reasons.map((reason) => reason.seconds)));
 
 function formatMoment(value: string | null): string {
-    return value ? dateTime.format(new Date(value)) : '—';
+    return formatDateTime(value);
 }
 </script>
 
 <template>
-    <Head :title="t('Journal des agents')" />
+    <Head :title="t('Journal des états agents')" />
 
-    <div class="flex h-full flex-1 flex-col gap-4 overflow-x-auto p-4">
-        <Card>
-            <CardHeader>
-                <CardTitle>{{ t('Journal des agents') }}</CardTitle>
-                <CardDescription>
-                    {{
-                        t(
-                            "Chaque changement d'état des agents : pauses et motifs, post-appel, ne pas déranger, déconnexions.",
-                        )
-                    }}
-                </CardDescription>
-            </CardHeader>
+    <div class="flex h-full flex-1 flex-col gap-5 overflow-x-auto rounded-xl bg-slate-50/60 p-4 dark:bg-transparent">
+        <div class="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
+            <div>
+                <p class="text-sm font-medium text-muted-foreground">{{ t('Supervision') }}</p>
+                <Heading class="mb-0" :title="t('Journal des états agents')" :description="t('Suivez les présences, pauses et motifs de non-disponibilité des agents.')" />
+            </div>
+            <div class="flex flex-wrap items-center gap-2">
+                <div class="flex items-center gap-1 rounded-full border bg-muted/40 p-1">
+                    <Button v-for="d in [1, 7, 30]" :key="d" size="sm" :variant="activeRange === d ? 'default' : 'ghost'" class="rounded-full px-4" @click="setRange(d)">
+                        {{ d === 1 ? t("Aujourd'hui") : t(':n jours', { n: d }) }}
+                    </Button>
+                </div>
+                <Button variant="outline" class="rounded-full" @click="filtersOpen = true">
+                    <SlidersHorizontal class="mr-2 size-4" />
+                    {{ t('Filtres') }}
+                    <Badge v-if="hasFilters" variant="secondary" class="ml-2 rounded-full px-1.5 py-0 text-[10px]">•</Badge>
+                </Button>
+            </div>
+        </div>
 
-            <CardContent class="flex flex-col gap-4">
-                <div
-                    class="grid gap-4 sm:grid-cols-2 lg:grid-cols-[1fr_1fr_1.5fr_1.5fr_auto] lg:items-end"
-                >
+        <Dialog :open="filtersOpen" @update:open="(v: boolean) => { filtersOpen = v; }">
+            <DialogContent class="sm:max-w-xl">
+                <DialogHeader>
+                    <DialogTitle>{{ t('Filtres') }}</DialogTitle>
+                    <DialogDescription>{{ t('Affinez la période et les états affichés.') }}</DialogDescription>
+                </DialogHeader>
+                <div class="grid gap-4 sm:grid-cols-2">
                     <div class="grid gap-2">
-                        <Label for="logs-from">{{ t('Du') }}</Label>
-                        <Input
-                            id="logs-from"
-                            v-model="form.from"
-                            type="date"
-                            :max="form.to || today"
-                        />
+                        <Label>{{ t('Du') }}</Label>
+                        <Input v-model="form.from" type="date" :max="form.to" />
                     </div>
                     <div class="grid gap-2">
-                        <Label for="logs-to">{{ t('Au') }}</Label>
-                        <Input
-                            id="logs-to"
-                            v-model="form.to"
-                            type="date"
-                            :min="form.from"
-                            :max="today"
-                        />
+                        <Label>{{ t('Au') }}</Label>
+                        <Input v-model="form.to" type="date" :min="form.from" :max="today" />
                     </div>
                     <div class="grid gap-2">
                         <Label>{{ t('Agent') }}</Label>
                         <Select v-model="form.agent">
-                            <SelectTrigger class="w-full">
-                                <SelectValue
-                                    :placeholder="t('Tous les agents')"
-                                />
-                            </SelectTrigger>
+                            <SelectTrigger class="w-full"><SelectValue :placeholder="t('Tous les agents')" /></SelectTrigger>
                             <SelectContent>
-                                <SelectItem value="all">{{
-                                    t('Tous les agents')
-                                }}</SelectItem>
-                                <SelectItem
-                                    v-for="agent in agents"
-                                    :key="agent.id"
-                                    :value="String(agent.id)"
-                                >
-                                    {{ agent.name }}
-                                </SelectItem>
+                                <SelectItem value="all">{{ t('Tous les agents') }}</SelectItem>
+                                <SelectItem v-for="agent in agents" :key="agent.id" :value="String(agent.id)">{{ agent.name }}</SelectItem>
                             </SelectContent>
                         </Select>
                     </div>
                     <div class="grid gap-2">
                         <Label>{{ t('État') }}</Label>
                         <Select v-model="form.state">
-                            <SelectTrigger class="w-full">
-                                <SelectValue
-                                    :placeholder="t('Tous les états')"
-                                />
-                            </SelectTrigger>
+                            <SelectTrigger class="w-full"><SelectValue :placeholder="t('Tous les états')" /></SelectTrigger>
                             <SelectContent>
-                                <SelectItem value="all">{{
-                                    t('Tous les états')
-                                }}</SelectItem>
-                                <SelectItem
-                                    v-for="state in states"
-                                    :key="state.value"
-                                    :value="state.value"
-                                >
-                                    {{ state.label }}
-                                </SelectItem>
+                                <SelectItem value="all">{{ t('Tous les états') }}</SelectItem>
+                                <SelectItem v-for="state in states" :key="state.value" :value="state.value">{{ state.label }}</SelectItem>
                             </SelectContent>
                         </Select>
                     </div>
-                    <Button
-                        variant="outline"
-                        :disabled="!hasFilters"
-                        @click="resetFilters"
-                    >
-                        {{ t('Réinitialiser') }}
-                    </Button>
                 </div>
+                <DialogFooter class="gap-2 sm:justify-between">
+                    <Button type="button" variant="ghost" :disabled="!hasFilters" @click="resetFilters(); filtersOpen = false">{{ t('Réinitialiser') }}</Button>
+                    <Button type="button" @click="filtersOpen = false">{{ t('Fermer') }}</Button>
+                </DialogFooter>
+            </DialogContent>
+        </Dialog>
 
-                <div class="flex flex-wrap items-center gap-2 text-sm">
-                    <span class="text-muted-foreground">{{
-                        t('Période :')
-                    }}</span>
-                    <div class="inline-flex items-center gap-1 rounded-full bg-muted p-1">
-                        <button
-                            type="button"
-                            class="inline-flex h-8 items-center rounded-full px-3 text-sm font-medium transition-colors"
-                            :class="
-                                activeRange === 1
-                                    ? 'bg-primary text-primary-foreground shadow-sm'
-                                    : 'text-muted-foreground hover:text-foreground'
-                            "
-                            @click="setRange(1)"
-                        >
-                            {{ t("Aujourd'hui") }}
-                        </button>
-                        <button
-                            type="button"
-                            class="inline-flex h-8 items-center rounded-full px-3 text-sm font-medium transition-colors"
-                            :class="
-                                activeRange === 7
-                                    ? 'bg-primary text-primary-foreground shadow-sm'
-                                    : 'text-muted-foreground hover:text-foreground'
-                            "
-                            @click="setRange(7)"
-                        >
-                            {{ t('7 jours') }}
-                        </button>
-                        <button
-                            type="button"
-                            class="inline-flex h-8 items-center rounded-full px-3 text-sm font-medium transition-colors"
-                            :class="
-                                activeRange === 30
-                                    ? 'bg-primary text-primary-foreground shadow-sm'
-                                    : 'text-muted-foreground hover:text-foreground'
-                            "
-                            @click="setRange(30)"
-                        >
-                            {{ t('30 jours') }}
-                        </button>
-                    </div>
-                    <span class="text-xs text-muted-foreground">
-                        {{ t('(:p0 jours maximum)', { p0: maxRangeDays }) }}
-                    </span>
-                </div>
-            </CardContent>
-        </Card>
-
-        <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-            <StatCard
-                :label="t('Temps en pause')"
-                :value="formatDuration(summary.pause_seconds)"
-                hint="Non prêt, sur la période"
-                tone="warn"
-            />
-            <StatCard
-                label="Pauses"
-                :value="summary.pauses"
-                :hint="`${summary.agents} agent(s) concerné(s)`"
-            />
-            <StatCard
-                :label="t('Pause moyenne')"
-                :value="formatDuration(averagePause)"
-            />
-            <StatCard
-                :label="t('Plus longue pause')"
-                :value="formatDuration(summary.longest_pause || null)"
-                tone="bad"
-            />
+        <div class="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
+            <StatCard :label="t('Temps en pause')" :value="formatDuration(summary.pause_seconds || null)" :hint="t('Sur la période sélectionnée')" />
+            <StatCard :label="t('Nombre de pauses')" :value="summary.pauses" :hint="t(':count agent(s)', { count: summary.agents })" tone="info" />
+            <StatCard :label="t('Pause moyenne')" :value="formatDuration(averagePause)" />
+            <StatCard :label="t('Plus longue pause')" :value="formatDuration(summary.longest_pause || null)" :tone="summary.longest_pause > 0 ? 'warn' : 'default'" />
         </div>
 
         <div class="grid gap-4 xl:grid-cols-[2fr_1fr]">
-            <Card>
-                <CardHeader>
+            <Card class="overflow-hidden border-slate-200/80 shadow-sm">
+                <CardHeader class="border-b bg-white/60 dark:bg-transparent">
                     <CardTitle>{{ t('Temps par état') }}</CardTitle>
-                    <CardDescription>
-                        {{
-                            t(
-                                'Limité à la période choisie. Cliquez sur un agent pour voir son détail.',
-                            )
-                        }}
-                    </CardDescription>
+                    <CardDescription>{{ t('Limité à la période choisie. Cliquez sur un agent pour filtrer.') }}</CardDescription>
                 </CardHeader>
-                <CardContent>
-                    <div class="overflow-x-auto rounded-md border">
+                <CardContent class="p-0">
+                    <div class="overflow-x-auto">
                         <Table>
                             <TableHeader>
-                                <TableRow>
+                                <TableRow class="bg-muted/30 hover:bg-muted/30">
                                     <TableHead>{{ t('Agent') }}</TableHead>
-                                    <TableHead
-                                        v-for="column in stateColumns"
-                                        :key="column.value"
-                                        class="text-right"
-                                        >{{ column.label }}</TableHead
-                                    >
-                                    <TableHead class="text-right">{{
-                                        t('Pauses')
-                                    }}</TableHead>
-                                    <TableHead class="text-right">{{
-                                        t('Plus longue')
-                                    }}</TableHead>
+                                    <TableHead v-for="column in stateColumns" :key="column.value" class="text-right">{{ column.label }}</TableHead>
+                                    <TableHead class="text-right">{{ t('Pauses') }}</TableHead>
                                 </TableRow>
                             </TableHeader>
                             <TableBody>
-                                <TableRow
-                                    v-for="agent in perAgent"
-                                    :key="agent.user_id"
-                                    class="cursor-pointer"
-                                    :class="{
-                                        'bg-accent':
-                                            form.agent ===
-                                            String(agent.user_id),
-                                    }"
-                                    @click="focusAgent(agent.user_id)"
-                                >
-                                    <TableCell class="font-medium">{{
-                                        agent.name
-                                    }}</TableCell>
-                                    <TableCell
-                                        v-for="column in stateColumns"
-                                        :key="column.value"
-                                        class="text-right font-mono text-xs tabular-nums"
-                                    >
-                                        {{
-                                            agent.seconds[column.value]
-                                                ? formatDuration(
-                                                      agent.seconds[
-                                                          column.value
-                                                      ],
-                                                  )
-                                                : '—'
-                                        }}
+                                <TableRow v-for="agent in perAgent" :key="agent.user_id" class="cursor-pointer hover:bg-muted/20" :class="form.agent === String(agent.user_id) ? 'bg-primary/5' : ''" @click="focusAgent(agent.user_id)">
+                                    <TableCell class="font-medium">{{ agent.name }}</TableCell>
+                                    <TableCell v-for="column in stateColumns" :key="column.value" class="text-right tabular-nums text-muted-foreground">
+                                        {{ formatDuration(agent.seconds[column.value] || null) }}
                                     </TableCell>
-                                    <TableCell
-                                        class="text-right tabular-nums"
-                                        >{{ agent.pauses }}</TableCell
-                                    >
-                                    <TableCell
-                                        class="text-right font-mono text-xs tabular-nums"
-                                    >
-                                        {{
-                                            agent.longest_pause
-                                                ? formatDuration(
-                                                      agent.longest_pause,
-                                                  )
-                                                : '—'
-                                        }}
-                                    </TableCell>
+                                    <TableCell class="text-right tabular-nums">{{ agent.pauses }}</TableCell>
                                 </TableRow>
                                 <TableRow v-if="perAgent.length === 0">
-                                    <TableCell
-                                        :colspan="stateColumns.length + 3"
-                                        class="h-20 text-center text-muted-foreground"
-                                    >
-                                        {{
-                                            t(
-                                                'Aucune activité sur cette période.',
-                                            )
-                                        }}
-                                    </TableCell>
+                                    <TableCell :colspan="stateColumns.length + 2" class="py-10 text-center text-sm text-muted-foreground">{{ t('Aucune activité sur cette période.') }}</TableCell>
                                 </TableRow>
                             </TableBody>
                         </Table>
@@ -459,130 +245,77 @@ function formatMoment(value: string | null): string {
                 </CardContent>
             </Card>
 
-            <Card>
-                <CardHeader>
+            <Card class="overflow-hidden border-slate-200/80 shadow-sm">
+                <CardHeader class="border-b bg-white/60 dark:bg-transparent">
                     <CardTitle>{{ t('Motifs de pause') }}</CardTitle>
-                    <CardDescription>{{
-                        t('Temps passé en « Non prêt » par motif.')
-                    }}</CardDescription>
+                    <CardDescription>{{ t('Temps passé en « Non prêt » par motif.') }}</CardDescription>
                 </CardHeader>
-                <CardContent>
-                    <p
-                        v-if="reasons.length === 0"
-                        class="text-sm text-muted-foreground"
-                    >
-                        {{ t('Aucune pause sur cette période.') }}
-                    </p>
-                    <ul v-else class="flex flex-col gap-3">
-                        <li
-                            v-for="reason in reasons"
-                            :key="reason.reason"
-                            class="grid gap-1"
-                        >
-                            <div
-                                class="flex items-baseline justify-between gap-2 text-sm"
-                            >
-                                <span class="truncate font-medium">{{
-                                    reason.reason
-                                }}</span>
-                                <span
-                                    class="shrink-0 font-mono text-xs text-muted-foreground tabular-nums"
-                                >
-                                    {{ reason.count }} × ·
-                                    {{ formatDuration(reason.seconds) }}
-                                </span>
+                <CardContent class="p-4">
+                    <p v-if="reasons.length === 0" class="py-8 text-center text-sm text-muted-foreground">{{ t('Aucune pause sur cette période.') }}</p>
+                    <ul v-else class="flex flex-col gap-4">
+                        <li v-for="reason in reasons" :key="reason.reason" class="grid gap-1.5">
+                            <div class="flex items-baseline justify-between gap-2 text-sm">
+                                <span class="truncate font-medium">{{ reason.reason }}</span>
+                                <span class="shrink-0 text-muted-foreground tabular-nums">{{ formatDuration(reason.seconds) }}</span>
                             </div>
-                            <div class="h-1.5 rounded-full bg-muted">
-                                <div
-                                    class="h-full rounded-full bg-notice"
-                                    :style="{
-                                        width: `${Math.max(2, (reason.seconds / maxReasonSeconds) * 100)}%`,
-                                    }"
-                                />
+                            <div class="h-2 overflow-hidden rounded-full bg-muted">
+                                <div class="h-full rounded-full bg-amber-500" :style="{ width: `${(reason.seconds / maxReasonSeconds) * 100}%` }" />
                             </div>
+                            <div class="text-xs text-muted-foreground">{{ t(':count pause(s)', { count: reason.count }) }}</div>
                         </li>
                     </ul>
                 </CardContent>
             </Card>
         </div>
 
-        <Card>
-            <CardHeader>
-                <CardTitle>{{ t("Détail des changements d'état") }}</CardTitle>
-                <CardDescription>{{
-                    t('Du plus récent au plus ancien.')
-                }}</CardDescription>
+        <Card class="overflow-hidden border-slate-200/80 shadow-sm">
+            <CardHeader class="border-b bg-white/60 dark:bg-transparent">
+                <div class="flex items-center justify-between gap-3">
+                    <div>
+                        <CardTitle>{{ t('Journal détaillé') }}</CardTitle>
+                        <CardDescription>{{ t('Chaque changement d’état, du plus récent au plus ancien.') }}</CardDescription>
+                    </div>
+                    <Badge variant="secondary" class="rounded-full">{{ logs.total }}</Badge>
+                </div>
             </CardHeader>
-            <CardContent class="flex flex-col gap-4">
-                <div class="overflow-x-auto rounded-md border">
+            <CardContent class="p-0">
+                <div class="overflow-x-auto">
                     <Table>
                         <TableHeader>
-                            <TableRow>
+                            <TableRow class="bg-muted/30 hover:bg-muted/30">
                                 <TableHead>{{ t('Agent') }}</TableHead>
                                 <TableHead>{{ t('État') }}</TableHead>
                                 <TableHead>{{ t('Motif') }}</TableHead>
                                 <TableHead>{{ t('Début') }}</TableHead>
                                 <TableHead>{{ t('Fin') }}</TableHead>
-                                <TableHead class="text-right">{{
-                                    t('Durée')
-                                }}</TableHead>
+                                <TableHead class="text-right">{{ t('Durée') }}</TableHead>
                             </TableRow>
                         </TableHeader>
                         <TableBody>
-                            <TableRow v-for="log in logs.data" :key="log.id">
-                                <TableCell class="font-medium">{{
-                                    log.user_name ?? '—'
-                                }}</TableCell>
+                            <TableRow v-for="log in logs.data" :key="log.id" class="hover:bg-muted/20">
+                                <TableCell class="font-medium">{{ log.user_name ?? `#${log.user_id}` }}</TableCell>
                                 <TableCell>
-                                    <StatusLight
-                                        :variant="stateVariant[log.state]"
-                                        >{{ log.state_label }}</StatusLight
-                                    >
+                                    <span class="inline-flex items-center gap-2">
+                                        <StatusLight :variant="stateVariant[log.state]" />
+                                        <span>{{ log.state_label }}</span>
+                                        <Badge v-if="log.ongoing" variant="outline" class="rounded-full text-[10px]">{{ t('en cours') }}</Badge>
+                                    </span>
                                 </TableCell>
-                                <TableCell class="text-sm">{{
-                                    log.reason ?? '—'
-                                }}</TableCell>
-                                <TableCell class="text-xs tabular-nums">{{
-                                    formatMoment(log.started_at)
-                                }}</TableCell>
-                                <TableCell class="text-xs tabular-nums">
-                                    <span
-                                        v-if="log.ongoing"
-                                        class="rounded-full border border-informative-border bg-informative-subtle px-2 py-0.5 text-informative-strong"
-                                        >{{ t('En cours') }}</span
-                                    >
-                                    <template v-else>{{
-                                        formatMoment(log.ended_at)
-                                    }}</template>
-                                </TableCell>
-                                <TableCell
-                                    class="text-right font-mono text-xs tabular-nums"
-                                    >{{ log.ongoing ? '—' : formatDuration(log.duration) }}</TableCell
-                                >
+                                <TableCell class="text-muted-foreground">{{ log.reason ?? '—' }}</TableCell>
+                                <TableCell class="text-muted-foreground whitespace-nowrap">{{ formatMoment(log.started_at) }}</TableCell>
+                                <TableCell class="text-muted-foreground whitespace-nowrap">{{ log.ended_at ? formatMoment(log.ended_at) : '—' }}</TableCell>
+                                <TableCell class="text-right tabular-nums font-medium">{{ formatDuration(log.duration) }}</TableCell>
                             </TableRow>
                             <TableRow v-if="logs.data.length === 0">
-                                <TableCell
-                                    colspan="6"
-                                    class="h-24 text-center text-muted-foreground"
-                                >
-                                    {{
-                                        t(
-                                            "Aucun changement d'état ne correspond à ces critères.",
-                                        )
-                                    }}
-                                </TableCell>
+                                <TableCell colspan="6" class="py-10 text-center text-sm text-muted-foreground">{{ t('Aucun changement d’état sur cette période.') }}</TableCell>
                             </TableRow>
                         </TableBody>
                     </Table>
                 </div>
-
-                <PaginationBar
-                    :pagination="logs"
-                    :item-label="t('changements')"
-                    @update:page="applyFilters"
-                    @update:per-page="setPerPage"
-                />
-</CardContent>
+                <div class="border-t p-4">
+                    <PaginationBar :pagination="logs" :item-label="t('entrées')" @update:page="applyFilters" @update:per-page="setPerPage" />
+                </div>
+            </CardContent>
         </Card>
     </div>
 </template>

@@ -13,6 +13,10 @@ use App\Http\Controllers\Campaigns\CampaignsController;
 use App\Http\Controllers\Campaigns\CampaignSurveyController;
 use App\Http\Controllers\Campaigns\CampaignWorkspaceController;
 use App\Http\Controllers\Campaigns\DncController;
+use App\Http\Controllers\Crm\CrmFieldsController;
+use App\Http\Controllers\Crm\CrmObjectsController;
+use App\Http\Controllers\Crm\CrmRecordsController;
+use App\Http\Controllers\Crm\CrmRelationshipsController;
 use App\Http\Controllers\CurrentTeamDashboardController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\DirectoryController;
@@ -33,6 +37,7 @@ use App\Http\Controllers\Workforce\ScheduleController;
 use App\Http\Controllers\Workforce\SettingsController as WorkforceSettingsController;
 use App\Http\Controllers\Workforce\TimesheetsController;
 use App\Http\Middleware\EnsureCallCenterMode;
+use App\Http\Middleware\EnsureCrmEnabled;
 use App\Http\Middleware\EnsurePlanAllows;
 use App\Http\Middleware\EnsurePlatformAdmin;
 use App\Http\Middleware\EnsureSubscriptionActive;
@@ -66,7 +71,7 @@ Route::match(['get', 'post'], 'billing/return/{transaction}', [BillingController
 
 Route::get('dashboard', CurrentTeamDashboardController::class)->middleware(['auth', 'verified'])->name('dashboard.current');
 
-Route::prefix('{current_team}')
+Route::prefix('{current_team}')->where(['current_team' => '(?!settings(?:/|$)|admin(?:/|$)|api(?:/|$)|avatars(?:/|$)|billing(?:/|$)|build(?:/|$)|assets(?:/|$)|up(?:/|$)|livewire(?:/|$)|vendor(?:/|$)|sanctum(?:/|$))[^/]+'])
     ->middleware(['auth', 'verified', EnsureTeamMembership::class, EnsureSubscriptionActive::class, EnsureTeamOnboarded::class])
     ->group(function () {
         // Welcome wizard of a new team (owner and admins).
@@ -77,12 +82,61 @@ Route::prefix('{current_team}')
         Route::get('dashboard', DashboardController::class)->name('dashboard');
 
         Route::get('calls', [CallsController::class, 'index'])->name('calls');
+
+        Route::post('crm/module', [CrmObjectsController::class, 'toggleModule'])->name('crm.module.toggle');
+
+        Route::middleware(EnsureCrmEnabled::class)->group(function (): void {
+            Route::get('crm', [CrmRecordsController::class, 'index'])->name('crm.records.index');
+            Route::get('crm/export', [CrmRecordsController::class, 'export'])->name('crm.records.export');
+            Route::get('crm/dashboard', [CrmObjectsController::class, 'dashboard'])->name('crm.dashboard');
+            Route::get('crm/duplicates', [CrmRecordsController::class, 'duplicates'])->name('crm.records.duplicates');
+            Route::get('crm/records/{record}/merge', [CrmRecordsController::class, 'mergeWizard'])->whereNumber('record')->name('crm.records.merge.wizard');
+            Route::post('crm/records/{record}/merge', [CrmRecordsController::class, 'merge'])->whereNumber('record')->name('crm.records.merge');
+            Route::post('crm/import', [CrmRecordsController::class, 'import'])->name('crm.records.import');
+            Route::get('crm/lookup', [CrmRecordsController::class, 'lookup'])->name('crm.lookup');
+            Route::post('crm/lookup/find-or-create', [CrmRecordsController::class, 'findOrCreate'])->name('crm.lookup.find-or-create');
+            Route::post('crm/views', [CrmRecordsController::class, 'storeView'])->name('crm.views.store');
+            Route::delete('crm/views/{view}', [CrmRecordsController::class, 'destroyView'])->whereNumber('view')->name('crm.views.destroy');
+            Route::get('crm/records/create', [CrmRecordsController::class, 'create'])->name('crm.records.create');
+            Route::post('crm/records', [CrmRecordsController::class, 'store'])->name('crm.records.store');
+            Route::get('crm/records/{record}', [CrmRecordsController::class, 'show'])->whereNumber('record')->name('crm.records.show');
+            Route::get('crm/records/{record}/edit', [CrmRecordsController::class, 'edit'])->whereNumber('record')->name('crm.records.edit');
+            Route::put('crm/records/{record}', [CrmRecordsController::class, 'update'])->whereNumber('record')->name('crm.records.update');
+            Route::delete('crm/records/{record}', [CrmRecordsController::class, 'destroy'])->whereNumber('record')->name('crm.records.destroy');
+            Route::post('crm/records/bulk-destroy', [CrmRecordsController::class, 'bulkDestroy'])->name('crm.records.bulk-destroy');
+
+            Route::get('crm/audit', [CrmObjectsController::class, 'audit'])->name('crm.audit');
+            Route::get('crm/automations', [CrmObjectsController::class, 'automations'])->name('crm.automations.index');
+            Route::post('crm/automations', [CrmObjectsController::class, 'storeAutomation'])->name('crm.automations.store');
+            Route::delete('crm/automations/{automation}', [CrmObjectsController::class, 'destroyAutomation'])->whereNumber('automation')->name('crm.automations.destroy');
+            Route::get('crm/permissions', [CrmObjectsController::class, 'permissions'])->name('crm.permissions');
+            Route::post('crm/permissions', [CrmObjectsController::class, 'updatePermissions'])->name('crm.permissions.update');
+            Route::get('crm/builder', [CrmObjectsController::class, 'index'])->name('crm.objects.index');
+            Route::get('crm/builder/create', [CrmObjectsController::class, 'create'])->name('crm.objects.create');
+            Route::get('crm/builder/{object}/edit', [CrmObjectsController::class, 'edit'])->whereNumber('object')->name('crm.objects.edit');
+            Route::post('crm/objects', [CrmObjectsController::class, 'store'])->name('crm.objects.store');
+            Route::post('crm/objects/full', [CrmObjectsController::class, 'storeFull'])->name('crm.objects.store-full');
+            Route::put('crm/objects/{object}/full', [CrmObjectsController::class, 'updateFull'])->whereNumber('object')->name('crm.objects.update-full');
+            Route::post('crm/objects/{object}/toggle', [CrmObjectsController::class, 'toggleObject'])->whereNumber('object')->name('crm.objects.toggle');
+            Route::put('crm/objects/{object}', [CrmObjectsController::class, 'update'])->whereNumber('object')->name('crm.objects.update');
+            Route::delete('crm/objects/{object}', [CrmObjectsController::class, 'destroy'])->whereNumber('object')->name('crm.objects.destroy');
+            Route::post('crm/templates/install', [CrmObjectsController::class, 'installTemplate'])->name('crm.templates.install');
+            Route::post('crm/objects/{object}/fields', [CrmFieldsController::class, 'store'])->whereNumber('object')->name('crm.fields.store');
+            Route::post('crm/objects/{object}/fields/reorder', [CrmFieldsController::class, 'reorder'])->whereNumber('object')->name('crm.fields.reorder');
+            Route::put('crm/objects/{object}/fields/{field}', [CrmFieldsController::class, 'update'])->whereNumber(['object', 'field'])->name('crm.fields.update');
+            Route::delete('crm/objects/{object}/fields/{field}', [CrmFieldsController::class, 'destroy'])->whereNumber(['object', 'field'])->name('crm.fields.destroy');
+            Route::post('crm/relationships', [CrmRelationshipsController::class, 'store'])->name('crm.relationships.store');
+            Route::post('crm/records/{record}/relations', [CrmRelationshipsController::class, 'linkRecord'])->whereNumber('record')->name('crm.records.relations.store');
+            Route::delete('crm/records/{record}/relations/{relation}', [CrmRelationshipsController::class, 'unlinkRecord'])->whereNumber(['record', 'relation'])->name('crm.records.relations.destroy');
+            Route::get('crm/{objectSlug}', [CrmRecordsController::class, 'index'])->where('objectSlug', '^(?!dashboard$|export$|duplicates$|records$|audit$|automations$|permissions$|builder$|import$|lookup$|views$|objects$|templates$|relationships$|module$)[A-Za-z0-9_\-]+$')->name('crm.objects.show');
+        });
         Route::get('calls/export', [CallsController::class, 'export'])->name('calls.export');
         Route::get('calls/recordings/{recording}', [CallRecordingsController::class, 'show'])->whereNumber('recording')->name('calls.recordings.show');
         Route::post('calls/transfer', [CallTransferController::class, 'store'])->name('calls.transfer');
         Route::get('queues', [CallTransferController::class, 'index'])->name('queues.options');
         Route::get('directory', [DirectoryController::class, 'index'])->name('directory');
 
+        Route::get('outcomes', [CallOutcomesController::class, 'index'])->name('call-outcomes.index');
         Route::post('call-outcomes', [CallOutcomesController::class, 'store'])->name('call-outcomes.store');
         Route::put('call-outcomes/{callOutcome}', [CallOutcomesController::class, 'update'])->name('call-outcomes.update');
         Route::delete('call-outcomes/{callOutcome}', [CallOutcomesController::class, 'destroy'])->name('call-outcomes.destroy');
@@ -129,6 +183,7 @@ Route::prefix('{current_team}')
                 Route::post('contacts/import', [CampaignContactsController::class, 'import'])->middleware('throttle:10,1')->name('campaigns.contacts.import');
                 Route::post('contacts', [CampaignContactsController::class, 'store'])->name('campaigns.contacts.store');
                 Route::post('contacts/priority', [CampaignContactsController::class, 'bulkPriority'])->name('campaigns.contacts.priority');
+                Route::post('contacts/bulk-destroy', [CampaignContactsController::class, 'bulkDestroy'])->name('campaigns.contacts.bulk-destroy');
                 Route::put('contacts/{contact}', [CampaignContactsController::class, 'update'])->whereNumber('contact')->name('campaigns.contacts.update');
                 Route::delete('contacts/{contact}', [CampaignContactsController::class, 'destroy'])->whereNumber('contact')->name('campaigns.contacts.destroy');
                 Route::post('next', [CampaignWorkspaceController::class, 'next'])->name('campaigns.next');

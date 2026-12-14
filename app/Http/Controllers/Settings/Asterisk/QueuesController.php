@@ -58,7 +58,7 @@ class QueuesController extends Controller
         $team = $this->authorizedTeam($request);
         $asterisk = collect(rescue(fn () => $queues->all($team), [], false))->keyBy('id');
 
-        $campaignQueueIds = Campaign::query()->where('team_id', $team->id)
+        $outboundCampaignQueueIds = Campaign::query()->where('team_id', $team->id)
             ->where('kind', Campaign::KIND_OUTBOUND)
             ->whereNotNull('call_queue_id')
             ->pluck('call_queue_id')
@@ -67,6 +67,7 @@ class QueuesController extends Controller
         return Inertia::render('settings/asterisk/Queues', [
             'queues' => $team->callQueues()
                 ->with(['hours', 'closures', 'members:users.id'])
+                ->when($outboundCampaignQueueIds !== [], fn ($q) => $q->whereNotIn('id', $outboundCampaignQueueIds))
                 ->orderBy('name')
                 ->get()
                 ->map(fn (CallQueue $queue) => [
@@ -74,7 +75,7 @@ class QueuesController extends Controller
                     'id' => $queue->id,
                     'name' => $queue->name,
                     'asterisk_name' => $queue->asterisk_name,
-                    'campaign' => in_array($queue->id, $campaignQueueIds, true),
+                    'campaign' => false,
                     'max_wait' => $queue->max_wait,
                     'overflow_type' => $queue->overflow_type,
                     'overflow_target' => $queue->overflow_target,

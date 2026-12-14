@@ -4,7 +4,9 @@ import { Link, router, usePage } from '@inertiajs/vue3';
 import {
     Activity,
     CalendarDays,
+    ChevronRight,
     ClipboardList,
+    Database,
     LifeBuoy,
     ServerCog,
     LayoutGrid,
@@ -12,6 +14,7 @@ import {
     Timeline,
     Video,
 } from '@lucide/vue';
+import * as lucideIcons from '@lucide/vue';
 
 import AppLogo from '@/components/AppLogo.vue';
 import NavFooter from '@/components/NavFooter.vue';
@@ -25,12 +28,20 @@ import {
     SidebarContent,
     SidebarFooter,
     SidebarGroup,
+    SidebarGroupContent,
+    SidebarGroupLabel,
     SidebarHeader,
     SidebarMenu,
     SidebarMenuButton,
     SidebarMenuItem,
     useSidebar,
 } from '@/components/ui/sidebar';
+import {
+    Collapsible,
+    CollapsibleContent,
+    CollapsibleTrigger,
+} from '@/components/ui/collapsible';
+import { useCurrentUrl } from '@/composables/useCurrentUrl';
 
 import { calls, dashboard, monitoring } from '@/routes';
 import { index as help } from '@/routes/help';
@@ -49,6 +60,13 @@ const { isCallCenter } = useTeamMode();
  * Same-page reloads (polling, forms) leave it as it is.
  */
 const { isMobile, setOpenMobile } = useSidebar();
+const { isCurrentUrl } = useCurrentUrl();
+
+function closeOnMobile(): void {
+    if (isMobile.value) {
+        setOpenMobile(false);
+    }
+}
 let currentPath = typeof window !== 'undefined' ? window.location.pathname : '';
 
 const stopListening = router.on('navigate', () => {
@@ -71,6 +89,10 @@ const dashboardUrl = computed(() =>
 
 const callsUrl = computed(() =>
     page.props.currentTeam ? calls(page.props.currentTeam.slug).url : '/',
+);
+
+const crmUrl = computed(() =>
+    page.props.currentTeam ? `/${page.props.currentTeam.slug}/crm` : '/',
 );
 
 const monitoringUrl = computed(() =>
@@ -118,6 +140,7 @@ const mainNavItems = computed<NavItem[]>(() => [
         icon: Timeline,
         tour: 'nav-calls',
     },
+
     ...(isCallCenter.value &&
     page.props.billing?.features?.monitoring !== false &&
     page.props.currentTeam &&
@@ -171,6 +194,34 @@ const mainNavItems = computed<NavItem[]>(() => [
         : []),
 ]);
 
+const showCrm = computed(() =>
+    !!page.props.currentTeam &&
+    (page.props.currentTeam.crmEnabled !== false || ['owner', 'admin'].includes(page.props.currentTeam.role ?? '')) &&
+    ['owner', 'admin', 'supervisor', 'member'].includes(page.props.currentTeam.role ?? ''),
+);
+
+const crmNavItems = computed<NavItem[]>(() => {
+    if (!page.props.currentTeam) return [];
+    const slug = page.props.currentTeam.slug;
+    const objects = ((page.props as any).crmObjects ?? []) as { id: number; name: string; slug: string; icon?: string | null }[];
+
+    const items: NavItem[] = [
+        { title: t('Dashboard'), href: `/${slug}/crm/dashboard`, icon: LayoutGrid },
+    ];
+
+    if (objects.length > 0) {
+        items.push(...objects.map((object) => ({
+            title: object.name,
+            href: `/${slug}/crm/${object.slug}`,
+            icon: ((object.icon && (lucideIcons as any)[object.icon]) || Database) as any,
+        })));
+    } else {
+        items.push({ title: t('Contacts'), href: `/${slug}/crm`, icon: Database });
+    }
+
+    return items;
+});
+
 const footerNavItems: NavItem[] = [];
 </script>
 
@@ -195,6 +246,32 @@ const footerNavItems: NavItem[] = [];
 
         <SidebarContent>
             <NavMain :items="mainNavItems" />
+            <SidebarGroup v-if="showCrm" as-child>
+                <Collapsible default-open class="group/collapsible">
+                    <SidebarGroupLabel as-child>
+                        <CollapsibleTrigger
+                            class="group/label w-full text-left text-sm text-sidebar-foreground hover:bg-sidebar-accent hover:text-sidebar-accent-foreground [&[data-state=open]>svg]:rotate-90"
+                        >
+                            {{ t('CRM') }}
+                            <ChevronRight class="ml-auto transition-transform group-data-[state=open]/collapsible:rotate-90" />
+                        </CollapsibleTrigger>
+                    </SidebarGroupLabel>
+                    <CollapsibleContent>
+                        <SidebarGroupContent>
+                            <SidebarMenu>
+                                <SidebarMenuItem v-for="item in crmNavItems" :key="item.title">
+                                    <SidebarMenuButton as-child :is-active="isCurrentUrl(item.href)" :tooltip="item.title">
+                                        <Link :href="item.href" @click="closeOnMobile">
+                                            <component :is="item.icon" />
+                                            <span>{{ item.title }}</span>
+                                        </Link>
+                                    </SidebarMenuButton>
+                                </SidebarMenuItem>
+                            </SidebarMenu>
+                        </SidebarGroupContent>
+                    </CollapsibleContent>
+                </Collapsible>
+            </SidebarGroup>
         </SidebarContent>
 
         <SidebarFooter>

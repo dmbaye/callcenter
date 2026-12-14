@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { intlLocale, t } from '@/lib/i18n';
+import { t } from '@/lib/i18n';
 import { Head, Link, router, usePage } from '@inertiajs/vue3';
 import {
     ArrowRight,
@@ -27,7 +27,7 @@ import {
 } from '@/components/ui/card';
 import { useSoftphone } from '@/composables/useSoftphone';
 import { initials } from '@/lib/avatar';
-import { formatDuration, formatTime } from '@/lib/format';
+import { formatDuration, formatTime, formatDateWith } from '@/lib/format';
 import { calls as callsRoute, dashboard } from '@/routes';
 import { index as meetingsIndex, show as meetingShow } from '@/routes/meetings';
 import type { DashboardCall, DashboardInvitation, Team } from '@/types';
@@ -87,11 +87,11 @@ const answerRate = computed(() =>
 );
 
 const todayLabel = (() => {
-    const label = new Intl.DateTimeFormat(intlLocale(), {
+    const label = formatDateWith(new Date(), {
         weekday: 'long',
         day: 'numeric',
         month: 'long',
-    }).format(new Date());
+    });
 
     return label.charAt(0).toUpperCase() + label.slice(1);
 })();
@@ -144,12 +144,9 @@ const meetingTime = (meeting: TodayMeeting) => {
     const end = new Date(
         start.getTime() + (meeting.durationMinutes ?? 30) * 60_000,
     );
-    const hour = new Intl.DateTimeFormat(intlLocale(), {
-        hour: '2-digit',
-        minute: '2-digit',
-    });
+    const fmt = (d: Date) => formatDateWith(d, { hour: '2-digit', minute: '2-digit' });
 
-    return `${hour.format(start)} – ${hour.format(end)}`;
+    return `${fmt(start)} – ${fmt(end)}`;
 };
 
 const callerName = (call: DashboardCall) =>

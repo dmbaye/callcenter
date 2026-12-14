@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Enums\TeamPermission;
+use App\Models\CallOutcome;
 use App\Models\CampaignAttempt;
 use App\Models\QueueHour;
 use App\Models\Team;
@@ -221,8 +222,9 @@ class CallsController extends Controller
             'agents' => $agents,
             'canViewTeam' => $canViewTeam,
             'historyMonths' => $limits->limits($team)['history_months'],
-            'outcomes' => $user->callOutcomes()
+            'outcomes' => CallOutcome::query()
                 ->where('team_id', $team->id)
+                ->when(! $canViewTeam, fn ($q) => $q->where('user_id', $user->id))
                 ->latest('started_at')
                 ->paginate((int) ($filters['per_page'] ?? 10), pageName: 'outcomes_page')
                 ->withQueryString(),

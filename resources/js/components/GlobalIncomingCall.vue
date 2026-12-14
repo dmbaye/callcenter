@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { t } from '@/lib/i18n';
-import { router, usePage } from '@inertiajs/vue3';
+import { Link, router, usePage } from '@inertiajs/vue3';
 import axios, { isAxiosError } from 'axios';
 import { toast } from 'vue-sonner';
 import {
@@ -832,6 +832,28 @@ const callerNumber = computed(() =>
         : callState.remoteNumber || dialNumber.value,
 );
 
+const crmMatch = ref<{ id: number; display_name: string | null; primary_phone: string | null; url: string } | null>(null);
+watch(callerNumber, async (phone) => {
+    crmMatch.value = null;
+    const slug = page.props.currentTeam?.slug;
+    if (!slug || !phone || phone.length < 3) return;
+    try {
+        const res = await fetch(`/${slug}/crm/lookup?phone=${encodeURIComponent(phone)}`, { headers: { Accept: 'application/json' } });
+        if (!res.ok) return;
+        const data = await res.json();
+        crmMatch.value = data.record ?? null;
+        if (callState.incomingCall || callState.inCall) {
+            if (crmMatch.value?.url) {
+                router.visit(crmMatch.value.url, { preserveState: true, preserveScroll: true });
+            } else {
+                router.visit(`/${slug}/crm/contacts`, { preserveState: true, preserveScroll: true });
+            }
+        }
+    } catch {
+        crmMatch.value = null;
+    }
+}, { immediate: true });
+
 /** Screen pop of each ended call, kept while it waits for its outcome. */
 const endedContexts = reactive(new Map<number, InboundContext | null>());
 
@@ -1340,6 +1362,20 @@ function saveWrapUp(): void {
                                 >
                                     {{ callerNumber }}
                                 </p>
+                                <Link
+                                    v-if="crmMatch"
+                                    :href="crmMatch.url"
+                                    class="mt-0.5 block truncate text-[11px] font-medium text-primary hover:underline"
+                                >
+                                    CRM: {{ crmMatch.display_name || crmMatch.primary_phone || t('Voir fiche') }}
+                                </Link>
+                                <Link
+                                    v-else-if="callerNumber && callerNumber !== '—' && page.props.currentTeam?.slug"
+                                    :href="`/${page.props.currentTeam.slug}/crm/records/create?object=contacts&phone=${encodeURIComponent(callerNumber)}`"
+                                    class="mt-0.5 block truncate text-[11px] font-medium text-primary hover:underline"
+                                >
+                                    + {{ t('Créer fiche CRM') }}
+                                </Link>
                             </div>
                             <span
                                 v-if="clock"

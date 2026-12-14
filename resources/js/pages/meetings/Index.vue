@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { intlLocale, t } from '@/lib/i18n';
+import { formatDateWith } from '@/lib/format';
+import { t } from '@/lib/i18n';
 import { Head, Link, router, usePage } from '@inertiajs/vue3';
 import {
     CalendarClock,
@@ -136,13 +137,8 @@ function setScope(scope: 'mine' | 'all') {
 }
 
 /* Formatting */
-const hour = new Intl.DateTimeFormat(intlLocale(), {
-    hour: '2-digit',
-    minute: '2-digit',
-});
-
 function time(value: string | null): string {
-    return value ? hour.format(new Date(value)) : '—';
+    return value ? formatDateWith(value, { hour: '2-digit', minute: '2-digit' }) : '—';
 }
 
 function dayKey(value: string): string {
@@ -156,11 +152,11 @@ function dayLabel(value: string): { title: string; detail: string } {
     const today = new Date();
     const tomorrow = new Date(Date.now() + 86_400_000);
     const sameDay = (a: Date, b: Date) => a.toDateString() === b.toDateString();
-    const detail = new Intl.DateTimeFormat(intlLocale(), {
+    const detail = formatDateWith(date, {
         weekday: 'long',
         day: 'numeric',
         month: 'long',
-    }).format(date);
+    });
 
     if (sameDay(date, today)) {
         return { title: t("Aujourd'hui"), detail };
@@ -290,7 +286,7 @@ onUnmounted(() => {
 <template>
     <Head :title="t('Réunions')" />
 
-    <div class="mx-auto flex w-full max-w-7xl flex-col gap-6 p-4 md:p-8">
+    <div class="flex h-full flex-1 flex-col gap-4 overflow-x-auto p-4">
         <!-- Header -->
         <header
             class="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between"
@@ -767,14 +763,10 @@ onUnmounted(() => {
                                     class="text-xs text-muted-foreground tabular-nums"
                                 >
                                     {{
-                                        new Date(
-                                            meeting.startedAt ??
-                                                meeting.scheduledAt ??
-                                                meeting.createdAt,
-                                        ).toLocaleDateString(intlLocale(), {
-                                            day: 'numeric',
-                                            month: 'short',
-                                        })
+                                        formatDateWith(
+                                            meeting.startedAt ?? meeting.scheduledAt ?? meeting.createdAt,
+                                            { day: 'numeric', month: 'short' },
+                                        )
                                     }}
                                     <template v-if="meeting.startedAt">
                                         · {{ time(meeting.startedAt) }}–{{

@@ -41,13 +41,22 @@ enum TeamRole: string
                 TeamPermission::CreateInvitation,
                 TeamPermission::CancelInvitation,
                 TeamPermission::MonitorAgents,
+                TeamPermission::ViewCrm,
+                TeamPermission::ManageCrmRecords,
+                TeamPermission::ConfigureCrm,
             ],
             self::Supervisor => [
                 TeamPermission::MonitorAgents,
+                TeamPermission::ViewCrm,
+                TeamPermission::ManageCrmRecords,
+                TeamPermission::ConfigureCrm,
             ],
             // Workforce only (see managesWorkforce): no live monitoring, no campaigns.
             self::Planner => [],
-            self::Member => [],
+            self::Member => [
+                TeamPermission::ViewCrm,
+                TeamPermission::ManageCrmRecords,
+            ],
         };
     }
 

@@ -2,15 +2,66 @@
 
 namespace App\Http\Controllers;
 
+use App\Enums\TeamPermission;
 use App\Models\CallOutcome;
+use App\Models\CrmActivity;
+use App\Models\CrmRecord;
 use App\Models\Team;
+use App\Services\Crm\CrmRecordService;
 use Carbon\Carbon;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
+use Inertia\Inertia;
+use Inertia\Response;
 
 class CallOutcomesController extends Controller
 {
+    public function index(Request $request, Team $currentTeam): Response
+    {
+        $filters = $request->validate([
+            'search' => ['nullable', 'string', 'max:50'],
+            'outcome' => ['nullable', 'string', 'max:60'],
+            'direction' => ['nullable', 'in:inbound,outbound'],
+            'per_page' => ['nullable', 'integer', 'in:10,15,25,50'],
+        ]);
+
+        $canViewTeam = $request->user()->hasTeamPermission($currentTeam, TeamPermission::MonitorAgents);
+
+        $outcomes = CallOutcome::query()
+            ->where('team_id', $currentTeam->id)
+            ->with('user:id,name')
+            ->when(! $canViewTeam, fn ($q) => $q->where('user_id', $request->user()->id))
+            ->when($filters['search'] ?? null, function ($q, $v) {
+                $like = '%'.strtolower(addcslashes($v, '%_\\')).'%';
+                $q->where(fn ($qq) => $qq->whereRaw("LOWER(caller) LIKE ? ESCAPE '\\'", [$like])->orWhereRaw("LOWER(COALESCE(notes,'')) LIKE ? ESCAPE '\\'", [$like]));
+            })
+            ->when($filters['outcome'] ?? null, fn ($q, $v) => $q->where('outcome', $v))
+            ->when($filters['direction'] ?? null, fn ($q, $v) => $q->where('direction', $v))
+            ->latest('started_at')
+            ->paginate((int) ($filters['per_page'] ?? 10))
+            ->through(fn ($o) => [
+                'id' => $o->id,
+                'caller' => $o->caller,
+                'direction' => $o->direction,
+                'started_at' => $o->started_at?->toIso8601String(),
+                'ended_at' => $o->ended_at?->toIso8601String(),
+                'duration' => $o->duration,
+                'outcome' => $o->outcome,
+                'notes' => $o->notes,
+                'user_name' => $o->user?->name,
+                'user_id' => $o->user_id,
+            ])
+            ->withQueryString();
+
+        return Inertia::render('calls/Outcomes', [
+            'outcomes' => $outcomes,
+            'filters' => $filters,
+            'outcomeOptions' => collect($currentTeam->wrapUpOutcomes())->map(fn ($o) => ['value' => $o['value'], 'label' => __($o['label'])])->values(),
+            'canViewTeam' => $canViewTeam,
+        ]);
+    }
+
     /**
      * Store (or replace, on the natural key) a call outcome in the team.
      *
@@ -21,7 +72,7 @@ class CallOutcomesController extends Controller
     {
         $data = $this->validated($request, $currentTeam);
 
-        $request->user()->callOutcomes()->updateOrCreate(
+        $outcome = $request->user()->callOutcomes()->updateOrCreate(
             [
                 'team_id' => $currentTeam->id,
                 'caller' => $data['caller'],
@@ -29,6 +80,8 @@ class CallOutcomesController extends Controller
             ],
             $data,
         );
+
+        $this->logCrmActivity($currentTeam, $request->user()->id, $outcome);
 
         return back();
     }
@@ -81,6 +134,56 @@ class CallOutcomesController extends Controller
             : null;
 
         return $data;
+    }
+
+    private function logCrmActivity(Team $team, int $userId, CallOutcome $outcome): void
+    {
+        $phone = app(CrmRecordService::class)->normalizePhone($outcome->caller ?? '');
+        if (! $phone) {
+            return;
+        }
+
+        $record = CrmRecord::query()
+            ->where('team_id', $team->id)
+            ->where('primary_phone', $phone)
+            ->first();
+
+        if (! $record) {
+            return;
+        }
+
+        $outcomeValue = (string) ($outcome->outcome ?? 'unknown');
+        $outcomeLabel = collect($team->wrapUpOutcomes())->firstWhere('value', $outcomeValue)['label'] ?? $outcomeValue;
+        $outcomeLabel = match ($outcomeValue) {
+            'no_answer' => __('No answer'),
+            'answered' => __('Answered'),
+            'busy' => __('Busy'),
+            'voicemail' => __('Voicemail'),
+            'callback' => __('Callback'),
+            'sale' => __('Sale'),
+            'not_interested' => __('Not interested'),
+            'wrong_number' => __('Wrong number'),
+            default => __($outcomeLabel),
+        };
+
+        CrmActivity::query()->create([
+            'team_id' => $team->id,
+            'crm_record_id' => $record->id,
+            'user_id' => $userId,
+            'type' => 'call_outcome',
+            'title' => __('Résultat d’appel : :outcome', ['outcome' => $outcomeLabel]),
+            'description' => $outcome->notes,
+            'meta' => [
+                'outcome' => $outcomeValue,
+                'outcome_label' => $outcomeLabel,
+                'direction' => $outcome->direction,
+                'duration' => $outcome->duration,
+                'caller' => $outcome->caller,
+                'started_at' => $outcome->started_at?->toIso8601String(),
+            ],
+        ]);
+
+        app(CrmRecordService::class)->runCallOutcomeAutomations($team->id, $record->crm_object_id, $record->id, $userId, (string) ($outcome->outcome ?? ''));
     }
 
     /** @return list<string> */

@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { intlLocale, t } from '@/lib/i18n';
+import { formatDateWith } from '@/lib/format';
+import { t } from '@/lib/i18n';
 import { Head, router, usePage } from '@inertiajs/vue3';
 import {
     ChevronDown,
@@ -353,17 +354,15 @@ const schedule = computed(() => {
         return null;
     }
 
-    const day = new Intl.DateTimeFormat(intlLocale(), {
+    const day = formatDateWith(new Date(props.meeting.scheduledAt), {
         weekday: 'long',
         day: 'numeric',
         month: 'long',
-    }).format(new Date(props.meeting.scheduledAt));
-    const hour = new Intl.DateTimeFormat(intlLocale(), {
-        hour: '2-digit',
-        minute: '2-digit',
     });
+    const start = formatDateWith(new Date(props.meeting.scheduledAt), { hour: '2-digit', minute: '2-digit' });
+    const end = props.meeting.endsAt ? formatDateWith(new Date(props.meeting.endsAt), { hour: '2-digit', minute: '2-digit' }) : '';
 
-    return `${day.charAt(0).toUpperCase()}${day.slice(1)}, ${hour.format(new Date(props.meeting.scheduledAt))} – ${props.meeting.endsAt ? hour.format(new Date(props.meeting.endsAt)) : ''}`;
+    return `${day.charAt(0).toUpperCase()}${day.slice(1)}, ${start} – ${end}`;
 });
 
 /* Plan time limit: countdown, warnings, then the room closes. */

@@ -13,6 +13,7 @@ import {
     RotateCcw,
     Trash2,
     Upload,
+    Plus,
 } from '@lucide/vue';
 import { computed, ref } from 'vue';
 import CampaignStatusBadge from '@/components/campaigns/CampaignStatusBadge.vue';
@@ -29,6 +30,7 @@ import {
 } from '@/components/ui/dropdown-menu';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
+import { Checkbox } from '@/components/ui/checkbox';
 import {
     Table,
     TableBody,
@@ -99,6 +101,18 @@ defineOptions({
 
 const page = usePage();
 const slug = computed(() => page.props.currentTeam?.slug ?? '');
+const activeTab = ref<'overview' | 'contacts' | 'results' | 'agents' | 'config'>('overview');
+const showImportDialog = ref(false);
+const showAddContactDialog = ref(false);
+const showPriorityDialog = ref(false);
+const selectedContactIds = ref<number[]>([]);
+const tabs = computed(() => [
+  { value: 'overview', label: t("Vue d'ensemble") },
+  { value: 'contacts', label: t('Contacts') },
+  { value: 'results', label: t('Résultats') },
+  { value: 'agents', label: t('Agents') },
+  { value: 'config', label: t('Configuration') },
+] as const);
 const args = computed(() => ({
     current_team: slug.value,
     campaign: props.campaign.id,
@@ -147,6 +161,24 @@ const status = ref(props.filters.status ?? '');
 const showFullDescription = ref(false);
 const descriptionIsLong = computed(() => (props.campaign.description?.length ?? 0) > 180);
 
+const allContactsSelected = computed(() => props.contacts.data.length > 0 && selectedContactIds.value.length === props.contacts.data.length);
+function toggleAllContacts(checked: boolean) {
+    selectedContactIds.value = checked ? props.contacts.data.map((c) => c.id) : [];
+}
+function toggleContact(id: number, checked: boolean) {
+    selectedContactIds.value = checked
+        ? [...new Set([...selectedContactIds.value, id])]
+        : selectedContactIds.value.filter((x) => x !== id);
+}
+function bulkDeleteContacts() {
+    if (selectedContactIds.value.length === 0) return;
+    if (!confirm(t('Supprimer :count contact(s) sélectionné(s) ?', { count: selectedContactIds.value.length }))) return;
+    router.post(`/${slug.value}/campaigns/${props.campaign.id}/contacts/bulk-destroy`, { ids: selectedContactIds.value }, {
+        preserveScroll: true,
+        onSuccess: () => { selectedContactIds.value = []; },
+    });
+}
+
 function act(action: 'start' | 'pause' | 'complete') {
     router.post(
         transition({ ...args.value, action }).url,
@@ -163,20 +195,27 @@ function importContacts() {
     importForm.post(importMethod(args.value).url, {
         forceFormData: true,
         preserveScroll: true,
-        onSuccess: () => importForm.reset(),
+        onSuccess: () => {
+            importForm.reset();
+            showImportDialog.value = false;
+        },
     });
 }
 
 function addContact() {
     contactForm.post(storeContact(args.value).url, {
         preserveScroll: true,
-        onSuccess: () => contactForm.reset(),
+        onSuccess: () => {
+            contactForm.reset();
+            showAddContactDialog.value = false;
+        },
     });
 }
 
 function applyBulkPriority() {
     priorityForm.post(bulkPriority(args.value).url, {
         preserveScroll: true,
+        onSuccess: () => { showPriorityDialog.value = false; },
     });
 }
 
@@ -416,42 +455,41 @@ const presenceVariant: Record<string, 'positive' | 'notice' | 'neutral'> = {
             {{ campaignError }}
         </p>
 
-        <section class="grid grid-cols-2 gap-3 lg:grid-cols-4 xl:grid-cols-7">
-            <StatCard label="Contacts" :value="stats.contacts.total" />
-            <StatCard
-                :label="t('Liste traitée')"
-                :value="`${stats.contacts.penetration} %`"
-                :hint="`${stats.contacts.callableNow} appelables maintenant`"
-            />
-            <StatCard label="Appels" :value="stats.attempts.total" />
-            <StatCard
-                :label="t('Taux de joignabilité')"
-                :value="`${stats.attempts.connectRate} %`"
-                tone="info"
-            />
-            <StatCard
-                label="Conversion"
-                :value="`${stats.attempts.conversionRate} %`"
-                hint="succès / joints"
-                tone="good"
-            />
-            <StatCard
-                :label="t('Abandons (1 h)')"
-                :value="`${stats.attempts.abandonRateHour} %`"
-                :hint="`seuil ${campaign.maxAbandonRate} %`"
-                :tone="
-                    stats.attempts.abandonRateHour > campaign.maxAbandonRate
-                        ? 'bad'
-                        : 'default'
-                "
-            />
-            <StatCard
-                :label="t('Conversation moy.')"
-                :value="formatDuration(stats.attempts.avgTalkSeconds)"
-            />
+        <section class="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
+            <StatCard :label="t('Contacts')" :value="stats.contacts.total" :hint="`${stats.contacts.callableNow} ${t('appelables maintenant')}`" />
+            <StatCard :label="t('Appels effectués')" :value="stats.attempts.total" :hint="`${stats.contacts.penetration} % ${t('liste traitée')}`" />
+            <StatCard :label="t('Taux de joignabilité')" :value="`${stats.attempts.connectRate} %`" tone="info" :hint="t('Contacts joints / tentatives')" />
+            <StatCard :label="t('Conversions')" :value="`${stats.attempts.conversionRate} %`" tone="good" :hint="t('Succès / joints')" />
         </section>
 
-        <Card v-if="stats.byRegion?.length">
+        <Card class="overflow-hidden">
+            <CardContent class="flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between">
+                <div>
+                    <p class="text-sm font-medium">{{ t('Progression de la campagne') }}</p>
+                    <p class="text-xs text-muted-foreground">{{ stats.contacts.penetration }}% {{ t('traités') }} · {{ stats.contacts.callableNow }} {{ t('appelables maintenant') }}</p>
+                </div>
+                <div class="w-full sm:max-w-md">
+                    <div class="h-2 overflow-hidden rounded-full bg-muted">
+                        <div class="h-full rounded-full bg-primary transition-all" :style="{ width: `${Math.min(stats.contacts.penetration, 100)}%` }" />
+                    </div>
+                </div>
+            </CardContent>
+        </Card>
+
+        <div class="inline-flex w-fit max-w-full items-center gap-1 overflow-x-auto rounded-full border bg-muted/40 p-1">
+            <button
+                v-for="tab in tabs"
+                :key="tab.value"
+                type="button"
+                class="whitespace-nowrap rounded-full px-4 py-2 text-sm font-medium transition-colors"
+                :class="activeTab === tab.value ? 'bg-primary text-primary-foreground shadow-sm' : 'text-muted-foreground hover:text-foreground'"
+                @click="activeTab = tab.value"
+            >
+                {{ tab.label }}
+            </button>
+        </div>
+
+        <Card v-if="activeTab === 'results' && stats.byRegion?.length">
             <CardHeader>
                 <CardTitle>{{ t('Performance par région') }}</CardTitle>
                 <CardDescription>{{ t('Joignabilité, conversion et abandons par région (sur les tentatives).') }}</CardDescription>
@@ -486,7 +524,7 @@ const presenceVariant: Record<string, 'positive' | 'notice' | 'neutral'> = {
             </CardContent>
         </Card>
 
-        <div class="grid gap-6 xl:grid-cols-3">
+        <div v-if="activeTab === 'overview' || activeTab === 'results' || activeTab === 'agents'" class="grid gap-6 xl:grid-cols-3">
             <Card>
                 <CardHeader
                     ><CardTitle>{{
@@ -625,141 +663,82 @@ const presenceVariant: Record<string, 'positive' | 'notice' | 'neutral'> = {
             </Card>
         </div>
 
-        <Card>
+        <Card v-if="activeTab === 'contacts'">
             <CardHeader>
                 <CardTitle>{{ t('Contacts') }}</CardTitle>
             </CardHeader>
             <CardContent class="space-y-4">
-                <div v-if="canManage" class="grid gap-4 lg:grid-cols-2">
-                    <form
-                        class="space-y-2 rounded-lg border p-4"
-                        @submit.prevent="importContacts"
-                    >
-                        <div class="font-medium">
-                            {{ t('Importer un fichier CSV') }}
-                        </div>
-                        <p class="text-xs text-muted-foreground">
-                            {{
-                                t(
-                                    'Colonnes reconnues : telephone, prenom, nom, entreprise, email, pays, region, cercle, commune, adresse, priorite. Les autres colonnes sont gardées pour le script. Séparateur virgule ou point-virgule.',
-                                )
-                            }}
-                        </p>
-                        <input
-                            type="file"
-                            accept=".csv,text/csv"
-                            class="block w-full text-sm"
-                            :aria-label="t('Fichier CSV')"
-                            @change="onFile"
-                        />
-                        <InputError :message="importForm.errors.file" />
-                        <Button
-                            type="submit"
-                            size="sm"
-                            :disabled="
-                                !importForm.file || importForm.processing
-                            "
-                            ><Upload /> {{ t('Importer') }}</Button
-                        >
-                    </form>
-                    <form
-                        class="grid gap-2 rounded-lg border p-4 sm:grid-cols-2"
-                        @submit.prevent="addContact"
-                    >
-                        <div class="font-medium sm:col-span-2">
-                            {{ t('Ajouter un contact') }}
-                        </div>
-                        <Input
-                            v-model="contactForm.phone"
-                            :placeholder="t('Téléphone *')"
-                            :aria-label="t('Téléphone')"
-                            required
-                        />
-                        <Input
-                            v-model="contactForm.company"
-                            placeholder="Entreprise"
-                            aria-label="Entreprise"
-                        />
-                        <Input
-                            v-model="contactForm.first_name"
-                            :placeholder="t('Prénom')"
-                            :aria-label="t('Prénom')"
-                        />
-                        <Input
-                            v-model="contactForm.last_name"
-                            placeholder="Nom"
-                            aria-label="Nom"
-                        />
-                        <Input
-                            v-model="contactForm.country"
-                            :placeholder="t('Pays')"
-                            :aria-label="t('Pays')"
-                        />
-                        <Input
-                            v-model="contactForm.region"
-                            :placeholder="t('Région')"
-                            :aria-label="t('Région')"
-                        />
-                        <Input
-                            v-model="contactForm.cercle"
-                            :placeholder="t('Cercle')"
-                            :aria-label="t('Cercle')"
-                        />
-                        <Input
-                            v-model="contactForm.commune"
-                            :placeholder="t('Commune')"
-                            :aria-label="t('Commune')"
-                        />
-                        <Input
-                            v-model="contactForm.address"
-                            :placeholder="t('Adresse')"
-                            :aria-label="t('Adresse')"
-                            class="sm:col-span-2"
-                        />
-                        <Input
-                            v-model.number="contactForm.priority"
-                            type="number"
-                            min="0"
-                            max="100"
-                            :placeholder="t('Priorité (0-100)')"
-                            :aria-label="t('Priorité')"
-                        />
-                        <InputError
-                            class="sm:col-span-2"
-                            :message="contactForm.errors.phone"
-                        />
-                        <Button
-                            type="submit"
-                            size="sm"
-                            variant="outline"
-                            class="justify-self-start"
-                            :disabled="contactForm.processing"
-                            >{{ t('Ajouter') }}</Button
-                        >
-                    </form>
+                <div v-if="canManage" class="flex flex-wrap items-center gap-2">
+                    <Button @click="showAddContactDialog = true"><Plus class="mr-2 size-4" />{{ t('Ajouter des contacts') }}</Button>
+                    <Button variant="outline" @click="showImportDialog = true"><Upload class="mr-2 size-4" />{{ t('Importer CSV') }}</Button>
+                    <Button variant="outline" @click="showPriorityDialog = true">{{ t('Priorité par condition') }}</Button>
                 </div>
 
-                <form
-                    v-if="canManage"
-                    class="grid gap-2 rounded-lg border p-4 sm:grid-cols-5"
-                    @submit.prevent="applyBulkPriority"
-                >
-                    <div class="font-medium sm:col-span-5">{{ t('Priorité par condition') }}</div>
-                    <p class="text-xs text-muted-foreground sm:col-span-5">
-                        {{ t('Applique une priorité aux contacts correspondant aux conditions (région, cercle, commune, pays).') }}
-                    </p>
-                    <Input v-model="priorityForm.country" :placeholder="t('Pays')" :aria-label="t('Pays')" />
-                    <Input v-model="priorityForm.region" :placeholder="t('Région')" :aria-label="t('Région')" />
-                    <Input v-model="priorityForm.cercle" :placeholder="t('Cercle')" :aria-label="t('Cercle')" />
-                    <Input v-model="priorityForm.commune" :placeholder="t('Commune')" :aria-label="t('Commune')" />
-                    <Input v-model.number="priorityForm.priority" type="number" min="0" max="100" :placeholder="t('Priorité (0-100)')" :aria-label="t('Priorité')" />
-                    <InputError class="sm:col-span-5" :message="priorityForm.errors.region || priorityForm.errors.priority" />
-                    <Button type="submit" size="sm" variant="outline" class="justify-self-start" :disabled="priorityForm.processing">
-                        {{ t('Appliquer la priorité') }}
-                    </Button>
-                </form>
+                <Dialog :open="showImportDialog" @update:open="(v: boolean) => { showImportDialog = v; }">
+                    <DialogContent class="sm:max-w-lg">
+                        <DialogHeader>
+                            <DialogTitle>{{ t('Importer un fichier CSV') }}</DialogTitle>
+                            <DialogDescription>{{ t('Colonnes reconnues : telephone, prenom, nom, entreprise, email, pays, region, cercle, commune, adresse, priorite. Les autres colonnes sont gardées pour le script. Séparateur virgule ou point-virgule.') }}</DialogDescription>
+                        </DialogHeader>
+                        <form class="space-y-4" @submit.prevent="importContacts" >
+                            <input type="file" accept=".csv,text/csv" class="block w-full text-sm" :aria-label="t('Fichier CSV')" @change="onFile" />
+                            <InputError :message="importForm.errors.file" />
+                            <DialogFooter>
+                                <Button type="button" variant="outline" @click="showImportDialog = false">{{ t('Annuler') }}</Button>
+                                <Button type="submit" :disabled="!importForm.file || importForm.processing"><Upload class="mr-2 size-4" />{{ t('Importer') }}</Button>
+                            </DialogFooter>
+                        </form>
+                    </DialogContent>
+                </Dialog>
 
-                <div class="flex flex-wrap items-center gap-2">
+                <Dialog :open="showAddContactDialog" @update:open="(v: boolean) => { showAddContactDialog = v; }">
+                    <DialogContent class="sm:max-w-2xl">
+                        <DialogHeader>
+                            <DialogTitle>{{ t('Ajouter un contact') }}</DialogTitle>
+                            <DialogDescription>{{ t('Ajoutez manuellement un contact à la campagne.') }}</DialogDescription>
+                        </DialogHeader>
+                        <form class="grid gap-3 sm:grid-cols-2" @submit.prevent="addContact">
+                            <Input v-model="contactForm.phone" :placeholder="t('Téléphone *')" :aria-label="t('Téléphone')" required />
+                            <Input v-model="contactForm.company" :placeholder="t('Entreprise')" :aria-label="t('Entreprise')" />
+                            <Input v-model="contactForm.first_name" :placeholder="t('Prénom')" :aria-label="t('Prénom')" />
+                            <Input v-model="contactForm.last_name" :placeholder="t('Nom')" :aria-label="t('Nom')" />
+                            <Input v-model="contactForm.country" :placeholder="t('Pays')" :aria-label="t('Pays')" />
+                            <Input v-model="contactForm.region" :placeholder="t('Région')" :aria-label="t('Région')" />
+                            <Input v-model="contactForm.cercle" :placeholder="t('Cercle')" :aria-label="t('Cercle')" />
+                            <Input v-model="contactForm.commune" :placeholder="t('Commune')" :aria-label="t('Commune')" />
+                            <Input v-model="contactForm.address" :placeholder="t('Adresse')" :aria-label="t('Adresse')" class="sm:col-span-2" />
+                            <Input v-model.number="contactForm.priority" type="number" min="0" max="100" :placeholder="t('Priorité (0-100)')" :aria-label="t('Priorité')" />
+                            <InputError class="sm:col-span-2" :message="contactForm.errors.phone" />
+                            <DialogFooter class="sm:col-span-2">
+                                <Button type="button" variant="outline" @click="showAddContactDialog = false">{{ t('Annuler') }}</Button>
+                                <Button type="submit" :disabled="contactForm.processing">{{ t('Ajouter') }}</Button>
+                            </DialogFooter>
+                        </form>
+                    </DialogContent>
+                </Dialog>
+
+                <Dialog :open="showPriorityDialog" @update:open="(v: boolean) => { showPriorityDialog = v; }">
+                    <DialogContent class="sm:max-w-2xl">
+                        <DialogHeader>
+                            <DialogTitle>{{ t('Priorité par condition') }}</DialogTitle>
+                            <DialogDescription>{{ t('Applique une priorité aux contacts correspondant aux conditions (région, cercle, commune, pays).') }}</DialogDescription>
+                        </DialogHeader>
+                        <form class="grid gap-3 sm:grid-cols-2" @submit.prevent="applyBulkPriority">
+                            <Input v-model="priorityForm.country" :placeholder="t('Pays')" :aria-label="t('Pays')" />
+                            <Input v-model="priorityForm.region" :placeholder="t('Région')" :aria-label="t('Région')" />
+                            <Input v-model="priorityForm.cercle" :placeholder="t('Cercle')" :aria-label="t('Cercle')" />
+                            <Input v-model="priorityForm.commune" :placeholder="t('Commune')" :aria-label="t('Commune')" />
+                            <Input v-model.number="priorityForm.priority" type="number" min="0" max="100" :placeholder="t('Priorité (0-100)')" :aria-label="t('Priorité')" />
+                            <InputError class="sm:col-span-2" :message="priorityForm.errors.region || priorityForm.errors.priority" />
+                            <DialogFooter class="sm:col-span-2">
+                                <Button type="button" variant="outline" @click="showPriorityDialog = false">{{ t('Annuler') }}</Button>
+                                <Button type="submit" :disabled="priorityForm.processing">{{ t('Appliquer la priorité') }}</Button>
+                            </DialogFooter>
+                        </form>
+                    </DialogContent>
+                </Dialog>
+
+<div class="flex flex-wrap items-center gap-2">
                     <Input
                         v-model="search"
                         type="search"
@@ -812,6 +791,9 @@ const presenceVariant: Record<string, 'positive' | 'notice' | 'neutral'> = {
                     <Table>
                         <TableHeader>
                             <TableRow>
+                                <TableHead v-if="canManage" class="w-10">
+                                    <Checkbox :model-value="allContactsSelected" @update:model-value="(v: boolean | 'indeterminate') => toggleAllContacts(v === true)" aria-label="Tout sélectionner" />
+                                </TableHead>
                                 <TableHead>{{ t('Contact') }}</TableHead>
                                 <TableHead>{{ t('Téléphone') }}</TableHead>
                                 <TableHead>{{ t('Statut') }}</TableHead>
@@ -833,7 +815,11 @@ const presenceVariant: Record<string, 'positive' | 'notice' | 'neutral'> = {
                             <TableRow
                                 v-for="contact in contacts.data"
                                 :key="contact.id"
+                                :class="selectedContactIds.includes(contact.id) ? 'bg-primary/5' : ''"
                             >
+                                <TableCell v-if="canManage" class="w-10">
+                                    <Checkbox :model-value="selectedContactIds.includes(contact.id)" @update:model-value="(v: boolean | 'indeterminate') => toggleContact(contact.id, v === true)" :aria-label="t('Sélectionner :name', { name: contact.name })" />
+                                </TableCell>
                                 <TableCell>
                                     <div class="font-medium">
                                         {{ contact.name }}
@@ -899,7 +885,34 @@ const presenceVariant: Record<string, 'positive' | 'notice' | 'neutral'> = {
             </CardContent>
         </Card>
 
-        <div v-if="canManage && campaign.status !== 'running'">
+        <div v-if="activeTab === 'contacts' && selectedContactIds.length > 0" class="pointer-events-none fixed inset-x-0 bottom-6 z-40 flex justify-center px-4">
+            <div class="pointer-events-auto flex flex-wrap items-center gap-2 rounded-xl border bg-background/95 px-4 py-3 shadow-lg backdrop-blur">
+                <span class="mr-2 text-sm font-medium">{{ selectedContactIds.length }} {{ t('sélectionné(s)') }}</span>
+                <Button v-if="canManage" size="sm" variant="outline" class="text-negative-strong hover:text-negative-strong" @click="bulkDeleteContacts">
+                    <Trash2 class="mr-2 size-4" />{{ t('Supprimer') }}
+                </Button>
+                <Button size="sm" variant="ghost" @click="selectedContactIds = []">{{ t('Annuler') }}</Button>
+            </div>
+        </div>
+
+        <Card v-if="activeTab === 'config'">
+            <CardHeader>
+                <CardTitle>{{ t('Configuration') }}</CardTitle>
+                <CardDescription>{{ t('Paramètres principaux de la campagne.') }}</CardDescription>
+            </CardHeader>
+            <CardContent class="grid gap-4 md:grid-cols-2">
+                <div class="rounded-lg border p-4"><p class="text-xs text-muted-foreground">{{ t('Mode de numérotation') }}</p><p class="mt-1 font-medium">{{ campaign.dialModeLabel }}</p></div>
+                <div class="rounded-lg border p-4"><p class="text-xs text-muted-foreground">{{ t('Statut') }}</p><p class="mt-1 font-medium">{{ campaign.statusLabel }}</p></div>
+                <div class="rounded-lg border p-4"><p class="text-xs text-muted-foreground">{{ t('Taux d’abandon max') }}</p><p class="mt-1 font-medium">{{ campaign.maxAbandonRate }}%</p></div>
+                <div class="rounded-lg border p-4"><p class="text-xs text-muted-foreground">{{ t('Tentatives max') }}</p><p class="mt-1 font-medium">{{ campaign.maxAttempts ?? '—' }}</p></div>
+                <div class="rounded-lg border p-4 md:col-span-2"><p class="text-xs text-muted-foreground">{{ t('Description') }}</p><p class="mt-1 whitespace-pre-line">{{ campaign.description || '—' }}</p></div>
+                <div v-if="canManage" class="md:col-span-2">
+                    <Button as-child variant="outline"><Link :href="edit(args).url"><Pencil class="mr-2 size-4" />{{ t('Modifier la configuration') }}</Link></Button>
+                </div>
+            </CardContent>
+        </Card>
+
+        <div v-if="activeTab === 'config' && canManage && campaign.status !== 'running'">
             <Button
                 variant="ghost"
                 class="text-negative-strong"

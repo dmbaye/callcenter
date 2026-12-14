@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { intlLocale, t } from '@/lib/i18n';
+import { formatDateWith } from '@/lib/format';
+import { t } from '@/lib/i18n';
 import { useForm } from '@inertiajs/vue3';
 import { CalendarClock, Clock, Video } from '@lucide/vue';
 import { computed, watch } from 'vue';
@@ -103,17 +104,14 @@ const summary = computed(() => {
     const end = new Date(
         startsAt.value.getTime() + form.duration_minutes * 60_000,
     );
-    const day = new Intl.DateTimeFormat(intlLocale(), {
+    const day = formatDateWith(startsAt.value, {
         weekday: 'long',
         day: 'numeric',
         month: 'long',
-    }).format(startsAt.value);
-    const hour = new Intl.DateTimeFormat(intlLocale(), {
-        hour: '2-digit',
-        minute: '2-digit',
     });
+    const fmt = (d: Date) => formatDateWith(d, { hour: '2-digit', minute: '2-digit' });
 
-    return `${day.charAt(0).toUpperCase()}${day.slice(1)}, ${hour.format(startsAt.value)} – ${hour.format(end)}`;
+    return `${day.charAt(0).toUpperCase()}${day.slice(1)}, ${fmt(startsAt.value)} – ${fmt(end)}`;
 });
 
 function durationLabel(minutes: number): string {

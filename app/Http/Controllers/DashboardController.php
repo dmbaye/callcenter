@@ -40,12 +40,14 @@ class DashboardController extends Controller
             return $this->internal($user, $currentTeam, $shared);
         }
 
+        $range = (string) $request->query('range', '7d');
+
         if (! $wantsPersonal && $role?->isAtLeast(TeamRole::Admin)) {
-            return $this->admin($currentTeam, $members, $stats, $agents, $shared);
+            return $this->admin($currentTeam, $members, $stats, $agents, $shared, $range);
         }
 
         if (! $wantsPersonal && $role === TeamRole::Supervisor) {
-            return $this->supervisor($currentTeam, $members, $stats, $agents, $shared);
+            return $this->supervisor($currentTeam, $members, $stats, $agents, $shared, $range);
         }
 
         return $this->agent($user, $currentTeam, $stats, $shared + [
@@ -54,22 +56,43 @@ class DashboardController extends Controller
     }
 
     /** @param  array<string, mixed>  $shared */
-    private function admin(Team $team, AsteriskQueueMembers $members, CallStats $stats, TeamAgents $agents, array $shared): Response
+    private function admin(Team $team, AsteriskQueueMembers $members, CallStats $stats, TeamAgents $agents, array $shared, string $range = '7d'): Response
     {
         $agentMembers = $agents->members($team);
         $withExtension = $agentMembers->filter(fn (User $user) => $user->phoneExtensionFor($team) !== null);
 
-        $weekLegs = $stats->legs($team, now()->subDays(6)->startOfDay(), now()->endOfDay());
-        $todayStart = now()->startOfDay()->toDateTimeString();
-        $todayLegs = $weekLegs->filter(fn (array $leg) => $leg['start'] >= $todayStart)->values();
+        $days = match ($range) {
+            'today' => 1,
+            '30d' => 30,
+            default => 7,
+        };
+        $range = in_array($range, ['today', '7d', '30d'], true) ? $range : '7d';
+        $start = $days === 1 ? now()->startOfDay() : now()->subDays($days - 1)->startOfDay();
+        $end = now()->endOfDay();
+
+        $periodLegs = $stats->legs($team, $start, $end);
+        $prevEnd = $start->copy()->subSecond();
+        $prevStart = $days === 1 ? $prevEnd->copy()->startOfDay() : $prevEnd->copy()->subDays($days - 1)->startOfDay();
+        $previousLegs = $stats->legs($team, $prevStart, $prevEnd);
 
         $memberships = $team->memberships()->get(['id', 'role']);
+        $outboundQueueIds = Campaign::query()
+            ->where('team_id', $team->id)
+            ->where('kind', Campaign::KIND_OUTBOUND)
+            ->whereNotNull('call_queue_id')
+            ->pluck('call_queue_id')
+            ->all();
+
+        $summary = $stats->summary($periodLegs);
+        $previous = $stats->summary($previousLegs);
 
         return Inertia::render('dashboard/Admin', $shared + [
-            'today' => $stats->summary($todayLegs),
-            'week' => $stats->summary($weekLegs),
-            'daily' => $stats->daily($weekLegs, 7),
-            'roster' => $this->roster($team, $withExtension, $todayLegs, $members, $stats),
+            'filters' => ['range' => $range],
+            'today' => $summary,
+            'week' => $summary,
+            'previous' => $previous,
+            'daily' => $stats->daily($periodLegs, $days),
+            'roster' => $this->roster($team, $withExtension, $periodLegs, $members, $stats),
             'roles' => collect(TeamRole::cases())->mapWithKeys(fn (TeamRole $r) => [
                 $r->value => $memberships->where('role', $r)->count(),
             ])->all(),
@@ -80,7 +103,21 @@ class DashboardController extends Controller
                     ->filter(fn (User $user) => $user->teamQueues($team)->isEmpty())
                     ->pluck('name')->values()->all(),
             ],
-            'queues' => $team->callQueues()->orderBy('name')->pluck('name')->values()->all(),
+            'queues' => $team->callQueues()
+                ->when($outboundQueueIds !== [], fn ($q) => $q->whereNotIn('id', $outboundQueueIds))
+                ->orderBy('name')
+                ->pluck('name')
+                ->values()
+                ->all(),
+            'outboundCampaigns' => Campaign::query()
+                ->where('team_id', $team->id)
+                ->where('kind', Campaign::KIND_OUTBOUND)
+                ->withCount('contacts')
+                ->orderBy('name')
+                ->get(['id', 'name', 'status'])
+                ->map(fn ($c) => ['id' => $c->id, 'name' => $c->name, 'status' => $c->status, 'contacts_count' => $c->contacts_count])
+                ->values()
+                ->all(),
             'csat' => $this->csat($team),
             'callbacksWaiting' => CampaignContact::query()
                 ->whereIn('campaign_id', $team->campaigns()->where('kind', Campaign::KIND_CALLBACK)->select('id'))
@@ -90,14 +127,27 @@ class DashboardController extends Controller
     }
 
     /** @param  array<string, mixed>  $shared */
-    private function supervisor(Team $team, AsteriskQueueMembers $members, CallStats $stats, TeamAgents $agents, array $shared): Response
+    private function supervisor(Team $team, AsteriskQueueMembers $members, CallStats $stats, TeamAgents $agents, array $shared, string $range = '7d'): Response
     {
-        $todayLegs = $stats->legs($team, now()->startOfDay(), now()->endOfDay());
+        $days = match ($range) {
+            'today' => 1,
+            '30d' => 30,
+            default => 7,
+        };
+        $range = in_array($range, ['today', '7d', '30d'], true) ? $range : '7d';
+        $start = $days === 1 ? now()->startOfDay() : now()->subDays($days - 1)->startOfDay();
+        $end = now()->endOfDay();
+        $periodLegs = $stats->legs($team, $start, $end);
+        $prevEnd = $start->copy()->subSecond();
+        $prevStart = $days === 1 ? $prevEnd->copy()->startOfDay() : $prevEnd->copy()->subDays($days - 1)->startOfDay();
+        $previousLegs = $stats->legs($team, $prevStart, $prevEnd);
 
         return Inertia::render('dashboard/Supervisor', $shared + [
-            'today' => $stats->summary($todayLegs),
-            'roster' => $this->roster($team, $agents->for($team), $todayLegs, $members, $stats),
-            'missedList' => $stats->missedCalls($todayLegs, 10),
+            'filters' => ['range' => $range],
+            'today' => $stats->summary($periodLegs),
+            'previous' => $stats->summary($previousLegs),
+            'roster' => $this->roster($team, $agents->for($team), $periodLegs, $members, $stats),
+            'missedList' => $stats->missedCalls($periodLegs, 10),
         ]);
     }
 

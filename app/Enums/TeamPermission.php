@@ -14,4 +14,8 @@ enum TeamPermission: string
     case CreateInvitation = 'invitation:create';
     case CancelInvitation = 'invitation:cancel';
     case MonitorAgents = 'agent:monitor';
+
+    case ViewCrm = 'crm:view';
+    case ManageCrmRecords = 'crm:records';
+    case ConfigureCrm = 'crm:configure';
 }

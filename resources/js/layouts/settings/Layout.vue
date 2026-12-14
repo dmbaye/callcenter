@@ -32,80 +32,62 @@ const isTeamAdmin = computed(() => {
     return role === 'owner' || role === 'admin';
 });
 
-const sidebarNavItems = computed<(NavItem & { match?: NavItem['href'] })[]>(
-    () => [
+type NavItemWithMatch = NavItem & { match?: NavItem['href'] };
+
+const sidebarNavGroups = computed<{ title: string; items: NavItemWithMatch[] }[]>(() => {
+    const groups: { title: string; items: NavItemWithMatch[] }[] = [
         {
-            title: t('Profil'),
-            href: editProfile(),
+            title: t('Compte'),
+            items: [
+                { title: t('Profil'), href: editProfile() },
+                { title: t('Notifications'), href: editNotifications() },
+                { title: t('Sécurité'), href: editSecurity() },
+            ],
         },
-        {
-            title: t('Notifications'),
-            href: editNotifications(),
-        },
-        {
-            title: t('Sécurité'),
-            href: editSecurity(),
-        },
-        // One entry for the organization (= team): its page, and the list of
-        // organizations the user belongs to, both live under /settings/teams.
         {
             title: t('Organisation'),
-            href: page.props.currentTeam
-                ? editTeam(page.props.currentTeam.slug)
-                : teams(),
-            match: teams(),
+            items: [
+                {
+                    title: t('Organisation'),
+                    href: page.props.currentTeam ? editTeam(page.props.currentTeam.slug) : teams(),
+                    match: teams(),
+                },
+                ...(isTeamAdmin.value ? [{ title: t('Abonnement'), href: billing() }] : []),
+            ],
         },
-        ...(isTeamAdmin.value
-            ? [
-                  {
-                      title: t('Abonnement'),
-                      href: billing(),
-                  },
-                  // Call-center settings: hidden for internal-only organizations.
-                  ...(isCallCenter.value
-                      ? [
-                            {
-                                title: t("Files d'attente"),
-                                href: asteriskQueues(),
-                            },
-                            {
-                                title: t('Numéros et SVI'),
-                                href: asteriskIvr(),
-                            },
-                        ]
-                      : []),
-                  {
-                      title: t("Plan d'appel"),
-                      href: dialplan(),
-                  },
-                  {
-                      title: t('Postes SIP'),
-                      href: pjsip(),
-                  },
-                  {
-                      title: t('Messagerie vocale'),
-                      href: voicemail(),
-                  },
-                  {
-                      title: t("Musique d'attente"),
-                      href: holdMusic(),
-                  },
-                  ...(isCallCenter.value
-                      ? [
-                            {
-                                title: t('Motifs de pause'),
-                                href: pauseReasons(),
-                            },
-                            {
-                                title: t('Résultats d\'appel'),
-                                href: wrapUpOutcomes(),
-                            },
-                        ]
-                      : []),
-              ]
-            : []),
-    ],
-);
+    ];
+
+    if (isTeamAdmin.value) {
+        if (isCallCenter.value) {
+            groups.push({
+                title: t("Centre d'appels"),
+                items: [
+                    { title: t("Files d'attente"), href: asteriskQueues() },
+                    { title: t('Numéros et SVI'), href: asteriskIvr() },
+                    { title: t('Motifs de pause'), href: pauseReasons() },
+                    { title: t("Résultats d'appel"), href: wrapUpOutcomes() },
+                ],
+            });
+        }
+
+        groups.push({
+            title: t('Téléphonie'),
+            items: [
+                { title: t("Plan d'appel"), href: dialplan() },
+                { title: t('Postes SIP'), href: pjsip() },
+                { title: t('Messagerie vocale'), href: voicemail() },
+                { title: t("Musique d'attente"), href: holdMusic() },
+            ],
+        });
+
+        groups.push({
+            title: t('CRM'),
+            items: [{ title: t('CRM'), href: '/settings/crm' }],
+        });
+    }
+
+    return groups;
+});
 
 const { isCurrentOrParentUrl } = useCurrentUrl();
 </script>
@@ -120,31 +102,31 @@ const { isCurrentOrParentUrl } = useCurrentUrl();
         />
 
         <div class="flex flex-col lg:flex-row lg:space-x-12">
-            <aside class="w-full max-w-xl lg:w-48">
-                <nav
-                    class="flex flex-col space-y-1 space-x-0"
-                    :aria-label="t('Paramètres')"
-                >
-                    <Button
-                        v-for="item in sidebarNavItems"
-                        :key="toUrl(item.href)"
-                        variant="ghost"
-                        :class="[
-                            'w-full justify-start rounded-[var(--control-radius)] [font-weight:400]',
-                            {
-                                'bg-accent [font-weight:700] text-[var(--heading)]':
-                                    isCurrentOrParentUrl(
-                                        item.match ?? item.href,
-                                    ),
-                            },
-                        ]"
-                        as-child
-                    >
-                        <Link :href="item.href">
-                            <component :is="item.icon" class="h-4 w-4" />
-                            {{ item.title }}
-                        </Link>
-                    </Button>
+            <aside class="w-full max-w-xl lg:w-56">
+                <nav class="flex flex-col gap-4" :aria-label="t('Paramètres')">
+                    <div v-for="group in sidebarNavGroups" :key="group.title" class="space-y-1">
+                        <p class="px-2 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+                            {{ group.title }}
+                        </p>
+                        <Button
+                            v-for="item in group.items"
+                            :key="toUrl(item.href)"
+                            variant="ghost"
+                            :class="[
+                                'w-full justify-start rounded-[var(--control-radius)] [font-weight:400]',
+                                {
+                                    'bg-accent [font-weight:700] text-[var(--heading)]':
+                                        isCurrentOrParentUrl(item.match ?? item.href),
+                                },
+                            ]"
+                            as-child
+                        >
+                            <Link :href="item.href">
+                                <component :is="item.icon" v-if="item.icon" class="h-4 w-4" />
+                                {{ item.title }}
+                            </Link>
+                        </Button>
+                    </div>
                 </nav>
             </aside>
 

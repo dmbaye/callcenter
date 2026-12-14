@@ -1,4 +1,5 @@
-import { intlLocale, t } from '@/lib/i18n';
+import { t } from '@/lib/i18n';
+import { formatDateWith } from '@/lib/format';
 
 /** Tailwind classes per shift colour (kept literal so Tailwind sees them). */
 export const SHIFT_COLORS: Record<string, { chip: string; dot: string }> = {
@@ -62,7 +63,7 @@ export function formatDay(
         month: 'short',
     },
 ): string {
-    return parse(date).toLocaleDateString(intlLocale(), options);
+    return formatDateWith(parse(date), options);
 }
 
 export function formatTime(dateTime: string | null | undefined): string {

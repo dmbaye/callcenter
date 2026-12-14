@@ -64,7 +64,7 @@ use LogicException;
     'legal_name', 'industry', 'company_size', 'planned_agents', 'use_case',
     'country', 'city', 'address', 'phone', 'contact_email', 'website',
     'rccm', 'nif', 'acquisition_source', 'marketing_opt_in',
-    'service_level_enabled', 'service_level_target',
+    'service_level_enabled', 'service_level_target', 'crm_permissions', 'crm_enabled',
 ])]
 class Team extends Model
 {
@@ -317,6 +317,32 @@ class Team extends Model
         return $this->hasMany(CallRecording::class);
     }
 
+    public function allowsCrmPermission(string $role, string $action): ?bool
+    {
+        $permissions = $this->crm_permissions;
+        if (! is_array($permissions)) {
+            return null;
+        }
+        if (! array_key_exists($role, $permissions) || ! is_array($permissions[$role])) {
+            return null;
+        }
+        if (! array_key_exists($action, $permissions[$role])) {
+            return null;
+        }
+
+        return (bool) $permissions[$role][$action];
+    }
+
+    public function crmObjects(): HasMany
+    {
+        return $this->hasMany(CrmObject::class);
+    }
+
+    public function crmRecords(): HasMany
+    {
+        return $this->hasMany(CrmRecord::class);
+    }
+
     /** The plan whose limits apply now (an expired team keeps its plan, read-only). */
     public function plan(): Plan
     {
@@ -435,6 +461,7 @@ class Team extends Model
             'service_level_enabled' => 'boolean',
             'service_level_target' => 'integer',
             'wrap_up_outcomes' => 'array',
+            'crm_enabled' => 'boolean',
             'profile_completed_at' => 'datetime',
             'onboarded_at' => 'datetime',
         ];

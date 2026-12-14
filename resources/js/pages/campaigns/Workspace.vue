@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { intlLocale, t } from '@/lib/i18n';
+import { t } from '@/lib/i18n';
 import { Head, router, useForm, usePage } from '@inertiajs/vue3';
 import {
     CalendarClock,
@@ -32,7 +32,7 @@ import { Textarea } from '@/components/ui/textarea';
 import { useAgentQueue } from '@/composables/useAgentQueue';
 import { useWebRTC } from '@/composables/useWebRTC';
 import { getEcho } from '@/lib/echo';
-import { formatDate } from '@/lib/format';
+import { formatDate, formatDateTime } from '@/lib/format';
 import { next, workspace } from '@/routes/campaigns';
 import { dispose } from '@/routes/campaigns/attempts';
 import { call, skip } from '@/routes/campaigns/contacts';
@@ -337,203 +337,91 @@ onUnmounted(() => {
 <template>
     <Head :title="t('Poste agent — campagnes')" />
 
-    <div class="flex flex-col gap-6 p-4 md:p-6">
-        <Heading
-            :title="t('Poste agent')"
-            :description="
-                t(
-                    'Vos campagnes, la fiche du contact, le script et la qualification des appels.',
-                )
-            "
-        />
+    <div class="flex h-full flex-1 flex-col gap-5 overflow-x-auto rounded-xl bg-slate-50/60 p-4 dark:bg-transparent md:p-6">
+        <div class="flex flex-col gap-3 lg:flex-row lg:items-start lg:justify-between">
+            <div>
+                <p class="text-sm font-medium text-muted-foreground">{{ t('Campagnes') }}</p>
+                <Heading class="mb-0" :title="t('Poste agent')" :description="t('Gérez vos contacts, suivez le script et qualifiez vos appels depuis un seul espace.')" />
+            </div>
+            <div class="flex flex-wrap gap-2">
+                <Badge variant="secondary" class="rounded-full px-3 py-1">{{ t('Appels') }}: {{ today.calls }}</Badge>
+                <Badge variant="secondary" class="rounded-full px-3 py-1">{{ t('Joints') }}: {{ today.connected }}</Badge>
+                <Badge variant="secondary" class="rounded-full px-3 py-1">{{ t('Qualifiés') }}: {{ today.qualified }}</Badge>
+            </div>
+        </div>
 
-        <p
-            v-if="!enabled"
-            class="rounded-md bg-notice/20 p-3 text-sm text-notice-strong"
-        >
-            {{
-                t(
-                    "Les campagnes ne sont pas incluses dans l'offre de votre équipe.",
-                )
-            }}
+        <p v-if="!enabled" class="rounded-lg border border-notice/30 bg-notice/10 p-3 text-sm text-notice-strong">
+            {{ t("Les campagnes ne sont pas incluses dans l'offre de votre équipe.") }}
         </p>
-        <p
-            v-else-if="!hasExtension"
-            class="rounded-md bg-notice/20 p-3 text-sm text-notice-strong"
-        >
-            {{
-                t(
-                    'Aucun poste SIP ne vous est attribué : demandez à votre administrateur.',
-                )
-            }}
+        <p v-else-if="!hasExtension" class="rounded-lg border border-notice/30 bg-notice/10 p-3 text-sm text-notice-strong">
+            {{ t('Aucun poste SIP ne vous est attribué : demandez à votre administrateur.') }}
         </p>
-        <p
-            v-if="errors.campaign || errors.contact"
-            class="rounded-md bg-negative/10 p-3 text-sm text-negative-strong"
-            role="alert"
-        >
+        <p v-if="errors.campaign || errors.contact" class="rounded-lg border border-negative/20 bg-negative/10 p-3 text-sm text-negative-strong" role="alert">
             {{ errors.campaign ?? errors.contact }}
         </p>
 
-        <div class="grid gap-6 xl:grid-cols-[20rem_minmax(0,1fr)]">
-            <!-- Left: campaigns, today, callbacks -->
-            <aside class="space-y-6">
-                <div class="grid grid-cols-3 gap-2">
-                    <StatCard label="Appels" :value="today.calls" />
-                    <StatCard
-                        label="Joints"
-                        :value="today.connected"
-                        tone="info"
-                    />
-                    <StatCard
-                        :label="t('Qualifiés')"
-                        :value="today.qualified"
-                        tone="good"
-                    />
-                </div>
+        <div class="grid gap-4 sm:grid-cols-3">
+            <StatCard :label="t('Appels du jour')" :value="today.calls" />
+            <StatCard :label="t('Contacts joints')" :value="today.connected" tone="info" />
+            <StatCard :label="t('Appels qualifiés')" :value="today.qualified" tone="good" />
+        </div>
 
-                <Card>
-                    <CardHeader>
+        <div class="grid gap-6 xl:grid-cols-[22rem_minmax(0,1fr)]">
+            <!-- Left: campaigns, callbacks -->
+            <aside class="space-y-4">
+                <Card class="overflow-hidden border-slate-200/80 shadow-sm">
+                    <CardHeader class="border-b bg-white/60 pb-4 dark:bg-transparent">
                         <CardTitle>{{ t('Mes campagnes') }}</CardTitle>
-                        <CardDescription>{{
-                            t(
-                                'Restez disponible dans le softphone pour recevoir les appels automatiques.',
-                            )
-                        }}</CardDescription>
+                        <CardDescription>{{ t('Restez disponible dans le softphone pour recevoir les appels automatiques.') }}</CardDescription>
                     </CardHeader>
-                    <CardContent class="space-y-3">
-                        <div
-                            v-for="c in campaigns"
-                            :key="c.id"
-                            class="rounded-md border p-3"
-                        >
-                            <div
-                                class="flex items-center justify-between gap-2"
-                            >
-                                <span class="font-medium">{{ c.name }}</span>
-                                <Badge variant="outline">{{
-                                    c.modeLabel
-                                }}</Badge>
+                    <CardContent class="space-y-3 p-4">
+                        <div v-for="c in campaigns" :key="c.id" class="rounded-xl border bg-background p-4 shadow-sm/5">
+                            <div class="flex items-start justify-between gap-2">
+                                <div class="min-w-0">
+                                    <p class="truncate font-medium">{{ c.name }}</p>
+                                    <p v-if="c.mode === 'preview'" class="mt-1 text-xs text-muted-foreground">{{ c.callable }} {{ t('contact(s) à appeler') }}</p>
+                                    <p v-else-if="c.blockers.length === 0" class="mt-1 text-xs text-muted-foreground">{{ t('Les appels arrivent automatiquement sur votre softphone.') }}</p>
+                                </div>
+                                <Badge variant="outline" class="rounded-full">{{ c.modeLabel }}</Badge>
                             </div>
-                            <p
-                                v-if="!c.withinHours"
-                                class="mt-1 text-xs text-notice-strong"
-                            >
-                                {{ t("Hors horaires d'appel") }}
-                            </p>
+                            <p v-if="!c.withinHours" class="mt-2 text-xs font-medium text-notice-strong">{{ t("Hors horaires d'appel") }}</p>
                             <template v-if="c.mode === 'preview'">
-                                <p class="mt-1 text-xs text-muted-foreground">
-                                    {{ c.callable }} contact(s) à appeler
-                                </p>
-                                <Button
-                                    size="sm"
-                                    class="mt-2 w-full"
-                                    :disabled="
-                                        !!current ||
-                                        !c.withinHours ||
-                                        !c.callable
-                                    "
-                                    @click="reserveNext(c.id)"
-                                    ><UserRound />
-                                    {{ t('Contact suivant') }}</Button
-                                >
+                                <Button size="sm" class="mt-3 w-full" :disabled="!!current || !c.withinHours || !c.callable" @click="reserveNext(c.id)">
+                                    <UserRound class="mr-2 size-4" />{{ t('Contact suivant') }}
+                                </Button>
                             </template>
-                            <template v-else>
-                                <p
-                                    v-if="c.blockers.length === 0"
-                                    class="mt-1 text-xs text-muted-foreground"
-                                >
-                                    {{
-                                        t(
-                                            'Les appels arrivent automatiquement sur votre softphone.',
-                                        )
-                                    }}
-                                </p>
-                                <ul
-                                    v-else
-                                    class="mt-2 space-y-1 rounded-md bg-notice/15 p-2 text-xs text-notice-strong"
-                                    role="status"
-                                >
-                                    <li class="font-medium">
-                                        {{
-                                            t(
-                                                'Aucun appel ne partira tant que :',
-                                            )
-                                        }}
-                                    </li>
-                                    <li
-                                        v-for="(reason, i) in c.blockers"
-                                        :key="i"
-                                    >
-                                        • {{ reason }}
-                                    </li>
-                                </ul>
-                            </template>
+                            <ul v-else-if="c.blockers.length > 0" class="mt-3 space-y-1 rounded-lg bg-notice/10 p-3 text-xs text-notice-strong" role="status">
+                                <li class="font-medium">{{ t('Aucun appel ne partira tant que :') }}</li>
+                                <li v-for="(reason, i) in c.blockers" :key="i">• {{ reason }}</li>
+                            </ul>
                         </div>
-                        <p
-                            v-if="campaigns.length === 0"
-                            class="text-sm text-muted-foreground"
-                        >
-                            {{
-                                t(
-                                    'Aucune campagne en cours ne vous est affectée.',
-                                )
-                            }}
-                        </p>
+                        <div v-if="campaigns.length === 0" class="rounded-lg border border-dashed p-6 text-center text-sm text-muted-foreground">
+                            {{ t('Aucune campagne en cours ne vous est affectée.') }}
+                        </div>
                     </CardContent>
                 </Card>
 
-                <Card v-if="callbacks.length">
-                    <CardHeader>
-                        <CardTitle class="flex items-center gap-2"
-                            ><CalendarClock class="size-4" />
-                            {{ t('Mes rappels') }}</CardTitle
-                        >
+                <Card v-if="callbacks.length" class="overflow-hidden border-slate-200/80 shadow-sm">
+                    <CardHeader class="border-b bg-white/60 pb-4 dark:bg-transparent">
+                        <CardTitle class="flex items-center gap-2"><CalendarClock class="size-4" />{{ t('Mes rappels') }}</CardTitle>
                     </CardHeader>
-                    <CardContent class="space-y-2">
-                        <div
-                            v-for="cb in callbacks"
-                            :key="cb.id"
-                            class="flex items-center gap-2 rounded-md border p-2 text-sm"
-                            :class="cb.due ? 'border-notice' : ''"
-                        >
+                    <CardContent class="space-y-2 p-4">
+                        <div v-for="cb in callbacks" :key="cb.id" class="flex items-center gap-3 rounded-xl border p-3 text-sm" :class="cb.due ? 'border-amber-300 bg-amber-50/50 dark:bg-amber-500/5' : 'bg-background'">
                             <div class="min-w-0 flex-1">
-                                <div class="truncate font-medium">
-                                    {{ cb.name }}
-                                </div>
-                                <div class="text-xs text-muted-foreground">
-                                    {{ cb.campaignName }} ·
-                                    {{
-                                        cb.nextAttemptAt
-                                            ? new Intl.DateTimeFormat(
-                                                  intlLocale(),
-                                                  {
-                                                      dateStyle: 'short',
-                                                      timeStyle: 'short',
-                                                  },
-                                              ).format(
-                                                  new Date(cb.nextAttemptAt),
-                                              )
-                                            : '—'
-                                    }}
-                                </div>
+                                <div class="truncate font-medium">{{ cb.name }}</div>
+                                <div class="text-xs text-muted-foreground">{{ cb.campaignName }} · {{ cb.nextAttemptAt ? formatDateTime(cb.nextAttemptAt) : '—' }}</div>
                             </div>
-                            <Button
-                                size="sm"
-                                :variant="cb.due ? 'default' : 'outline'"
-                                :disabled="!!current"
-                                :aria-label="`Appeler ${cb.name}`"
-                                @click="dial(cb.campaignId, cb.id)"
-                                ><Phone
-                            /></Button>
+                            <Button size="sm" :variant="cb.due ? 'default' : 'outline'" class="shrink-0 rounded-full" :disabled="!!current" :aria-label="`Appeler ${cb.name}`" @click="dial(cb.campaignId, cb.id)">
+                                <Phone class="size-4" />
+                            </Button>
                         </div>
                     </CardContent>
                 </Card>
             </aside>
 
             <!-- Main: contact, script, wrap-up -->
-            <section v-if="current" class="grid gap-6 lg:grid-cols-2">
-                <Card>
+            <section v-if="current" class="grid gap-4 lg:grid-cols-2">
+                <Card class="overflow-hidden border-slate-200/80 shadow-sm">
                     <CardHeader>
                         <div
                             class="flex flex-wrap items-center justify-between gap-2"
@@ -678,9 +566,9 @@ onUnmounted(() => {
                     </CardContent>
                 </Card>
 
-                <div class="space-y-6">
-                    <Card>
-                        <CardHeader
+                <div class="space-y-4">
+                    <Card class="overflow-hidden border-slate-200/80 shadow-sm">
+                        <CardHeader class="border-b bg-white/60 pb-4 dark:bg-transparent"
                             ><CardTitle>{{
                                 t('Script')
                             }}</CardTitle></CardHeader
@@ -697,9 +585,9 @@ onUnmounted(() => {
                         </CardContent>
                     </Card>
 
-                    <Card v-if="current.survey">
+                    <Card v-if="current.survey" class="overflow-hidden border-slate-200/80 shadow-sm">
                         <CardHeader
-                            class="flex flex-row items-center justify-between space-y-0"
+                            class="flex flex-row items-center justify-between space-y-0 border-b bg-white/60 pb-4 dark:bg-transparent"
                         >
                             <CardTitle>{{ t('Questionnaire') }}</CardTitle>
                             <Badge
@@ -744,8 +632,8 @@ onUnmounted(() => {
                         </CardContent>
                     </Card>
 
-                    <Card v-if="canQualify">
-                        <CardHeader
+                    <Card v-if="canQualify" class="overflow-hidden border-slate-200/80 shadow-sm">
+                        <CardHeader class="border-b bg-white/60 pb-4 dark:bg-transparent"
                             ><CardTitle>{{
                                 t('Qualification')
                             }}</CardTitle></CardHeader
@@ -814,15 +702,15 @@ onUnmounted(() => {
                 </div>
             </section>
 
-            <Card v-else class="self-start">
-                <CardContent
-                    class="py-12 text-center text-sm text-muted-foreground"
-                >
+            <Card v-else class="self-start overflow-hidden border-slate-200/80 shadow-sm">
+                <CardContent class="flex flex-col items-center gap-3 py-16 text-center text-sm text-muted-foreground">
+                    <div class="flex size-12 items-center justify-center rounded-full bg-muted"><PhoneCall class="size-5" /></div>
+                    <p class="max-w-md">
                     {{
                         t(
                             'Aucun contact en cours. Choisissez « Contact suivant » dans une campagne en mode aperçu, ou restez disponible pour les appels automatiques.',
                         )
-                    }}
+                    }}</p>
                 </CardContent>
             </Card>
         </div>

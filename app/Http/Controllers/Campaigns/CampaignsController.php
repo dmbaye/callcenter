@@ -72,11 +72,20 @@ class CampaignsController extends Controller
                 'createdAt' => $campaign->created_at->toIso8601String(),
             ]);
 
+        $allCampaigns = $currentTeam->campaigns();
+        $stats = [
+            'total' => (clone $allCampaigns)->count(),
+            'running' => (clone $allCampaigns)->where('status', CampaignStatus::Running)->count(),
+            'paused' => (clone $allCampaigns)->where('status', CampaignStatus::Paused)->count(),
+            'contacts' => (int) CampaignContact::query()->whereIn('campaign_id', $currentTeam->campaigns()->select('id'))->count(),
+        ];
+
         return Inertia::render('campaigns/Index', [
             'enabled' => $currentTeam->plan()->allows('campaigns'),
             'planName' => $currentTeam->plan()->name,
             'canManage' => $this->canManage($user, $currentTeam),
             'campaigns' => $campaigns,
+            'stats' => $stats,
         ]);
     }
 

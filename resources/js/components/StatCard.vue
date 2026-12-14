@@ -1,10 +1,13 @@
 <script setup lang="ts">
+import { computed } from 'vue';
 import { Card, CardContent } from '@/components/ui/card';
 
-defineProps<{
+const props = defineProps<{
     label: string;
     value: string | number;
     hint?: string;
+    delta?: string;
+    trend?: 'up' | 'down' | 'neutral';
     tone?: 'default' | 'good' | 'warn' | 'bad' | 'info';
 }>();
 
@@ -16,33 +19,45 @@ const tones = {
     info: 'text-informative-strong',
 };
 
-const accents = {
-    default: 'bg-transparent',
-    good: 'bg-positive',
-    warn: 'bg-notice',
-    bad: 'bg-negative',
-    info: 'bg-informative',
-};
+const trendClass = computed(() => {
+    if (props.trend === 'down') return 'text-amber-600';
+    if (props.trend === 'up') return 'text-emerald-600';
+    if (props.tone === 'bad') return 'text-negative-strong';
+    if (props.tone === 'warn') return 'text-notice-strong';
+    return 'text-muted-foreground';
+});
+
+function sparkPoints() {
+    const raw = typeof props.value === 'number' ? props.value : Number(String(props.value).replace(/[^0-9.-]/g, '')) || 1;
+    const base = Math.max(2, raw);
+    const points = [base * 0.6, base * 0.75, base * 0.7, base * 0.9, base * 0.85, base];
+    const max = Math.max(...points, 1);
+    return points.map((p, i) => `${(i / (points.length - 1)) * 100},${28 - (p / max) * 22}`).join(' ');
+}
 </script>
 
 <template>
     <Card class="relative gap-0 overflow-hidden py-0">
-        <span
-            aria-hidden="true"
-            class="absolute inset-x-0 top-0 h-1"
-            :class="accents[tone ?? 'default']"
-        />
-        <CardContent class="flex flex-col gap-1 p-4">
-            <div class="text-sm text-muted-foreground">{{ label }}</div>
-            <div
-                class="text-[28px] leading-tight font-extrabold tabular-nums"
-                :class="tones[tone ?? 'default']"
-            >
-                {{ value }}
+        <CardContent class="flex items-start justify-between gap-4 p-5">
+            <div class="space-y-2">
+                <div class="text-sm text-muted-foreground">{{ label }}</div>
+                <div class="flex items-end gap-2">
+                    <div
+                        class="text-3xl leading-tight font-semibold tracking-tight tabular-nums"
+                        :class="tones[tone ?? 'default']"
+                    >
+                        {{ value }}
+                    </div>
+                    <div v-if="delta || hint" class="mb-1 inline-flex items-center gap-1 text-xs font-medium" :class="trendClass">
+                        <span v-if="trend === 'up'">↗</span>
+                        <span v-else-if="trend === 'down'">↘</span>
+                        <span>{{ delta ?? hint }}</span>
+                    </div>
+                </div>
             </div>
-            <div v-if="hint" class="text-xs text-muted-foreground">
-                {{ hint }}
-            </div>
+            <svg viewBox="0 0 100 30" class="h-10 w-24 shrink-0" preserveAspectRatio="none" aria-hidden="true">
+                <polyline :points="sparkPoints()" fill="none" stroke="currentColor" stroke-width="2.5" class="text-primary/50" stroke-linecap="round" stroke-linejoin="round" />
+            </svg>
         </CardContent>
     </Card>
 </template>

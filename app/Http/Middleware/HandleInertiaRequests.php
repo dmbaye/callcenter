@@ -60,6 +60,9 @@ class HandleInertiaRequests extends Middleware
                 ? $user->currentTeam->phoneExtensions()->pluck('extension')->map(fn ($e) => (string) $e)->values()->all()
                 : [],
             'wrapUpOutcomes' => fn () => $user?->currentTeam?->wrapUpOutcomes() ?? Team::defaultWrapUpOutcomes(),
+            'crmObjects' => fn () => $user?->currentTeam && ($user->currentTeam->crm_enabled ?? true)
+                ? $user->currentTeam->crmObjects()->where('is_active', true)->orderBy('name')->get(['id', 'name', 'slug', 'icon'])->map(fn ($o) => ['id' => $o->id, 'name' => $o->name, 'slug' => $o->slug, 'icon' => $o->icon])->values()->all()
+                : [],
             'dialing' => [
                 'countryCode' => (string) config('asterisk.campaigns.country_code', '223'),
                 'nationalLength' => (int) config('asterisk.campaigns.national_length', 8),

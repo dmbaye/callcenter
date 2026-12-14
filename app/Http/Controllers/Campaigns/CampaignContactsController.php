@@ -161,6 +161,28 @@ class CampaignContactsController extends Controller
         return back();
     }
 
+    public function bulkDestroy(Request $request, Team $currentTeam, Campaign $campaign): RedirectResponse
+    {
+        $this->authorizeManage($request, $currentTeam, $campaign);
+
+        $data = $request->validate([
+            'ids' => ['required', 'array', 'min:1'],
+            'ids.*' => ['integer'],
+        ]);
+
+        $deleted = $campaign->contacts()
+            ->whereIn('id', $data['ids'])
+            ->whereNotIn('status', [ContactStatus::Dialing, ContactStatus::Wrapup])
+            ->delete();
+
+        Inertia::flash('toast', [
+            'type' => 'success',
+            'message' => __(':count contact(s) supprimé(s).', ['count' => $deleted]),
+        ]);
+
+        return back();
+    }
+
     private function authorizeManage(Request $request, Team $team, Campaign $campaign): void
     {
         $this->ensureTeamCampaign($team, $campaign);

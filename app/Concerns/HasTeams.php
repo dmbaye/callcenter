@@ -203,6 +203,7 @@ trait HasTeams
             roleLabel: $role?->label(),
             isCurrent: $this->isCurrentTeam($team),
             usageMode: $team->usage_mode ?? Team::USAGE_CALL_CENTER,
+            crmEnabled: (bool) ($team->crm_enabled ?? true),
         );
     }
 
