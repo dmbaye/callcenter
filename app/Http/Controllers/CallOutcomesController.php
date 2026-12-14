@@ -19,7 +19,7 @@ class CallOutcomesController extends Controller
      */
     public function store(Request $request, Team $currentTeam): RedirectResponse
     {
-        $data = $this->validated($request);
+        $data = $this->validated($request, $currentTeam);
 
         $request->user()->callOutcomes()->updateOrCreate(
             [
@@ -39,7 +39,7 @@ class CallOutcomesController extends Controller
 
         // The history page edits the classification only; the call itself is immutable.
         $callOutcome->update($request->validate([
-            'outcome' => ['required', 'string', Rule::in(CallOutcome::OUTCOMES)],
+            'outcome' => ['required', 'string', Rule::in($this->outcomeValues($currentTeam))],
             'notes' => ['nullable', 'string', 'max:2000'],
         ]));
 
@@ -63,7 +63,7 @@ class CallOutcomesController extends Controller
     /**
      * @return array{caller: string, direction: string, started_at: string, ended_at: string|null, duration: int|null, outcome: string, notes: string|null}
      */
-    private function validated(Request $request): array
+    private function validated(Request $request, Team $team): array
     {
         $data = $request->validate([
             'caller' => ['required', 'string', 'max:40'],
@@ -71,7 +71,7 @@ class CallOutcomesController extends Controller
             'started_at' => ['required', 'date'],
             'ended_at' => ['nullable', 'date'],
             'duration' => ['nullable', 'integer', 'min:0', 'max:86400'],
-            'outcome' => ['required', 'string', Rule::in(CallOutcome::OUTCOMES)],
+            'outcome' => ['required', 'string', Rule::in($this->outcomeValues($team))],
             'notes' => ['nullable', 'string', 'max:2000'],
         ]);
 
@@ -81,5 +81,11 @@ class CallOutcomesController extends Controller
             : null;
 
         return $data;
+    }
+
+    /** @return list<string> */
+    private function outcomeValues(Team $team): array
+    {
+        return array_values(array_map(fn (array $o) => $o['value'], $team->wrapUpOutcomes()));
     }
 }

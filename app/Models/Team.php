@@ -324,6 +324,41 @@ class Team extends Model
             ?? Plan::findOrFail((string) config('billing.trial_plan', 'pro'));
     }
 
+    /** @return list<array{value: string, label: string}> */
+    public static function defaultWrapUpOutcomes(): array
+    {
+        return [
+            ['value' => 'resolved', 'label' => __('Resolved')],
+            ['value' => 'callback', 'label' => __('Callback scheduled')],
+            ['value' => 'voicemail', 'label' => __('Voicemail')],
+            ['value' => 'sale', 'label' => __('Sale')],
+            ['value' => 'no_sale', 'label' => __('No sale')],
+            ['value' => 'wrong_number', 'label' => __('Wrong number')],
+            ['value' => 'other', 'label' => __('Other')],
+        ];
+    }
+
+    /** @return list<array{value: string, label: string}> */
+    public function wrapUpOutcomes(): array
+    {
+        $configured = $this->wrap_up_outcomes;
+
+        if (! is_array($configured) || $configured === []) {
+            return static::defaultWrapUpOutcomes();
+        }
+
+        $outcomes = collect($configured)
+            ->filter(fn ($item) => is_array($item) && filled($item['value'] ?? null) && filled($item['label'] ?? null))
+            ->map(fn (array $item) => [
+                'value' => (string) $item['value'],
+                'label' => (string) $item['label'],
+            ])
+            ->values()
+            ->all();
+
+        return $outcomes === [] ? static::defaultWrapUpOutcomes() : $outcomes;
+    }
+
     public function hasUsableSubscription(): bool
     {
         return (bool) $this->subscription?->isUsable();
@@ -399,6 +434,7 @@ class Team extends Model
             'marketing_opt_in' => 'boolean',
             'service_level_enabled' => 'boolean',
             'service_level_target' => 'integer',
+            'wrap_up_outcomes' => 'array',
             'profile_completed_at' => 'datetime',
             'onboarded_at' => 'datetime',
         ];

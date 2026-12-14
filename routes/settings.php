@@ -13,6 +13,7 @@ use App\Http\Controllers\Settings\NotificationPreferencesController;
 use App\Http\Controllers\Settings\PauseReasonsController;
 use App\Http\Controllers\Settings\ProfileController;
 use App\Http\Controllers\Settings\SecurityController;
+use App\Http\Controllers\Settings\WrapUpOutcomesController;
 use App\Http\Controllers\Teams\TeamController;
 use App\Http\Controllers\Teams\TeamInvitationController;
 use App\Http\Controllers\Teams\TeamMemberController;
@@ -115,6 +116,11 @@ Route::middleware(['auth', 'verified'])->group(function () {
         Route::put('order', [PauseReasonsController::class, 'reorder'])->name('reorder');
         Route::put('{reason}', [PauseReasonsController::class, 'update'])->whereNumber('reason')->name('update');
         Route::delete('{reason}', [PauseReasonsController::class, 'destroy'])->whereNumber('reason')->name('destroy');
+    });
+
+    Route::prefix('settings/wrap-up-outcomes')->name('wrap-up-outcomes.')->middleware([EnsureCurrentTeamMatches::class, EnsureCallCenterMode::class])->group(function () {
+        Route::get('/', [WrapUpOutcomesController::class, 'edit'])->name('edit');
+        Route::put('/', [WrapUpOutcomesController::class, 'update'])->name('update');
     });
 
     Route::prefix('settings/billing')->name('billing.')->middleware(EnsureCurrentTeamMatches::class)->group(function () {

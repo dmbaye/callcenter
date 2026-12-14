@@ -41,7 +41,7 @@ export function formatTime(value: string): string {
 
     return Number.isNaN(date.getTime())
         ? '—'
-        : new Intl.DateTimeFormat('en-GB', {
+        : new Intl.DateTimeFormat(intlLocale(), {
               hour: '2-digit',
               minute: '2-digit',
           }).format(date);
@@ -70,6 +70,25 @@ export function formatDate(value: string | null | undefined): string {
               day: 'numeric',
               month: 'short',
               year: 'numeric',
+          }).format(date);
+}
+
+/** ISO datetime → "28 oct. 2026, 14:32" */
+export function formatDateTime(value: string | null | undefined): string {
+    if (!value) {
+        return '—';
+    }
+
+    const date = new Date(value.includes('T') ? value : value.replace(' ', 'T'));
+
+    return Number.isNaN(date.getTime())
+        ? '—'
+        : new Intl.DateTimeFormat(intlLocale(), {
+              day: 'numeric',
+              month: 'short',
+              year: 'numeric',
+              hour: '2-digit',
+              minute: '2-digit',
           }).format(date);
 }
 

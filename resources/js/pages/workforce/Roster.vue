@@ -32,6 +32,7 @@ import {
     DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import { Label } from '@/components/ui/label';
+import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import ShiftChip from '@/components/workforce/ShiftChip.vue';
 import WorkforceNav from '@/components/workforce/WorkforceNav.vue';
 import { t } from '@/lib/i18n';
@@ -335,90 +336,39 @@ const bulkHours = computed(() =>
                     <ChevronRight class="size-4" />
                 </Button>
             </div>
+
             <h1 class="text-lg font-semibold capitalize">{{ title }}</h1>
 
             <div class="ml-auto flex flex-wrap items-center gap-2">
-                <div
-                    v-if="hasOwnAgents"
-                    class="inline-flex rounded-md border p-0.5"
-                    role="group"
-                    :aria-label="t('Agents affichés')"
-                >
-                    <Link
-                        :href="
-                            planningUrl(slug, 'roster', {
-                                view,
-                                date: anchor,
-                                scope: 'mine',
-                            })
-                        "
-                        preserve-scroll
-                        class="rounded px-3 py-1 text-sm"
-                        :class="
-                            scope === 'mine'
-                                ? 'bg-muted font-medium'
-                                : 'text-muted-foreground'
-                        "
-                    >
-                        {{ t('Mes agents') }}
-                    </Link>
-                    <Link
-                        :href="
-                            planningUrl(slug, 'roster', {
-                                view,
-                                date: anchor,
-                                scope: 'all',
-                            })
-                        "
-                        preserve-scroll
-                        class="rounded px-3 py-1 text-sm"
-                        :class="
-                            scope === 'all'
-                                ? 'bg-muted font-medium'
-                                : 'text-muted-foreground'
-                        "
-                    >
-                        {{ t("Toute l'équipe") }}
-                    </Link>
-                </div>
-                <div class="inline-flex rounded-md border p-0.5" role="group">
-                    <Link
-                        :href="
-                            planningUrl(slug, 'roster', {
-                                view: 'week',
-                                date: anchor,
-                                scope,
-                            })
-                        "
-                        preserve-scroll
-                        class="rounded px-3 py-1 text-sm"
-                        :class="
-                            !isMonth
-                                ? 'bg-muted font-medium'
-                                : 'text-muted-foreground'
-                        "
-                    >
-                        {{ t('Semaine') }}
-                    </Link>
-                    <Link
-                        :href="
-                            planningUrl(slug, 'roster', {
-                                view: 'month',
-                                date: anchor,
-                                scope,
-                            })
-                        "
-                        preserve-scroll
-                        class="rounded px-3 py-1 text-sm"
-                        :class="
-                            isMonth
-                                ? 'bg-muted font-medium'
-                                : 'text-muted-foreground'
-                        "
-                    >
-                        {{ t('Mois') }}
-                    </Link>
-                </div>
+                <Tabs v-if="hasOwnAgents" :model-value="scope">
+                    <TabsList>
+                        <TabsTrigger value="mine" as-child>
+                            <Link :href="planningUrl(slug, 'roster', { view, date: anchor, scope: 'mine' })" preserve-scroll>
+                                {{ t('Mes agents') }}
+                            </Link>
+                        </TabsTrigger>
+                        <TabsTrigger value="all" as-child>
+                            <Link :href="planningUrl(slug, 'roster', { view, date: anchor, scope: 'all' })" preserve-scroll>
+                                {{ t("Toute l'équipe") }}
+                            </Link>
+                        </TabsTrigger>
+                    </TabsList>
+                </Tabs>
+
+                <Tabs :model-value="isMonth ? 'month' : 'week'">
+                    <TabsList>
+                        <TabsTrigger value="week" as-child>
+                            <Link :href="planningUrl(slug, 'roster', { view: 'week', date: anchor, scope })" preserve-scroll>
+                                {{ t('Semaine') }}
+                            </Link>
+                        </TabsTrigger>
+                        <TabsTrigger value="month" as-child>
+                            <Link :href="planningUrl(slug, 'roster', { view: 'month', date: anchor, scope })" preserve-scroll>
+                                {{ t('Mois') }}
+                            </Link>
+                        </TabsTrigger>
+                    </TabsList>
+                </Tabs>
                 <template v-if="!isMonth">
                     <Button variant="outline" size="sm" @click="copyWeek">
                         <Copy class="size-4" />

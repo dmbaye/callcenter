@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Models\CampaignAttempt;
 use App\Models\Team;
 use Carbon\CarbonInterface;
 use Illuminate\Support\Collection;
@@ -34,17 +35,48 @@ class CallStats
         $endpointPattern = 'PJSIP/'.$team->asterisk_key.'_'.($extension !== null ? $extension.'-' : '');
         $agentChannel = '#^PJSIP/'.preg_quote($team->asterisk_key, '#').'_(\d{2,20})-#';
         $campaignContext = (string) config('asterisk.campaigns.context', 'cc-campaign');
+        $monitorContext = (string) config('asterisk.ami.monitor_context', 'supervisor-monitor');
+        $monitorCallerId = (string) config('asterisk.ami.monitor_caller_id', 'Supervisor Monitor');
 
-        return $this->members->connection()->table('cdr')
-            ->where('accountcode', $team->asterisk_key)
+        $teamPrefix = 'PJSIP/'.$team->asterisk_key.'_';
+
+        $rows = $this->members->connection()->table('cdr')
+            ->where(function ($query) use ($team, $teamPrefix) {
+                $query->where('accountcode', $team->asterisk_key)
+                    ->orWhere('channel', 'like', $teamPrefix.'%')
+                    ->orWhere('dstchannel', 'like', $teamPrefix.'%');
+            })
             ->where(function ($query) use ($endpointPattern) {
                 $query->where('dstchannel', 'like', $endpointPattern.'%')
                     ->orWhere('channel', 'like', $endpointPattern.'%');
             })
+            ->where(function ($q) use ($monitorContext) {
+                $q->whereNull('dcontext')->orWhere('dcontext', '!=', $monitorContext);
+            })
+            ->whereRaw("COALESCE(clid, '') NOT LIKE ?", ['%'.addcslashes($monitorCallerId, '%_\\').'%'])
             ->whereBetween('start', [$from, $to])
             ->orderByDesc('start')
             ->get(['uniqueid', 'linkedid', 'clid', 'src', 'channel', 'dstchannel', 'dcontext', 'disposition', 'billsec', 'duration', 'start', 'answer'])
-            ->map(function ($row) use ($agentChannel, $extension, $campaignContext) {
+            ->filter(fn ($row) => ! self::isInternalEndpointCall($team, (string) $row->channel, (string) $row->dstchannel))
+            ->values();
+
+        $ids = $rows->flatMap(fn ($row) => [(string) $row->uniqueid, (string) ($row->linkedid ?? '')])
+            ->filter()
+            ->unique()
+            ->all();
+
+        $campaignIds = $ids === []
+            ? []
+            : CampaignAttempt::query()
+                ->where('team_id', $team->id)
+                ->whereIn('uniqueid', $ids)
+                ->pluck('uniqueid')
+                ->map(fn ($id) => (string) $id)
+                ->all();
+        $campaignIds = array_flip($campaignIds);
+
+        return $rows
+            ->map(function ($row) use ($agentChannel, $extension, $campaignContext, $campaignIds) {
                 $inbound = preg_match($agentChannel, (string) $row->dstchannel, $m) === 1
                     && ($extension === null || $m[1] === $extension);
 
@@ -58,11 +90,16 @@ class CallStats
                     $answerSeconds = max(0, strtotime((string) $row->answer) - strtotime((string) $row->start));
                 }
 
+                $isCampaign = ($row->dcontext ?? '') === $campaignContext
+                    || isset($campaignIds[(string) $row->uniqueid])
+                    || isset($campaignIds[(string) ($row->linkedid ?? '')]);
+
                 return [
                     'id' => (string) $row->uniqueid,
                     'call_id' => (string) ($row->linkedid ?: $row->uniqueid),
                     'extension' => $m[1] ?? null,
-                    'direction' => $inbound && ($row->dcontext ?? '') !== $campaignContext ? 'inbound' : 'outbound',
+                    'direction' => $inbound && ! $isCampaign ? 'inbound' : 'outbound',
+                    'is_campaign' => $isCampaign,
                     'name' => $this->callerName((string) $row->clid, (string) $row->src),
                     'number' => (string) $row->src,
                     'start' => (string) $row->start,
@@ -71,7 +108,15 @@ class CallStats
                     'duration' => (int) $row->duration,
                     'answer_seconds' => $answerSeconds,
                 ];
-            });
+            })
+            ->values();
+    }
+
+    public static function isInternalEndpointCall(Team $team, string $channel, string $dstchannel): bool
+    {
+        $prefix = 'PJSIP/'.$team->asterisk_key.'_';
+
+        return str_starts_with($channel, $prefix) && str_starts_with($dstchannel, $prefix);
     }
 
     /**

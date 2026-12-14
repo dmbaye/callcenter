@@ -79,17 +79,21 @@ const teamSlug = computed(
     () => (page.props.currentTeam as { slug?: string } | null)?.slug ?? null,
 );
 
-const outcomeOptions = [
-    { value: 'resolved', label: t('Résolu') },
-    { value: 'callback', label: t('Rappel planifié') },
-    { value: 'voicemail', label: 'Messagerie' },
-    { value: 'sale', label: 'Vente' },
-    { value: 'no_sale', label: t('Pas de vente') },
-    { value: 'wrong_number', label: t('Mauvais numéro') },
-    { value: 'other', label: 'Autre' },
-];
+const wrapUpOutcomes = computed(
+    () =>
+        ((page.props.wrapUpOutcomes as { value: string; label: string }[] | undefined) ?? [
+            { value: 'resolved', label: t('Résolu') },
+            { value: 'callback', label: t('Rappel planifié') },
+            { value: 'voicemail', label: 'Messagerie' },
+            { value: 'sale', label: 'Vente' },
+            { value: 'no_sale', label: t('Pas de vente') },
+            { value: 'wrong_number', label: t('Mauvais numéro') },
+            { value: 'other', label: 'Autre' },
+        ]),
+);
 
-const outcome = ref('resolved');
+const outcomeOptions = computed(() => wrapUpOutcomes.value);
+const outcome = ref(wrapUpOutcomes.value[0]?.value ?? 'resolved');
 const notes = ref('');
 const saved = ref(false);
 const error = ref('');
@@ -127,9 +131,18 @@ const teamExtensions = computed(
         ),
 );
 
-function isInternalCall(call: { caller: string }): boolean {
+function isMonitorCall(call: { caller: string; name?: string }): boolean {
+    const value = `${call.name ?? ''} ${call.caller ?? ''}`.trim().toLowerCase();
+    return value.includes('supervisor monitor') || value.includes('monitoring');
+}
+
+function isInternalCall(call: { caller: string; name?: string }): boolean {
     // Service codes (*97 voicemail…) are never customer calls.
     if (call.caller.trim().startsWith('*')) {
+        return true;
+    }
+
+    if (isMonitorCall(call)) {
         return true;
     }
 
@@ -688,7 +701,7 @@ function dismiss(id?: number): void {
     campaignCall.value = null;
     dispositionId.value = '';
     callbackAt.value = '';
-    outcome.value = 'resolved';
+    outcome.value = wrapUpOutcomes.value[0]?.value ?? 'resolved';
     notes.value = '';
     saved.value = false;
     error.value = '';

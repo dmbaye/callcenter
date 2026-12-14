@@ -92,3 +92,87 @@ test('calls page rejects an invalid date filter instead of crashing', function (
         ->get(route('calls', $this->team).'?from=not-a-date')
         ->assertSessionHasErrors('from');
 });
+
+function internalCdr(Team $team, string $linkedid, string $fromExt, string $toExt, string $disposition = 'ANSWERED', ?string $when = null): void
+{
+    DB::table('cdr')->insert([
+        'uniqueid' => uniqid(),
+        'linkedid' => $linkedid,
+        'clid' => '"Agent" <'.$fromExt.'>',
+        'src' => $fromExt,
+        'dst' => $toExt,
+        'channel' => 'PJSIP/'.$team->asterisk_key."_{$fromExt}-0001",
+        'dstchannel' => 'PJSIP/'.$team->asterisk_key."_{$toExt}-0001",
+        'start' => $when ?? now()->toDateTimeString(),
+        'billsec' => $disposition === 'ANSWERED' ? 30 : 0,
+        'duration' => 35,
+        'disposition' => $disposition,
+        'accountcode' => $team->asterisk_key,
+    ]);
+}
+
+test('internal endpoint calls are labeled in call history but excluded from dashboard stats', function () {
+    $owner = User::factory()->create();
+    $this->team->members()->attach($owner, ['role' => 'owner']);
+
+    cdr($this->team, 'L1', '7001', 'ANSWERED', now()->subMinutes(2)->toDateTimeString());
+    internalCdr($this->team, 'L-INTERNAL', '7001', '7002', 'ANSWERED', now()->subMinute()->toDateTimeString());
+    cdr($this->team, 'L-OUT', '7001', 'ANSWERED', now()->toDateTimeString(), outbound: true);
+
+    $this->actingAs($owner)
+        ->get(route('dashboard', $this->team))
+        ->assertOk()
+        ->assertInertia(fn (Assert $page) => $page
+            ->component('dashboard/Admin')
+            ->where('today.total', 2)
+            ->where('today.answered', 2)
+            ->where('today.missed', 0),
+        );
+
+    $this->actingAs($this->agent)
+        ->get(route('calls', $this->team))
+        ->assertOk()
+        ->assertInertia(fn (Assert $page) => $page
+            ->component('calls/Index')
+            ->where('calls.total', 3)
+            ->where('calls.data', function ($data): bool {
+                $items = collect($data);
+
+                return $items->count() === 3
+                    && $items->where('direction', 'internal')->count() === 1
+                    && $items->where('direction', 'incoming')->count() === 1
+                    && $items->where('direction', 'outgoing')->count() === 1;
+            }),
+        );
+});
+
+test('campaign customer legs appear in call history for supervisors', function () {
+    $owner = User::factory()->create();
+    $this->team->members()->attach($owner, ['role' => 'owner']);
+
+    DB::table('cdr')->insert([
+        'uniqueid' => uniqid(),
+        'linkedid' => uniqid(),
+        'clid' => '"Lead" <22376000001>',
+        'src' => '22376000001',
+        'dst' => 's',
+        'channel' => 'PJSIP/trunk-0001',
+        'dstchannel' => '',
+        'dcontext' => config('asterisk.campaigns.context', 'cc-campaign'),
+        'start' => now()->toDateTimeString(),
+        'duration' => 30,
+        'billsec' => 20,
+        'disposition' => 'ANSWERED',
+        'accountcode' => $this->team->asterisk_key,
+    ]);
+
+    $this->actingAs($owner)
+        ->get(route('calls', $this->team))
+        ->assertOk()
+        ->assertInertia(fn (Assert $page) => $page
+            ->component('calls/Index')
+            ->where('calls.total', 1)
+            ->where('calls.data.0.direction', 'outgoing')
+            ->where('calls.data.0.number', '22376000001'),
+        );
+});

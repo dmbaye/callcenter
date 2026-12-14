@@ -59,6 +59,7 @@ class HandleInertiaRequests extends Middleware
             'teamExtensions' => fn () => $user?->currentTeam
                 ? $user->currentTeam->phoneExtensions()->pluck('extension')->map(fn ($e) => (string) $e)->values()->all()
                 : [],
+            'wrapUpOutcomes' => fn () => $user?->currentTeam?->wrapUpOutcomes() ?? Team::defaultWrapUpOutcomes(),
             'dialing' => [
                 'countryCode' => (string) config('asterisk.campaigns.country_code', '223'),
                 'nationalLength' => (int) config('asterisk.campaigns.national_length', 8),

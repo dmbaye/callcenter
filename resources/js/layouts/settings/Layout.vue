@@ -15,6 +15,7 @@ import { index as holdMusic } from '@/routes/asterisk/hold-music';
 import { index as voicemail } from '@/routes/asterisk/voicemail';
 import { index as asteriskQueues } from '@/routes/asterisk/queues';
 import { index as pauseReasons } from '@/routes/pause-reasons';
+import { edit as wrapUpOutcomes } from '@/routes/wrap-up-outcomes';
 import { index as billing } from '@/routes/billing';
 import { edit as editNotifications } from '@/routes/notification-preferences';
 import { edit as editProfile } from '@/routes/profile';
@@ -94,6 +95,10 @@ const sidebarNavItems = computed<(NavItem & { match?: NavItem['href'] })[]>(
                             {
                                 title: t('Motifs de pause'),
                                 href: pauseReasons(),
+                            },
+                            {
+                                title: t('Résultats d\'appel'),
+                                href: wrapUpOutcomes(),
                             },
                         ]
                       : []),

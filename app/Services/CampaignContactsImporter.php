@@ -42,6 +42,11 @@ class CampaignContactsImporter
         'full_name' => ['name', 'full_name', 'nom_complet', 'client'],
         'company' => ['company', 'entreprise', 'societe', 'organisation', 'organization', 'structure'],
         'email' => ['email', 'e_mail', 'mail', 'courriel'],
+        'country' => ['country', 'pays'],
+        'region' => ['region'],
+        'cercle' => ['cercle'],
+        'commune' => ['commune'],
+        'address' => ['address', 'adresse'],
         'priority' => ['priority', 'priorite'],
     ];
 
@@ -166,12 +171,23 @@ class CampaignContactsImporter
             }
         }
 
+        $country = $value('country');
+        $region = $value('region');
+        $cercle = $value('cercle');
+        $commune = $value('commune');
+        $address = $value('address');
+
         return [
             'phone' => $phone,
             'first_name' => $first ? Str::limit($first, 80, '') : null,
             'last_name' => $last ? Str::limit($last, 80, '') : null,
             'company' => ($company = $value('company')) ? Str::limit($company, 120, '') : null,
             'email' => $email && filter_var($email, FILTER_VALIDATE_EMAIL) ? Str::limit($email, 160, '') : null,
+            'country' => $country ? Str::limit($country, 120, '') : null,
+            'region' => $region ? Str::limit($region, 120, '') : null,
+            'cercle' => $cercle ? Str::limit($cercle, 120, '') : null,
+            'commune' => $commune ? Str::limit($commune, 120, '') : null,
+            'address' => $address ? Str::limit($address, 255, '') : null,
             'priority' => max(0, min(100, (int) ($value('priority') ?? 0))),
             'data' => $data,
         ];

@@ -3,6 +3,7 @@
 namespace App\Console\Commands;
 
 use App\Models\PhoneExtension;
+use App\Services\AgentStates;
 use App\Services\AsteriskQueueMembers;
 use App\Services\MonitoringNotifier;
 use Illuminate\Console\Command;
@@ -14,7 +15,7 @@ class PruneAgentPresence extends Command
 
     protected $description = 'Remove agents from Asterisk queues when their softphone heartbeat stopped';
 
-    public function handle(AsteriskQueueMembers $members, MonitoringNotifier $notifier): int
+    public function handle(AsteriskQueueMembers $members, MonitoringNotifier $notifier, AgentStates $states): int
     {
         $staleAfter = (int) ($this->option('stale') ?: config('asterisk.presence.stale_after', 180));
         $cutoff = now()->getTimestamp() - $staleAfter;
@@ -31,7 +32,7 @@ class PruneAgentPresence extends Command
             ->whereNotNull('user_id')
             ->get()
             ->filter(fn (PhoneExtension $phone) => $phone->team && $interfaces->contains('PJSIP/'.$phone->asteriskName()))
-            ->each(function (PhoneExtension $phone) use ($members, $notifier, $cutoff, &$removed) {
+            ->each(function (PhoneExtension $phone) use ($members, $notifier, $states, $cutoff, &$removed) {
                 $lastSeen = $members->lastSeen($phone->user, $phone->team);
 
                 if ($lastSeen !== null && $lastSeen >= $cutoff) {
@@ -39,6 +40,7 @@ class PruneAgentPresence extends Command
                 }
 
                 $members->leaveInterface('PJSIP/'.$phone->asteriskName());
+                $states->stopTracking($phone->user, $phone->team);
                 $notifier->notifyTeam($phone->team);
                 $removed++;
             });

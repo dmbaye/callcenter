@@ -10,7 +10,7 @@ import {
     UserRound,
 } from '@lucide/vue';
 import axios from 'axios';
-import { computed, ref } from 'vue';
+import { computed, onMounted, onUnmounted, ref } from 'vue';
 
 import StatCard from '@/components/StatCard.vue';
 import StatusLight from '@/components/StatusLight.vue';
@@ -79,6 +79,34 @@ const {
     load,
     connected,
 } = useLiveMonitoring(props);
+
+const nowTick = ref(Date.now());
+let tickTimer: number | undefined;
+onMounted(() => {
+    tickTimer = window.setInterval(() => {
+        nowTick.value = Date.now();
+    }, 1000);
+});
+onUnmounted(() => {
+    if (tickTimer) window.clearInterval(tickTimer);
+});
+
+function sinceLastCallSeconds(agent: SupervisorAgent): number | null {
+    if (agent.status === 'busy' || agent.call) {
+        return 0;
+    }
+
+    if (!agent.lastCallAt) {
+        return null;
+    }
+
+    return Math.max(0, Math.floor((nowTick.value - new Date(agent.lastCallAt).getTime()) / 1000));
+}
+
+function sinceLastCallLabel(agent: SupervisorAgent): string {
+    const seconds = sinceLastCallSeconds(agent);
+    return seconds === null ? '—' : formatDuration(seconds);
+}
 
 const inCall = computed(() =>
     snapshot.value.agents.filter((a) => a.status === 'busy'),
@@ -462,6 +490,9 @@ const runMonitor = async (
                                     t('Durée')
                                 }}</TableHead>
                                 <TableHead class="text-right">{{
+                                    t('Depuis dernier appel')
+                                }}</TableHead>
+                                <TableHead class="text-right">{{
                                     t('Actions')
                                 }}</TableHead>
                             </TableRow>
@@ -486,6 +517,9 @@ const runMonitor = async (
                                     class="text-right font-mono tabular-nums"
                                 >
                                     {{ formatDuration(agent.call?.duration) }}
+                                </TableCell>
+                                <TableCell class="text-right font-mono tabular-nums text-muted-foreground">
+                                    {{ sinceLastCallLabel(agent) }}
                                 </TableCell>
                                 <TableCell>
                                     <div class="flex justify-end gap-2">
@@ -570,6 +604,9 @@ const runMonitor = async (
                                 >
                                     {{ agent.extension }} · {{ agent.queue }}
                                 </div>
+                                <div class="text-xs text-muted-foreground">
+                                    {{ t('Depuis dernier appel') }}: {{ sinceLastCallLabel(agent) }}
+                                </div>
                             </div>
                             <span
                                 class="h-2.5 w-2.5 rounded-full bg-positive"
@@ -622,6 +659,9 @@ const runMonitor = async (
                                     class="font-mono text-xs text-muted-foreground"
                                 >
                                     {{ agent.extension }} · {{ agent.queue }}
+                                </div>
+                                <div class="text-xs text-muted-foreground">
+                                    {{ t('Depuis dernier appel') }}: {{ sinceLastCallLabel(agent) }}
                                 </div>
                             </div>
                             <div class="flex flex-col items-end gap-0.5">

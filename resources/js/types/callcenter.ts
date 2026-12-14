@@ -24,6 +24,15 @@ export type Call = {
     agent_name?: string | null;
     /** Uploaded recording of this call (Pro / Entreprise, recording queues). */
     recording?: { url: string; duration: number | null } | null;
+    /** Internal endpoint-to-endpoint call (agent to agent). */
+    internal?: boolean;
+    /** Computed history direction. */
+    direction?: 'incoming' | 'outgoing' | 'internal';
+    /** Remote number to display for the call. */
+    number?: string;
+    /** Campaign attempt result (when call is campaign-related). */
+    campaign_result?: string | null;
+    campaign_result_label?: string | null;
 };
 
 export type SipCredentials = {
@@ -94,9 +103,12 @@ export type DashboardCall = {
 export type Filters = {
     search?: string;
     status?: string;
+    direction?: string;
+    hours?: string;
     from?: string;
     to?: string;
     agent?: string;
+    per_page?: string | number;
 };
 
 export type Agent = {
@@ -121,6 +133,8 @@ export type SupervisorAgent = {
         caller: string | null;
         duration: number | null;
     } | null;
+    lastCallAt?: string | null;
+    lastCallSecondsAgo?: number | null;
 };
 
 export type WaitingCall = {

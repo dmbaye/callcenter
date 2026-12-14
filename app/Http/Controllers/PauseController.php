@@ -97,6 +97,7 @@ class PauseController extends Controller
     public function leave(Request $request, Team $currentTeam): JsonResponse
     {
         $this->members->leave($request->user(), $currentTeam);
+        $this->states->stopTracking($request->user(), $currentTeam);
         $this->notifier->notifyTeam($currentTeam);
 
         return response()->json(['status' => AsteriskQueueMembers::OFFLINE]);

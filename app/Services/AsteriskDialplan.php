@@ -155,6 +155,57 @@ class AsteriskDialplan
         return "[{$context}]\nswitch => Realtime/{$context}@{$family}\n";
     }
 
+    /**
+     * Supervisor listen/whisper monitor context (global, shared by all teams).
+     *
+     * @return list<array{context: string, exten: string, priority: int, app: string, appdata: string}>
+     */
+    public function monitorContextRows(): array
+    {
+        $context = $this->monitorContext();
+        $exten = $this->monitorExtension();
+
+        return [
+            $this->row($context, $exten, 1, 'NoOp', 'Callcenter supervisor monitoring: target=${SPY_TARGET} whisper=${SPY_WHISPER}'),
+            $this->row($context, $exten, 2, 'Answer', ''),
+            $this->row($context, $exten, 3, 'Set', 'SPY_OPTIONS=q${IF($["${SPY_WHISPER}" = "1"]?w:)}'),
+            $this->row($context, $exten, 4, 'ChanSpy', 'PJSIP/${SPY_TARGET},${SPY_OPTIONS}'),
+            $this->row($context, $exten, 5, 'Hangup', ''),
+        ];
+    }
+
+    /** @return list<array<string, mixed>> */
+    public function provisionMonitorContext(): array
+    {
+        $context = $this->monitorContext();
+        $rows = $this->monitorContextRows();
+
+        $this->connection()->transaction(function () use ($context, $rows): void {
+            $this->connection()->table('extensions')->where('context', $context)->delete();
+            $this->connection()->table('extensions')->insert($rows);
+        });
+
+        return $this->rows($context);
+    }
+
+    public function monitorConfigStanza(): string
+    {
+        $context = $this->monitorContext();
+        $family = (string) config('asterisk.dialplan.realtime_family', 'extensions');
+
+        return "[{$context}]\nswitch => Realtime/{$context}@{$family}\n";
+    }
+
+    public function monitorContext(): string
+    {
+        return (string) config('asterisk.ami.monitor_context', 'supervisor-monitor');
+    }
+
+    public function monitorExtension(): string
+    {
+        return (string) config('asterisk.ami.monitor_extension', 'spy');
+    }
+
     private function outboundContext(): string
     {
         return (string) config('asterisk.outbound.context', 'cc-outbound');
@@ -605,12 +656,14 @@ class AsteriskDialplan
         $closedSound = $queue->closed_sound ?: (string) config('asterisk.dialplan.closed_sound', 'callcenter-closed');
 
         if ($hasClosedBranch) {
-            $steps[] = ['closed', 'Playback', $closedSound];
+            $steps[] = ['closed', 'Answer', ''];
+            $steps[] = [null, 'Playback', $closedSound];
             array_push($steps, ...$this->afterClosed($queue));
         }
 
         if ($queue->emergency_closed) {
-            $steps[] = ['emergency', 'Playback', $queue->emergency_sound ?: $closedSound];
+            $steps[] = ['emergency', 'Answer', ''];
+            $steps[] = [null, 'Playback', $queue->emergency_sound ?: $closedSound];
             array_push($steps, ...$this->afterClosed($queue));
         }
 

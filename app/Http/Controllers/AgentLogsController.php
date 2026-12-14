@@ -35,6 +35,7 @@ class AgentLogsController extends Controller
             'to' => ['nullable', 'date_format:Y-m-d'],
             'agent' => ['nullable', 'integer', Rule::exists('team_members', 'user_id')->where('team_id', $currentTeam->id)],
             'state' => ['nullable', Rule::enum(AgentState::class)],
+            'per_page' => ['nullable', 'integer', 'in:10,15,25,50'],
         ]);
 
         $today = CarbonImmutable::today();
@@ -65,7 +66,7 @@ class AgentLogsController extends Controller
             ->with('user:id,name')
             ->orderByDesc('started_at')
             ->orderByDesc('id')
-            ->paginate(25)
+            ->paginate((int) ($filters['per_page'] ?? 10))
             ->withQueryString()
             ->through(fn (AgentStateLog $log) => [
                 'id' => $log->id,

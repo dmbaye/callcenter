@@ -334,7 +334,8 @@ class CampaignDialer
     /**
      * Contacts that may be dialled now, best first: due campaign-wide
      * callbacks, then priority, then the longest waiting. Personal callbacks
-     * and Do-Not-Call numbers are never auto-dialled.
+     * are auto-dialled only when the assigned agent is logged out/unavailable.
+     * Do-Not-Call numbers are never auto-dialled.
      *
      * @return Builder<CampaignContact>
      */
@@ -344,7 +345,16 @@ class CampaignDialer
             ->where('campaign_id', $campaign->id)
             ->where(fn (Builder $query) => $query
                 ->where('status', ContactStatus::Pending)
-                ->orWhere(fn (Builder $query) => $query->where('status', ContactStatus::Callback)->whereNull('callback_user_id')))
+                ->orWhere(fn (Builder $query) => $query
+                    ->where('status', ContactStatus::Callback)
+                    ->where(fn (Builder $query) => $query
+                        ->whereNull('callback_user_id')
+                        ->orWhereExists(fn ($sub) => $sub
+                            ->selectRaw('1')
+                            ->from('agent_states')
+                            ->whereColumn('agent_states.user_id', 'campaign_contacts.callback_user_id')
+                            ->where('agent_states.team_id', $campaign->team_id)
+                            ->where('agent_states.state', 'logged_out')))))
             ->where(fn (Builder $query) => $query->whereNull('next_attempt_at')->orWhere('next_attempt_at', '<=', now()))
             ->where('attempts', '<', $campaign->max_attempts)
             ->whereNotExists(fn ($query) => $query->select(DB::raw(1))

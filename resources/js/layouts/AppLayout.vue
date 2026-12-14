@@ -141,6 +141,13 @@ watch(
 // (agents:prune-presence is the safety net when this request is lost).
 const onPageHide = () => leaveQueues();
 
+// Hard refresh/tab close destroys the WebRTC session; Inertia navigation does not.
+const onBeforeUnload = (event: BeforeUnloadEvent) => {
+    if (['calling', 'ringing', 'connecting', 'active'].includes(callState.status)) {
+        event.preventDefault();
+    }
+};
+
 /**
  * First visit: the guided tour starts by itself once the page has settled
  * (sidebar and softphone rendered). Closing or finishing it is saved, so it
@@ -158,11 +165,13 @@ const startTourIfNew = () => {
 
 onMounted(() => {
     window.addEventListener('pagehide', onPageHide);
+    window.addEventListener('beforeunload', onBeforeUnload);
     window.setTimeout(startTourIfNew, 900);
 });
 
 onUnmounted(() => {
     window.removeEventListener('pagehide', onPageHide);
+    window.removeEventListener('beforeunload', onBeforeUnload);
     leaveQueues();
     disconnect();
 });

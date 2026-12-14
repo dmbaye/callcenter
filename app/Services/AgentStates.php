@@ -158,6 +158,7 @@ class AgentStates
         }
 
         $this->members->join($user, $team, $this->pauseFor($current));
+        $this->openLogIfMissing($user, $team, $current);
 
         return $current;
     }
@@ -177,6 +178,46 @@ class AgentStates
         if ($online) {
             $this->members->join($user, $team, $this->pauseFor($status));
         }
+    }
+
+    /**
+     * Softphone disconnected: stop the current state period. The chosen state is
+     * kept so a reconnect restores it, but we no longer track time while offline.
+     */
+    public function stopTracking(User $user, Team $team): void
+    {
+        $current = $this->current($user, $team);
+
+        if ($current->state === AgentState::LoggedOut) {
+            return;
+        }
+
+        $this->closeLog($user, $team, now());
+    }
+
+    private function openLogIfMissing(User $user, Team $team, AgentStatus $status): void
+    {
+        if (! $status->exists) {
+            return;
+        }
+
+        $hasOpenLog = AgentStateLog::query()
+            ->where('team_id', $team->id)
+            ->where('user_id', $user->id)
+            ->whereNull('ended_at')
+            ->exists();
+
+        if ($hasOpenLog) {
+            return;
+        }
+
+        AgentStateLog::query()->create([
+            'team_id' => $team->id,
+            'user_id' => $user->id,
+            'state' => $status->state,
+            'reason' => $status->reason,
+            'started_at' => now(),
+        ]);
     }
 
     /**

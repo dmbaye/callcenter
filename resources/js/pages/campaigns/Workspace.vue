@@ -30,6 +30,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { useAgentQueue } from '@/composables/useAgentQueue';
+import { useWebRTC } from '@/composables/useWebRTC';
 import { getEcho } from '@/lib/echo';
 import { formatDate } from '@/lib/format';
 import { next, workspace } from '@/routes/campaigns';
@@ -115,6 +116,7 @@ defineOptions({
 const page = usePage();
 const slug = computed(() => page.props.currentTeam?.slug ?? '');
 const { finishWrapUp } = useAgentQueue();
+const { callState } = useWebRTC();
 const errors = computed(
     () => (page.props.errors ?? {}) as Record<string, string>,
 );
@@ -267,6 +269,24 @@ function qualify() {
 const reload = () =>
     router.reload({ only: ['current', 'campaigns', 'callbacks', 'today'] });
 
+// When the agent accepts a call, fetch campaign data immediately (don't wait for
+// the next poll / broadcast round-trip).
+let popTimer: ReturnType<typeof setTimeout> | null = null;
+watch(
+    () => callState.status,
+    (status) => {
+        if ((status === 'active' || status === 'connecting') && !props.current) {
+            reload();
+            if (popTimer) clearTimeout(popTimer);
+            popTimer = setTimeout(reload, 1200);
+        }
+    },
+);
+
+onUnmounted(() => {
+    if (popTimer) clearTimeout(popTimer);
+});
+
 // Screen pop and call results arrive on the agent's own channel.
 let channel: string | null = null;
 
@@ -293,12 +313,15 @@ onUnmounted(() => {
     }
 });
 
-// Without Reverb, keep the screen fresh while a call is in progress.
+// Keep the screen fresh when realtime is unavailable, or while waiting for an
+// automatic (power/progressive) campaign screen pop.
 let poll: ReturnType<typeof setInterval> | null = null;
 
 onMounted(() => {
     poll = setInterval(() => {
-        if (inCall.value && !getEcho()) {
+        const hasAutomatic = props.campaigns.some((c) => c.mode !== 'preview');
+
+        if (!getEcho() || (hasAutomatic && !props.current) || (inCall.value && !getEcho())) {
             reload();
         }
     }, 4000);
@@ -561,6 +584,26 @@ onUnmounted(() => {
                                     {{ t('E-mail') }}
                                 </dt>
                                 <dd>{{ current.contact.email }}</dd>
+                            </template>
+                            <template v-if="current.contact.country">
+                                <dt class="text-muted-foreground">{{ t('Pays') }}</dt>
+                                <dd>{{ current.contact.country }}</dd>
+                            </template>
+                            <template v-if="current.contact.region">
+                                <dt class="text-muted-foreground">{{ t('Région') }}</dt>
+                                <dd>{{ current.contact.region }}</dd>
+                            </template>
+                            <template v-if="current.contact.cercle">
+                                <dt class="text-muted-foreground">{{ t('Cercle') }}</dt>
+                                <dd>{{ current.contact.cercle }}</dd>
+                            </template>
+                            <template v-if="current.contact.commune">
+                                <dt class="text-muted-foreground">{{ t('Commune') }}</dt>
+                                <dd>{{ current.contact.commune }}</dd>
+                            </template>
+                            <template v-if="current.contact.address">
+                                <dt class="text-muted-foreground">{{ t('Adresse') }}</dt>
+                                <dd>{{ current.contact.address }}</dd>
                             </template>
                             <template
                                 v-for="(value, key) in current.contact.data"

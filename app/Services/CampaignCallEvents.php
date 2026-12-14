@@ -90,11 +90,7 @@ class CampaignCallEvents
             ]),
             'agent' => $attempt->update(['uniqueid' => $event['Uniqueid'] ?? $attempt->uniqueid]),
             // Preview: the customer picked up the call placed for the agent.
-            'connected' => $attempt->update([
-                'status' => CampaignAttempt::CONNECTED,
-                'answered_at' => $attempt->answered_at ?? now(),
-                'connected_at' => now(),
-            ]),
+            'connected' => $this->markConnected($attempt, $event['Uniqueid'] ?? $attempt->uniqueid),
             default => null,
         };
     }
@@ -122,7 +118,13 @@ class CampaignCallEvents
             return;
         }
 
-        $agentId = $this->userForInterface($event['Interface'] ?? $event['DestChannel'] ?? '', $attempt->team_id);
+        $agentId = $this->userForInterface(
+            $event['Interface'] ?? '',
+            $attempt->team_id,
+        ) ?? $this->userForInterface(
+            $event['DestChannel'] ?? $event['Channel'] ?? $event['MemberName'] ?? '',
+            $attempt->team_id,
+        );
 
         $attempt->update([
             'status' => CampaignAttempt::CONNECTED,
@@ -131,12 +133,31 @@ class CampaignCallEvents
             'user_id' => $agentId ?? $attempt->user_id,
         ]);
 
-        if ($attempt->user_id !== null) {
-            try {
-                event(new CampaignCallConnected($attempt->load('campaign.team', 'contact')));
-            } catch (Throwable $exception) {
-                report($exception);
-            }
+        $this->notifyConnected($attempt);
+    }
+
+    private function markConnected(CampaignAttempt $attempt, ?string $uniqueid = null): void
+    {
+        $attempt->update([
+            'status' => CampaignAttempt::CONNECTED,
+            'answered_at' => $attempt->answered_at ?? now(),
+            'connected_at' => now(),
+            'uniqueid' => $uniqueid ?: $attempt->uniqueid,
+        ]);
+
+        $this->notifyConnected($attempt);
+    }
+
+    private function notifyConnected(CampaignAttempt $attempt): void
+    {
+        if ($attempt->user_id === null) {
+            return;
+        }
+
+        try {
+            event(new CampaignCallConnected($attempt->fresh(['campaign.team', 'contact']) ?? $attempt->load('campaign.team', 'contact')));
+        } catch (Throwable $exception) {
+            report($exception);
         }
     }
 
@@ -188,14 +209,14 @@ class CampaignCallEvents
     /** "PJSIP/{asterisk_key}_{extension}" (or a channel name "…-0000001a") → user id in that team. */
     private function userForInterface(string $interface, int $teamId): ?int
     {
-        if (! preg_match('#^PJSIP/([a-z0-9]{10})_(\d{2,20})#', $interface, $matches)) {
+        if ($interface === '' || ! preg_match('#PJSIP/([a-z0-9]{10})_(\d{2,20})#i', $interface, $matches)) {
             return null;
         }
 
         $userId = PhoneExtension::query()
             ->where('team_id', $teamId)
             ->where('extension', $matches[2])
-            ->whereHas('team', fn ($query) => $query->where('asterisk_key', $matches[1]))
+            ->whereHas('team', fn ($query) => $query->where('asterisk_key', strtolower($matches[1])))
             ->value('user_id');
 
         return $userId === null ? null : (int) $userId;

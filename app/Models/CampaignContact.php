@@ -18,6 +18,11 @@ use Illuminate\Support\Carbon;
  * @property string|null $last_name
  * @property string|null $company
  * @property string|null $email
+ * @property string|null $country
+ * @property string|null $region
+ * @property string|null $cercle
+ * @property string|null $commune
+ * @property string|null $address
  * @property array<string, string>|null $data
  * @property ContactStatus $status
  * @property int $priority
@@ -34,9 +39,9 @@ use Illuminate\Support\Carbon;
  * @property-read CampaignDisposition|null $disposition
  */
 #[Fillable([
-    'phone', 'first_name', 'last_name', 'company', 'email', 'data', 'status', 'priority', 'attempts',
-    'next_attempt_at', 'last_attempt_at', 'last_result', 'disposition_id', 'reserved_by', 'reserved_until',
-    'callback_user_id', 'notes',
+    'phone', 'first_name', 'last_name', 'company', 'email', 'country', 'region', 'cercle', 'commune', 'address',
+    'data', 'status', 'priority', 'attempts', 'next_attempt_at', 'last_attempt_at', 'last_result',
+    'disposition_id', 'reserved_by', 'reserved_until', 'callback_user_id', 'notes',
 ])]
 class CampaignContact extends Model
 {
@@ -70,6 +75,11 @@ class CampaignContact extends Model
             'full_name' => $this->fullName(),
             'company' => (string) $this->company,
             'email' => (string) $this->email,
+            'country' => (string) $this->country,
+            'region' => (string) $this->region,
+            'cercle' => (string) $this->cercle,
+            'commune' => (string) $this->commune,
+            'address' => (string) $this->address,
             'phone' => $this->phone,
         ];
     }
@@ -85,10 +95,16 @@ class CampaignContact extends Model
             'name' => $this->fullName() ?: $this->phone,
             'company' => $this->company,
             'email' => $this->email,
+            'country' => $this->country,
+            'region' => $this->region,
+            'cercle' => $this->cercle,
+            'commune' => $this->commune,
+            'address' => $this->address,
             'data' => (object) ($this->data ?? []),
             'status' => $this->status->value,
             'statusLabel' => $this->status->label(),
             'attempts' => $this->attempts,
+            'priority' => $this->priority,
             'lastResult' => $this->last_result?->value,
             'lastResultLabel' => $this->last_result?->label(),
             'nextAttemptAt' => $this->next_attempt_at?->toIso8601String(),

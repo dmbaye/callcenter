@@ -32,9 +32,9 @@ use App\Http\Controllers\Workforce\RosterController;
 use App\Http\Controllers\Workforce\ScheduleController;
 use App\Http\Controllers\Workforce\SettingsController as WorkforceSettingsController;
 use App\Http\Controllers\Workforce\TimesheetsController;
-use App\Http\Middleware\EnsurePlatformAdmin;
 use App\Http\Middleware\EnsureCallCenterMode;
 use App\Http\Middleware\EnsurePlanAllows;
+use App\Http\Middleware\EnsurePlatformAdmin;
 use App\Http\Middleware\EnsureSubscriptionActive;
 use App\Http\Middleware\EnsureTeamMembership;
 use App\Http\Middleware\EnsureTeamOnboarded;
@@ -77,6 +77,7 @@ Route::prefix('{current_team}')
         Route::get('dashboard', DashboardController::class)->name('dashboard');
 
         Route::get('calls', [CallsController::class, 'index'])->name('calls');
+        Route::get('calls/export', [CallsController::class, 'export'])->name('calls.export');
         Route::get('calls/recordings/{recording}', [CallRecordingsController::class, 'show'])->whereNumber('recording')->name('calls.recordings.show');
         Route::post('calls/transfer', [CallTransferController::class, 'store'])->name('calls.transfer');
         Route::get('queues', [CallTransferController::class, 'index'])->name('queues.options');
@@ -127,6 +128,8 @@ Route::prefix('{current_team}')
                 Route::get('export', [CampaignsController::class, 'export'])->name('campaigns.export');
                 Route::post('contacts/import', [CampaignContactsController::class, 'import'])->middleware('throttle:10,1')->name('campaigns.contacts.import');
                 Route::post('contacts', [CampaignContactsController::class, 'store'])->name('campaigns.contacts.store');
+                Route::post('contacts/priority', [CampaignContactsController::class, 'bulkPriority'])->name('campaigns.contacts.priority');
+                Route::put('contacts/{contact}', [CampaignContactsController::class, 'update'])->whereNumber('contact')->name('campaigns.contacts.update');
                 Route::delete('contacts/{contact}', [CampaignContactsController::class, 'destroy'])->whereNumber('contact')->name('campaigns.contacts.destroy');
                 Route::post('next', [CampaignWorkspaceController::class, 'next'])->name('campaigns.next');
                 Route::post('contacts/{contact}/call', [CampaignWorkspaceController::class, 'call'])->whereNumber('contact')->middleware('throttle:30,1')->name('campaigns.contacts.call');

@@ -15,14 +15,7 @@ import {
 } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import {
-    Pagination,
-    PaginationContent,
-    PaginationEllipsis,
-    PaginationItem,
-    PaginationNext,
-    PaginationPrevious,
-} from '@/components/ui/pagination';
+import PaginationBar from '@/components/PaginationBar.vue';
 import {
     Select,
     SelectContent,
@@ -81,6 +74,7 @@ const props = defineProps<{
         to: string;
         agent: number | null;
         state: StateValue | null;
+        per_page?: number | string | null;
     };
     agents: { id: number; name: string }[];
     states: { value: StateValue; label: string }[];
@@ -114,6 +108,7 @@ const form = reactive({
     to: props.filters.to,
     agent: props.filters.agent ? String(props.filters.agent) : 'all',
     state: props.filters.state ?? 'all',
+    per_page: String(props.filters.per_page ?? props.logs.per_page ?? 10),
 });
 
 function buildQuery(page?: number) {
@@ -122,8 +117,14 @@ function buildQuery(page?: number) {
         ...(form.to && { to: form.to }),
         ...(form.agent !== 'all' && { agent: form.agent }),
         ...(form.state !== 'all' && { state: form.state }),
+        ...(form.per_page !== '10' && { per_page: form.per_page }),
         ...(page && page > 1 && { page }),
     };
+}
+
+function setPerPage(perPage: number): void {
+    form.per_page = String(perPage);
+    applyFilters();
 }
 
 function applyFilters(page?: number): void {
@@ -156,14 +157,24 @@ const hasFilters = computed(
         form.from !== today ||
         form.to !== today ||
         form.agent !== 'all' ||
-        form.state !== 'all',
+        form.state !== 'all' ||
+        form.per_page !== '10',
 );
+
+const activeRange = computed(() => {
+    const from = new Date(`${form.from}T00:00:00`);
+    const to = new Date(`${form.to}T00:00:00`);
+    const diff = Math.round((to.getTime() - from.getTime()) / 86400000) + 1;
+
+    return [1, 7, 30].includes(diff) ? diff : null;
+});
 
 function resetFilters(): void {
     form.from = today;
     form.to = today;
     form.agent = 'all';
     form.state = 'all';
+    form.per_page = '10';
 }
 
 const averagePause = computed(() =>
@@ -284,15 +295,44 @@ function formatMoment(value: string | null): string {
                     <span class="text-muted-foreground">{{
                         t('Période :')
                     }}</span>
-                    <Button size="sm" variant="ghost" @click="setRange(1)">{{
-                        t("Aujourd'hui")
-                    }}</Button>
-                    <Button size="sm" variant="ghost" @click="setRange(7)">{{
-                        t('7 jours')
-                    }}</Button>
-                    <Button size="sm" variant="ghost" @click="setRange(30)">{{
-                        t('30 jours')
-                    }}</Button>
+                    <div class="inline-flex items-center gap-1 rounded-full bg-muted p-1">
+                        <button
+                            type="button"
+                            class="inline-flex h-8 items-center rounded-full px-3 text-sm font-medium transition-colors"
+                            :class="
+                                activeRange === 1
+                                    ? 'bg-primary text-primary-foreground shadow-sm'
+                                    : 'text-muted-foreground hover:text-foreground'
+                            "
+                            @click="setRange(1)"
+                        >
+                            {{ t("Aujourd'hui") }}
+                        </button>
+                        <button
+                            type="button"
+                            class="inline-flex h-8 items-center rounded-full px-3 text-sm font-medium transition-colors"
+                            :class="
+                                activeRange === 7
+                                    ? 'bg-primary text-primary-foreground shadow-sm'
+                                    : 'text-muted-foreground hover:text-foreground'
+                            "
+                            @click="setRange(7)"
+                        >
+                            {{ t('7 jours') }}
+                        </button>
+                        <button
+                            type="button"
+                            class="inline-flex h-8 items-center rounded-full px-3 text-sm font-medium transition-colors"
+                            :class="
+                                activeRange === 30
+                                    ? 'bg-primary text-primary-foreground shadow-sm'
+                                    : 'text-muted-foreground hover:text-foreground'
+                            "
+                            @click="setRange(30)"
+                        >
+                            {{ t('30 jours') }}
+                        </button>
+                    </div>
                     <span class="text-xs text-muted-foreground">
                         {{ t('(:p0 jours maximum)', { p0: maxRangeDays }) }}
                     </span>
@@ -517,9 +557,7 @@ function formatMoment(value: string | null): string {
                                 </TableCell>
                                 <TableCell
                                     class="text-right font-mono text-xs tabular-nums"
-                                    >{{
-                                        formatDuration(log.duration)
-                                    }}</TableCell
+                                    >{{ log.ongoing ? '—' : formatDuration(log.duration) }}</TableCell
                                 >
                             </TableRow>
                             <TableRow v-if="logs.data.length === 0">
@@ -538,51 +576,13 @@ function formatMoment(value: string | null): string {
                     </Table>
                 </div>
 
-                <div
-                    v-if="logs.total > 0"
-                    class="flex flex-col items-center justify-between gap-3 sm:flex-row"
-                >
-                    <p class="text-sm text-muted-foreground">
-                        {{
-                            t(':p0–:p1 sur :p2 changements', {
-                                p0: logs.from,
-                                p1: logs.to,
-                                p2: logs.total,
-                            })
-                        }}
-                    </p>
-
-                    <Pagination
-                        v-if="logs.total > logs.per_page"
-                        v-slot="{ page }"
-                        :total="logs.total"
-                        :items-per-page="logs.per_page"
-                        :page="logs.current_page"
-                        :sibling-count="1"
-                        show-edges
-                        class="mx-0 w-auto"
-                        @update:page="applyFilters"
-                    >
-                        <PaginationContent v-slot="{ items }">
-                            <PaginationPrevious />
-                            <template
-                                v-for="(item, index) in items"
-                                :key="index"
-                            >
-                                <PaginationItem
-                                    v-if="item.type === 'page'"
-                                    :value="item.value"
-                                    :is-active="item.value === page"
-                                >
-                                    {{ item.value }}
-                                </PaginationItem>
-                                <PaginationEllipsis v-else :index="index" />
-                            </template>
-                            <PaginationNext />
-                        </PaginationContent>
-                    </Pagination>
-                </div>
-            </CardContent>
+                <PaginationBar
+                    :pagination="logs"
+                    :item-label="t('changements')"
+                    @update:page="applyFilters"
+                    @update:per-page="setPerPage"
+                />
+</CardContent>
         </Card>
     </div>
 </template>

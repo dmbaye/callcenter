@@ -49,6 +49,12 @@ class CampaignContactsController extends Controller
             'last_name' => ['nullable', 'string', 'max:80'],
             'company' => ['nullable', 'string', 'max:120'],
             'email' => ['nullable', 'email', 'max:160'],
+            'country' => ['nullable', 'string', 'max:120'],
+            'region' => ['nullable', 'string', 'max:120'],
+            'cercle' => ['nullable', 'string', 'max:120'],
+            'commune' => ['nullable', 'string', 'max:120'],
+            'address' => ['nullable', 'string', 'max:255'],
+            'priority' => ['nullable', 'integer', 'min:0', 'max:100'],
         ]);
 
         $phone = PhoneNumbers::normalize($data['phone']);
@@ -66,6 +72,80 @@ class CampaignContactsController extends Controller
         }
 
         $campaign->contacts()->create([...$data, 'phone' => $phone, 'status' => ContactStatus::Pending]);
+
+        return back();
+    }
+
+    public function update(Request $request, Team $currentTeam, Campaign $campaign, CampaignContact $contact): RedirectResponse
+    {
+        $this->authorizeManage($request, $currentTeam, $campaign);
+        abort_unless($contact->campaign_id === $campaign->id, 404);
+        abort_if(in_array($contact->status, [ContactStatus::Dialing, ContactStatus::Wrapup], true), 422, __('This contact is in a call.'));
+
+        $data = $request->validate([
+            'phone' => ['required', 'string', 'max:30'],
+            'first_name' => ['nullable', 'string', 'max:80'],
+            'last_name' => ['nullable', 'string', 'max:80'],
+            'company' => ['nullable', 'string', 'max:120'],
+            'email' => ['nullable', 'email', 'max:160'],
+            'country' => ['nullable', 'string', 'max:120'],
+            'region' => ['nullable', 'string', 'max:120'],
+            'cercle' => ['nullable', 'string', 'max:120'],
+            'commune' => ['nullable', 'string', 'max:120'],
+            'address' => ['nullable', 'string', 'max:255'],
+            'priority' => ['nullable', 'integer', 'min:0', 'max:100'],
+        ]);
+
+        $phone = PhoneNumbers::normalize($data['phone']);
+
+        if ($phone === null) {
+            throw ValidationException::withMessages(['phone' => __('This phone number is not valid.')]);
+        }
+
+        if ($currentTeam->dncNumbers()->where('phone', $phone)->exists()) {
+            throw ValidationException::withMessages(['phone' => __('This number is on the Do-Not-Call list.')]);
+        }
+
+        if ($campaign->contacts()->where('phone', $phone)->whereKeyNot($contact->id)->exists()) {
+            throw ValidationException::withMessages(['phone' => __('This number is already in the campaign.')]);
+        }
+
+        $contact->update([...$data, 'phone' => $phone]);
+
+        return back();
+    }
+
+    public function bulkPriority(Request $request, Team $currentTeam, Campaign $campaign): RedirectResponse
+    {
+        $this->authorizeManage($request, $currentTeam, $campaign);
+
+        $data = $request->validate([
+            'priority' => ['required', 'integer', 'min:0', 'max:100'],
+            'country' => ['nullable', 'string', 'max:120'],
+            'region' => ['nullable', 'string', 'max:120'],
+            'cercle' => ['nullable', 'string', 'max:120'],
+            'commune' => ['nullable', 'string', 'max:120'],
+        ]);
+
+        $conditions = array_filter([
+            'country' => $data['country'] ?? null,
+            'region' => $data['region'] ?? null,
+            'cercle' => $data['cercle'] ?? null,
+            'commune' => $data['commune'] ?? null,
+        ], fn ($value) => filled($value));
+
+        if ($conditions === []) {
+            throw ValidationException::withMessages(['region' => __('Choose at least one condition (country, region, cercle or commune).')]);
+        }
+
+        $updated = $campaign->contacts()
+            ->where($conditions)
+            ->update(['priority' => (int) $data['priority']]);
+
+        Inertia::flash('toast', [
+            'type' => 'success',
+            'message' => __('Priority updated for :count contact(s).', ['count' => $updated]),
+        ]);
 
         return back();
     }

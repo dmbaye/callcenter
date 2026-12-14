@@ -1,11 +1,12 @@
 <script setup lang="ts">
 import { t } from '@/lib/i18n';
-import { Head, Link, router, useForm, usePage } from '@inertiajs/vue3';
+import { Head, Link, router, useForm, usePage, usePoll } from '@inertiajs/vue3';
 import {
     BarChart3,
     CheckCircle2,
     ClipboardList,
     Download,
+    EllipsisVertical,
     Pause,
     Pencil,
     Play,
@@ -13,13 +14,19 @@ import {
     Trash2,
     Upload,
 } from '@lucide/vue';
-import { computed, onMounted, onUnmounted, ref } from 'vue';
+import { computed, ref } from 'vue';
 import CampaignStatusBadge from '@/components/campaigns/CampaignStatusBadge.vue';
 import InputError from '@/components/InputError.vue';
 import StatCard from '@/components/StatCard.vue';
 import StatusLight from '@/components/StatusLight.vue';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
+import {
+    DropdownMenu,
+    DropdownMenuContent,
+    DropdownMenuItem,
+    DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import {
@@ -30,7 +37,16 @@ import {
     TableHeader,
     TableRow,
 } from '@/components/ui/table';
-import { formatDate, formatDuration } from '@/lib/format';
+import {
+    Dialog,
+    DialogContent,
+    DialogDescription,
+    DialogFooter,
+    DialogHeader,
+    DialogTitle,
+} from '@/components/ui/dialog';
+import PaginationBar from '@/components/PaginationBar.vue';
+import { formatDate, formatDateTime, formatDuration } from '@/lib/format';
 import {
     destroy,
     edit,
@@ -41,9 +57,11 @@ import {
     transition,
 } from '@/routes/campaigns';
 import {
+    priority as bulkPriority,
     destroy as destroyContact,
     importMethod,
     store as storeContact,
+    update as updateContact,
 } from '@/routes/campaigns/contacts';
 import type {
     AgentStat,
@@ -90,14 +108,44 @@ const campaignError = computed(
 );
 
 const importForm = useForm<{ file: File | null }>({ file: null });
+const priorityForm = useForm({
+    priority: 0,
+    country: '',
+    region: '',
+    cercle: '',
+    commune: '',
+});
 const contactForm = useForm({
     phone: '',
     first_name: '',
     last_name: '',
     company: '',
+    country: 'Mali',
+    region: '',
+    cercle: '',
+    commune: '',
+    address: '',
+    priority: 0,
+});
+const editingContact = ref<ContactCard | null>(null);
+const contactToDelete = ref<ContactCard | null>(null);
+const editContactForm = useForm({
+    phone: '',
+    first_name: '',
+    last_name: '',
+    company: '',
+    email: '',
+    country: '',
+    region: '',
+    cercle: '',
+    commune: '',
+    address: '',
+    priority: 0,
 });
 const search = ref(props.filters.search ?? '');
 const status = ref(props.filters.status ?? '');
+const showFullDescription = ref(false);
+const descriptionIsLong = computed(() => (props.campaign.description?.length ?? 0) > 180);
 
 function act(action: 'start' | 'pause' | 'complete') {
     router.post(
@@ -126,12 +174,19 @@ function addContact() {
     });
 }
 
+function applyBulkPriority() {
+    priorityForm.post(bulkPriority(args.value).url, {
+        preserveScroll: true,
+    });
+}
+
 function filter(pageNumber?: number) {
     router.get(
         show(args.value).url,
         {
             search: search.value || undefined,
             status: status.value || undefined,
+            per_page: props.contacts.per_page !== 10 ? props.contacts.per_page : undefined,
             page: pageNumber,
         },
         {
@@ -142,9 +197,69 @@ function filter(pageNumber?: number) {
     );
 }
 
-function removeContact(contact: ContactCard) {
-    router.delete(destroyContact({ ...args.value, contact: contact.id }).url, {
+function setContactsPerPage(perPage: number) {
+    router.get(
+        show(args.value).url,
+        {
+            search: search.value || undefined,
+            status: status.value || undefined,
+            per_page: perPage,
+        },
+        {
+            preserveScroll: true,
+            preserveState: true,
+            only: ['contacts', 'filters'],
+        },
+    );
+}
+
+function openEditContact(contact: ContactCard) {
+    editingContact.value = contact;
+    editContactForm.clearErrors();
+    editContactForm.defaults({
+        phone: contact.phone,
+        first_name: contact.firstName ?? '',
+        last_name: contact.lastName ?? '',
+        company: contact.company ?? '',
+        email: contact.email ?? '',
+        country: contact.country ?? '',
+        region: contact.region ?? '',
+        cercle: contact.cercle ?? '',
+        commune: contact.commune ?? '',
+        address: contact.address ?? '',
+        priority: contact.priority ?? 0,
+    });
+    editContactForm.reset();
+}
+
+function saveContact() {
+    if (!editingContact.value) return;
+
+    editContactForm.put(
+        updateContact({ ...args.value, contact: editingContact.value.id }).url,
+        {
+            preserveScroll: true,
+            onSuccess: () => {
+                editingContact.value = null;
+            },
+        },
+    );
+}
+
+function confirmRemoveContact(contact: ContactCard) {
+    contactToDelete.value = contact;
+}
+
+function removeContact() {
+    if (!contactToDelete.value) {
+        return;
+    }
+
+    router.delete(destroyContact({ ...args.value, contact: contactToDelete.value.id }).url, {
         preserveScroll: true,
+        onFinish: () => {
+            contactToDelete.value = null;
+        },
     });
 }
 
@@ -162,22 +277,8 @@ function percent(count: number, total: number) {
     return total > 0 ? Math.round((count * 100) / total) : 0;
 }
 
-// Live figures while the campaign runs.
-let timer: ReturnType<typeof setInterval> | null = null;
-
-onMounted(() => {
-    timer = setInterval(() => {
-        if (props.campaign.status === 'running' && !document.hidden) {
-            router.reload({ only: ['stats', 'agentStats', 'agents'] });
-        }
-    }, 10000);
-});
-
-onUnmounted(() => {
-    if (timer) {
-        clearInterval(timer);
-    }
-});
+// Live figures while the campaign runs (Inertia live props).
+usePoll(10000, { only: ['stats', 'agentStats', 'agents', 'contacts', 'campaign'] });
 
 const presenceVariant: Record<string, 'positive' | 'notice' | 'neutral'> = {
     available: 'positive',
@@ -210,12 +311,23 @@ const presenceVariant: Record<string, 'positive' | 'notice' | 'neutral'> = {
                         >{{ t("Hors horaires d'appel") }}</span
                     >
                 </div>
-                <p
-                    v-if="campaign.description"
-                    class="mt-1 max-w-2xl text-sm text-muted-foreground"
-                >
-                    {{ campaign.description }}
-                </p>
+                <div v-if="campaign.description" class="mt-1 max-w-2xl">
+                    <p
+                        class="text-sm text-muted-foreground whitespace-pre-line"
+                        :class="!showFullDescription && descriptionIsLong ? 'line-clamp-2' : ''"
+                    >
+                        {{ campaign.description }}
+                    </p>
+                    <Button
+                        v-if="descriptionIsLong"
+                        variant="link"
+                        size="sm"
+                        class="h-auto px-0"
+                        @click="showFullDescription = !showFullDescription"
+                    >
+                        {{ showFullDescription ? t('Voir moins') : t('Voir plus') }}
+                    </Button>
+                </div>
             </div>
             <div class="flex flex-wrap gap-2">
                 <Button
@@ -227,21 +339,6 @@ const presenceVariant: Record<string, 'positive' | 'notice' | 'neutral'> = {
                     "
                     @click="act('start')"
                     ><Play /> {{ t('Lancer') }}</Button
-                >
-                <Button
-                    v-if="campaign.status === 'running'"
-                    variant="outline"
-                    @click="act('pause')"
-                    ><Pause /> {{ t('Pause') }}</Button
-                >
-                <Button
-                    v-if="
-                        campaign.status !== 'completed' &&
-                        campaign.status !== 'draft'
-                    "
-                    variant="outline"
-                    @click="act('complete')"
-                    ><CheckCircle2 /> {{ t('Terminer') }}</Button
                 >
                 <Button as-child variant="outline">
                     <a :href="exportMethod(args).url"
@@ -272,11 +369,42 @@ const presenceVariant: Record<string, 'positive' | 'notice' | 'neutral'> = {
                         }}</Link
                     >
                 </Button>
-                <Button v-if="canManage" as-child variant="outline">
-                    <Link :href="edit(args).url"
-                        ><Pencil /> {{ t('Modifier') }}</Link
-                    >
-                </Button>
+
+                <DropdownMenu
+                    v-if="
+                        canManage ||
+                        campaign.status === 'running' ||
+                        (campaign.status !== 'completed' && campaign.status !== 'draft')
+                    "
+                >
+                    <DropdownMenuTrigger as-child>
+                        <Button variant="outline" size="icon" :aria-label="t('Plus d\'actions')">
+                            <EllipsisVertical />
+                        </Button>
+                    </DropdownMenuTrigger>
+                    <DropdownMenuContent align="end">
+                        <DropdownMenuItem
+                            v-if="campaign.status === 'running'"
+                            @click="act('pause')"
+                        >
+                            <Pause class="size-4" />
+                            {{ t('Mettre en pause') }}
+                        </DropdownMenuItem>
+                        <DropdownMenuItem
+                            v-if="campaign.status !== 'completed' && campaign.status !== 'draft'"
+                            @click="act('complete')"
+                        >
+                            <CheckCircle2 class="size-4" />
+                            {{ t('Terminer') }}
+                        </DropdownMenuItem>
+                        <DropdownMenuItem v-if="canManage" as-child>
+                            <Link :href="edit(args).url">
+                                <Pencil class="size-4" />
+                                {{ t('Modifier') }}
+                            </Link>
+                        </DropdownMenuItem>
+                    </DropdownMenuContent>
+                </DropdownMenu>
             </div>
         </header>
 
@@ -322,6 +450,41 @@ const presenceVariant: Record<string, 'positive' | 'notice' | 'neutral'> = {
                 :value="formatDuration(stats.attempts.avgTalkSeconds)"
             />
         </section>
+
+        <Card v-if="stats.byRegion?.length">
+            <CardHeader>
+                <CardTitle>{{ t('Performance par région') }}</CardTitle>
+                <CardDescription>{{ t('Joignabilité, conversion et abandons par région (sur les tentatives).') }}</CardDescription>
+            </CardHeader>
+            <CardContent>
+                <Table>
+                    <TableHeader>
+                        <TableRow>
+                            <TableHead>{{ t('Région') }}</TableHead>
+                            <TableHead class="text-right">{{ t('Tentatives') }}</TableHead>
+                            <TableHead class="text-right">{{ t('Joints') }}</TableHead>
+                            <TableHead class="text-right">{{ t('Joignabilité') }}</TableHead>
+                            <TableHead class="text-right">{{ t('Conversion') }}</TableHead>
+                            <TableHead class="text-right">{{ t('Abandons') }}</TableHead>
+                            <TableHead class="text-right">{{ t('Sans réponse') }}</TableHead>
+                            <TableHead class="text-right">{{ t('Échecs') }}</TableHead>
+                        </TableRow>
+                    </TableHeader>
+                    <TableBody>
+                        <TableRow v-for="row in stats.byRegion" :key="row.region">
+                            <TableCell class="font-medium">{{ row.region || '—' }}</TableCell>
+                            <TableCell class="text-right tabular-nums">{{ row.attempts }}</TableCell>
+                            <TableCell class="text-right tabular-nums">{{ row.connected }}</TableCell>
+                            <TableCell class="text-right tabular-nums">{{ row.reachability }} %</TableCell>
+                            <TableCell class="text-right tabular-nums">{{ row.conversion }} %</TableCell>
+                            <TableCell class="text-right tabular-nums">{{ row.abandoned }}</TableCell>
+                            <TableCell class="text-right tabular-nums">{{ row.noAnswer }}</TableCell>
+                            <TableCell class="text-right tabular-nums">{{ row.failed }}</TableCell>
+                        </TableRow>
+                    </TableBody>
+                </Table>
+            </CardContent>
+        </Card>
 
         <div class="grid gap-6 xl:grid-cols-3">
             <Card>
@@ -478,7 +641,7 @@ const presenceVariant: Record<string, 'positive' | 'notice' | 'neutral'> = {
                         <p class="text-xs text-muted-foreground">
                             {{
                                 t(
-                                    'Colonnes reconnues : telephone, prenom, nom, entreprise, email, priorite. Les autres colonnes sont gardées pour le script. Séparateur virgule ou point-virgule.',
+                                    'Colonnes reconnues : telephone, prenom, nom, entreprise, email, pays, region, cercle, commune, adresse, priorite. Les autres colonnes sont gardées pour le script. Séparateur virgule ou point-virgule.',
                                 )
                             }}
                         </p>
@@ -527,6 +690,40 @@ const presenceVariant: Record<string, 'positive' | 'notice' | 'neutral'> = {
                             placeholder="Nom"
                             aria-label="Nom"
                         />
+                        <Input
+                            v-model="contactForm.country"
+                            :placeholder="t('Pays')"
+                            :aria-label="t('Pays')"
+                        />
+                        <Input
+                            v-model="contactForm.region"
+                            :placeholder="t('Région')"
+                            :aria-label="t('Région')"
+                        />
+                        <Input
+                            v-model="contactForm.cercle"
+                            :placeholder="t('Cercle')"
+                            :aria-label="t('Cercle')"
+                        />
+                        <Input
+                            v-model="contactForm.commune"
+                            :placeholder="t('Commune')"
+                            :aria-label="t('Commune')"
+                        />
+                        <Input
+                            v-model="contactForm.address"
+                            :placeholder="t('Adresse')"
+                            :aria-label="t('Adresse')"
+                            class="sm:col-span-2"
+                        />
+                        <Input
+                            v-model.number="contactForm.priority"
+                            type="number"
+                            min="0"
+                            max="100"
+                            :placeholder="t('Priorité (0-100)')"
+                            :aria-label="t('Priorité')"
+                        />
                         <InputError
                             class="sm:col-span-2"
                             :message="contactForm.errors.phone"
@@ -541,6 +738,26 @@ const presenceVariant: Record<string, 'positive' | 'notice' | 'neutral'> = {
                         >
                     </form>
                 </div>
+
+                <form
+                    v-if="canManage"
+                    class="grid gap-2 rounded-lg border p-4 sm:grid-cols-5"
+                    @submit.prevent="applyBulkPriority"
+                >
+                    <div class="font-medium sm:col-span-5">{{ t('Priorité par condition') }}</div>
+                    <p class="text-xs text-muted-foreground sm:col-span-5">
+                        {{ t('Applique une priorité aux contacts correspondant aux conditions (région, cercle, commune, pays).') }}
+                    </p>
+                    <Input v-model="priorityForm.country" :placeholder="t('Pays')" :aria-label="t('Pays')" />
+                    <Input v-model="priorityForm.region" :placeholder="t('Région')" :aria-label="t('Région')" />
+                    <Input v-model="priorityForm.cercle" :placeholder="t('Cercle')" :aria-label="t('Cercle')" />
+                    <Input v-model="priorityForm.commune" :placeholder="t('Commune')" :aria-label="t('Commune')" />
+                    <Input v-model.number="priorityForm.priority" type="number" min="0" max="100" :placeholder="t('Priorité (0-100)')" :aria-label="t('Priorité')" />
+                    <InputError class="sm:col-span-5" :message="priorityForm.errors.region || priorityForm.errors.priority" />
+                    <Button type="submit" size="sm" variant="outline" class="justify-self-start" :disabled="priorityForm.processing">
+                        {{ t('Appliquer la priorité') }}
+                    </Button>
+                </form>
 
                 <div class="flex flex-wrap items-center gap-2">
                     <Input
@@ -601,6 +818,9 @@ const presenceVariant: Record<string, 'positive' | 'notice' | 'neutral'> = {
                                 <TableHead class="text-right">{{
                                     t('Tent.')
                                 }}</TableHead>
+                                <TableHead class="text-right">{{
+                                    t('Priorité')
+                                }}</TableHead>
                                 <TableHead>{{
                                     t('Dernier résultat')
                                 }}</TableHead>
@@ -636,6 +856,9 @@ const presenceVariant: Record<string, 'positive' | 'notice' | 'neutral'> = {
                                 <TableCell class="text-right tabular-nums">{{
                                     contact.attempts
                                 }}</TableCell>
+                                <TableCell class="text-right tabular-nums">{{
+                                    contact.priority
+                                }}</TableCell>
                                 <TableCell class="text-sm">{{
                                     contact.lastResultLabel ?? '—'
                                 }}</TableCell>
@@ -643,47 +866,36 @@ const presenceVariant: Record<string, 'positive' | 'notice' | 'neutral'> = {
                                     contact.disposition ?? '—'
                                 }}</TableCell>
                                 <TableCell class="text-sm">{{
-                                    formatDate(contact.nextAttemptAt)
+                                    formatDateTime(contact.nextAttemptAt)
                                 }}</TableCell>
                                 <TableCell v-if="canManage" class="text-right">
-                                    <Button
-                                        variant="ghost"
-                                        size="icon"
-                                        :aria-label="`Supprimer ${contact.name}`"
-                                        @click="removeContact(contact)"
-                                        ><Trash2
-                                    /></Button>
+                                    <div class="flex justify-end gap-1">
+                                        <Button
+                                            variant="ghost"
+                                            size="icon"
+                                            :aria-label="t('Modifier :name', { name: contact.name })"
+                                            @click="openEditContact(contact)"
+                                            ><Pencil
+                                        /></Button>
+                                        <Button
+                                            variant="ghost"
+                                            size="icon"
+                                            :aria-label="t('Supprimer :name', { name: contact.name })"
+                                            @click="confirmRemoveContact(contact)"
+                                            ><Trash2
+                                        /></Button>
+                                    </div>
                                 </TableCell>
                             </TableRow>
                         </TableBody>
                     </Table>
                 </div>
-                <div class="flex items-center justify-between text-sm">
-                    <span class="text-muted-foreground"
-                        >{{ contacts.total }} contact(s) — page
-                        {{ contacts.current_page }}/{{
-                            contacts.last_page
-                        }}</span
-                    >
-                    <div class="flex gap-2">
-                        <Button
-                            variant="outline"
-                            size="sm"
-                            :disabled="contacts.current_page <= 1"
-                            @click="filter(contacts.current_page - 1)"
-                            >{{ t('Précédent') }}</Button
-                        >
-                        <Button
-                            variant="outline"
-                            size="sm"
-                            :disabled="
-                                contacts.current_page >= contacts.last_page
-                            "
-                            @click="filter(contacts.current_page + 1)"
-                            >{{ t('Suivant') }}</Button
-                        >
-                    </div>
-                </div>
+                <PaginationBar
+                    :pagination="contacts"
+                    :item-label="t('contacts')"
+                    @update:page="filter"
+                    @update:per-page="setContactsPerPage"
+                />
             </CardContent>
         </Card>
 
@@ -695,5 +907,96 @@ const presenceVariant: Record<string, 'positive' | 'notice' | 'neutral'> = {
                 ><Trash2 /> {{ t('Supprimer la campagne') }}</Button
             >
         </div>
+
+        <Dialog :open="!!contactToDelete" @update:open="(v: boolean) => { if (!v) contactToDelete = null; }">
+            <DialogContent>
+                <DialogHeader>
+                    <DialogTitle>{{ t('Supprimer le contact') }}</DialogTitle>
+                    <DialogDescription>
+                        {{ t('Supprimer le contact :name ? Cette action est irréversible.', { name: contactToDelete?.name ?? '' }) }}
+                    </DialogDescription>
+                </DialogHeader>
+                <DialogFooter>
+                    <Button variant="outline" @click="contactToDelete = null">{{ t('Annuler') }}</Button>
+                    <Button variant="destructive" @click="removeContact">{{ t('Supprimer') }}</Button>
+                </DialogFooter>
+            </DialogContent>
+        </Dialog>
+
+        <Dialog :open="!!editingContact" @update:open="(v: boolean) => { if (!v) editingContact = null; }">
+            <DialogContent>
+                <DialogHeader>
+                    <DialogTitle>{{ t('Modifier le contact') }}</DialogTitle>
+                    <DialogDescription>{{ t('Mettez à jour les informations du contact.') }}</DialogDescription>
+                </DialogHeader>
+                <form class="space-y-4" @submit.prevent="saveContact">
+                    <div class="space-y-2">
+                        <Label for="edit-contact-phone">{{ t('Téléphone') }}</Label>
+                        <Input id="edit-contact-phone" v-model="editContactForm.phone" type="tel" />
+                        <InputError :message="editContactForm.errors.phone" />
+                    </div>
+                    <div class="space-y-2">
+                        <Label for="edit-contact-company">{{ t('Entreprise') }}</Label>
+                        <Input id="edit-contact-company" v-model="editContactForm.company" />
+                        <InputError :message="editContactForm.errors.company" />
+                    </div>
+                    <div class="grid grid-cols-2 gap-3">
+                        <div class="space-y-2">
+                            <Label for="edit-contact-first-name">{{ t('Prénom') }}</Label>
+                            <Input id="edit-contact-first-name" v-model="editContactForm.first_name" />
+                            <InputError :message="editContactForm.errors.first_name" />
+                        </div>
+                        <div class="space-y-2">
+                            <Label for="edit-contact-last-name">{{ t('Nom') }}</Label>
+                            <Input id="edit-contact-last-name" v-model="editContactForm.last_name" />
+                            <InputError :message="editContactForm.errors.last_name" />
+                        </div>
+                    </div>
+                    <div class="space-y-2">
+                        <Label for="edit-contact-email">{{ t('E-mail') }}</Label>
+                        <Input id="edit-contact-email" v-model="editContactForm.email" type="email" />
+                        <InputError :message="editContactForm.errors.email" />
+                    </div>
+                    <div class="grid grid-cols-2 gap-3">
+                        <div class="space-y-2">
+                            <Label for="edit-contact-country">{{ t('Pays') }}</Label>
+                            <Input id="edit-contact-country" v-model="editContactForm.country" />
+                            <InputError :message="editContactForm.errors.country" />
+                        </div>
+                        <div class="space-y-2">
+                            <Label for="edit-contact-region">{{ t('Région') }}</Label>
+                            <Input id="edit-contact-region" v-model="editContactForm.region" />
+                            <InputError :message="editContactForm.errors.region" />
+                        </div>
+                    </div>
+                    <div class="grid grid-cols-2 gap-3">
+                        <div class="space-y-2">
+                            <Label for="edit-contact-cercle">{{ t('Cercle') }}</Label>
+                            <Input id="edit-contact-cercle" v-model="editContactForm.cercle" />
+                            <InputError :message="editContactForm.errors.cercle" />
+                        </div>
+                        <div class="space-y-2">
+                            <Label for="edit-contact-commune">{{ t('Commune') }}</Label>
+                            <Input id="edit-contact-commune" v-model="editContactForm.commune" />
+                            <InputError :message="editContactForm.errors.commune" />
+                        </div>
+                    </div>
+                    <div class="space-y-2">
+                        <Label for="edit-contact-address">{{ t('Adresse') }}</Label>
+                        <Input id="edit-contact-address" v-model="editContactForm.address" />
+                        <InputError :message="editContactForm.errors.address" />
+                    </div>
+                    <div class="space-y-2">
+                        <Label for="edit-contact-priority">{{ t('Priorité (0-100)') }}</Label>
+                        <Input id="edit-contact-priority" v-model.number="editContactForm.priority" type="number" min="0" max="100" />
+                        <InputError :message="editContactForm.errors.priority" />
+                    </div>
+                    <DialogFooter>
+                        <Button type="button" variant="outline" @click="editingContact = null">{{ t('Annuler') }}</Button>
+                        <Button type="submit" :disabled="editContactForm.processing">{{ t('Enregistrer') }}</Button>
+                    </DialogFooter>
+                </form>
+            </DialogContent>
+        </Dialog>
     </div>
 </template>

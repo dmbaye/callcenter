@@ -143,8 +143,11 @@ class AsteriskProvisioner
             $this->saveExtension($team, $phone->extension);
         }
 
+        $this->dialplan->provisionMonitorContext();
+
         return [
             'dialplan' => $this->dialplan->provisionTeamContext($team, $replaceDialplan),
+            'monitorDialplan' => $this->dialplan->monitorContextRows(),
             'created' => $created,
             'existing' => $existing,
         ];

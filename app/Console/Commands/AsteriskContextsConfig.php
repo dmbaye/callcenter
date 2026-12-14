@@ -31,6 +31,9 @@ class AsteriskContextsConfig extends Command
         $this->line('; Outbound campaigns (shared by every tenant)');
         $this->line($dialplan->campaignConfigStanza());
 
+        $this->line('; Supervisor listen/whisper monitoring (shared by every tenant)');
+        $this->line($dialplan->monitorConfigStanza());
+
         $this->line('; Call recording subroutine (shared by every tenant)');
         $this->line($dialplan->recordingConfigStanza());
 

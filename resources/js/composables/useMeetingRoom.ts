@@ -193,7 +193,7 @@ export function useMeetingRoom() {
 
         if (
             window.location.protocol === 'https:' &&
-            parsed.protocol === 'wss:'
+            parsed.protocol === 'ws:'
         ) {
             return 'Le serveur vidéo est configuré en ws:// alors que l’application est en https : le navigateur bloque la connexion. LIVEKIT_URL doit être une adresse wss:// publique.';
         }

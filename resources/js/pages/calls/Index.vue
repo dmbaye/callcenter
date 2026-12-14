@@ -4,10 +4,7 @@ import { Head, router, usePage } from '@inertiajs/vue3';
 import { computed, reactive, ref, watch } from 'vue';
 
 import type { Agent, Call, Filters, Paginated } from '@/types';
-import {
-    destroy as destroyOutcome,
-    update as updateOutcome,
-} from '@/routes/call-outcomes';
+import { update as updateOutcome } from '@/routes/call-outcomes';
 
 import { Button } from '@/components/ui/button';
 import {
@@ -18,19 +15,14 @@ import {
     CardTitle,
 } from '@/components/ui/card';
 import StatusLight from '@/components/StatusLight.vue';
+import { Badge } from '@/components/ui/badge';
 import RecordingPlayer from '@/components/calls/RecordingPlayer.vue';
-import { formatDuration } from '@/lib/format';
+import PaginationBar from '@/components/PaginationBar.vue';
+import { formatDateTime, formatDuration } from '@/lib/format';
+import { exportMethod as exportCalls } from '@/routes/calls';
 import SelectField from '@/components/SelectField.vue';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import {
-    Pagination,
-    PaginationContent,
-    PaginationEllipsis,
-    PaginationItem,
-    PaginationNext,
-    PaginationPrevious,
-} from '@/components/ui/pagination';
 import {
     Select,
     SelectContent,
@@ -73,20 +65,26 @@ type Outcome = {
     notes: string | null;
 };
 
-const outcomeLabels: Record<string, string> = {
-    resolved: 'Résolu',
-    callback: 'Rappel planifié',
-    voicemail: 'Messagerie',
-    sale: 'Vente',
-    no_sale: 'Pas de vente',
-    wrong_number: 'Mauvais numéro',
-    other: 'Autre',
-};
+const wrapUpOutcomes = computed(
+    () =>
+        ((page.props.wrapUpOutcomes as { value: string; label: string }[] | undefined) ?? [
+            { value: 'resolved', label: t('Résolu') },
+            { value: 'callback', label: t('Rappel planifié') },
+            { value: 'voicemail', label: 'Messagerie' },
+            { value: 'sale', label: 'Vente' },
+            { value: 'no_sale', label: t('Pas de vente') },
+            { value: 'wrong_number', label: t('Mauvais numéro') },
+            { value: 'other', label: 'Autre' },
+        ]),
+);
 
-const outcomeOptions = Object.entries(outcomeLabels).map(([value, label]) => ({
-    value,
-    label,
-}));
+const outcomeLabels = computed<Record<string, string>>(() =>
+    Object.fromEntries(wrapUpOutcomes.value.map((o) => [o.value, o.label])),
+);
+
+const outcomeOptions = computed(() =>
+    wrapUpOutcomes.value.map((o) => ({ value: o.value, label: o.label })),
+);
 
 const outcomeStyles: Record<string, string> = {
     resolved: 'bg-positive-subtle text-positive-strong border-positive-border',
@@ -124,48 +122,79 @@ function saveEdit(id: number): void {
     );
 }
 
-function deleteOutcome(id: number): void {
-    if (!confirm(t('Supprimer ce résultat ?'))) return;
-    router.delete(destroyOutcome.url([teamSlug.value, id]), {
-        preserveScroll: true,
-    });
-}
-
 // "all" is used because a Select item cannot have an empty value
 const form = reactive({
     search: props.filters.search ?? '',
     status: props.filters.status ?? 'all',
+    direction: props.filters.direction ?? 'all',
+    hours: props.filters.hours ?? 'all',
     agent: props.filters.agent ?? 'all',
     from: props.filters.from ?? '',
     to: props.filters.to ?? '',
+    per_page: String(props.filters.per_page ?? props.calls.per_page ?? 10),
 });
 
 const statuses = [
     { value: 'ANSWERED', label: t('Répondu') },
+    { value: 'SYSTEM', label: t('Système (IVR/hors horaires)') },
     { value: 'NO ANSWER', label: t('Sans réponse') },
     { value: 'BUSY', label: t('Occupé') },
     { value: 'FAILED', label: t('Échoué') },
+    { value: 'CONGESTION', label: t('Erreur réseau') },
 ];
 
-const dispositionLabel = (disposition: string): string =>
-    statuses.find((status) => status.value === disposition)?.label ??
-    (disposition || '–');
-const dispositionVariant = (disposition: string) =>
-    disposition === 'ANSWERED'
-        ? 'positive'
-        : disposition === 'BUSY'
-          ? 'notice'
-          : disposition === 'FAILED'
-            ? 'negative'
-            : 'neutral';
+const directions = [
+    { value: 'incoming', label: t('Entrant') },
+    { value: 'outgoing', label: t('Sortant') },
+    { value: 'internal', label: t('Interne') },
+];
+
+const dispositionLabel = (call: {
+    disposition: string;
+    campaign_result_label?: string | null;
+}): string => {
+    if (call.campaign_result_label) {
+        return call.campaign_result_label;
+    }
+
+    return (
+        ({
+            ANSWERED: t('Répondu'),
+            'NO ANSWER': t('Sans réponse'),
+            BUSY: t('Occupé'),
+            FAILED: t('Échoué'),
+            CONGESTION: t('Erreur réseau'),
+            SYSTEM: t('Système (IVR/hors horaires)'),
+        } as Record<string, string>)[call.disposition] ??
+        call.disposition ??
+        '–'
+    );
+};
+const dispositionVariant = (call: {
+    disposition: string;
+    campaign_result?: string | null;
+}) => {
+    const result = call.campaign_result ?? call.disposition;
+
+    if (result === 'ANSWERED' || result === 'connected') return 'positive';
+    if (result === 'BUSY' || result === 'busy') return 'notice';
+    if (['FAILED', 'CONGESTION', 'failed'].includes(result)) return 'negative';
+    if (result === 'machine') return 'notice';
+    if (result === 'SYSTEM') return 'notice';
+    if (['NO ANSWER', 'no_answer', 'abandoned', 'cancelled'].includes(result)) return 'neutral';
+    return 'neutral';
+};
 
 const hasFilters = computed(
     () =>
         form.search !== '' ||
         form.status !== 'all' ||
+        form.direction !== 'all' ||
+        form.hours !== 'all' ||
         form.agent !== 'all' ||
         form.from !== '' ||
-        form.to !== '',
+        form.to !== '' ||
+        form.per_page !== '10',
 );
 
 // Only send non-empty filters; page is left out so results restart at page 1
@@ -173,11 +202,19 @@ function buildQuery(page?: number) {
     return {
         ...(form.search && { search: form.search }),
         ...(form.status !== 'all' && { status: form.status }),
+        ...(form.direction !== 'all' && { direction: form.direction }),
+        ...(form.hours !== 'all' && { hours: form.hours }),
         ...(form.agent !== 'all' && { agent: form.agent }),
         ...(form.from && { from: form.from }),
         ...(form.to && { to: form.to }),
+        ...(form.per_page !== '10' && { per_page: form.per_page }),
         ...(page && page > 1 && { page }),
     };
+}
+
+function setPerPage(perPage: number) {
+    form.per_page = String(perPage);
+    applyFilters();
 }
 
 // The outcomes list has its own paginator (outcomes_page); keep the calls page and filters.
@@ -210,7 +247,7 @@ watch(
     },
 );
 watch(
-    () => [form.status, form.agent, form.from, form.to],
+    () => [form.status, form.direction, form.hours, form.agent, form.from, form.to],
     () => applyFilters(),
 );
 
@@ -218,9 +255,12 @@ function resetFilters() {
     clearTimeout(timer);
     form.search = '';
     form.status = 'all';
+    form.direction = 'all';
+    form.hours = 'all';
     form.agent = 'all';
     form.from = '';
     form.to = '';
+    form.per_page = '10';
     // watchers fire and send the cleared query
 }
 </script>
@@ -229,22 +269,43 @@ function resetFilters() {
     <Head title="Appels" />
 
     <div class="flex h-full flex-1 flex-col gap-4 overflow-x-auto p-4">
-        <Card>
-            <CardHeader>
-                <CardTitle>{{ t('Appels') }}</CardTitle>
-                <CardDescription>{{
-                    t("L'historique des appels")
-                }}</CardDescription>
-            </CardHeader>
+        <div class="flex flex-wrap items-start justify-between gap-4">
+            <Heading
+                :title="t('Appels')"
+                :description="t('L\'historique des appels')"
+            />
 
+            <div class="flex flex-wrap gap-2">
+                <Button as-child variant="outline" size="sm">
+                    <a
+                        :href="exportCalls(teamSlug
+                            ? { current_team: teamSlug }
+                            : undefined, { query: buildQuery() }).url"
+                    >
+                        {{ t('Export CSV') }}
+                    </a>
+                </Button>
+                <Button as-child variant="outline" size="sm">
+                    <a
+                        :href="exportCalls(teamSlug
+                            ? { current_team: teamSlug }
+                            : undefined, { query: { ...buildQuery(), format: 'xlsx' } }).url"
+                    >
+                        {{ t('Export XLSX') }}
+                    </a>
+                </Button>
+            </div>
+        </div>
+
+        <Card>
             <CardContent class="flex flex-col gap-6">
                 <!-- Filters -->
                 <div
                     class="grid gap-4 sm:grid-cols-2 lg:items-end"
                     :class="
                         canViewTeam
-                            ? 'lg:grid-cols-[2fr_1fr_1fr_1fr_1fr_auto]'
-                            : 'lg:grid-cols-[2fr_1fr_1fr_1fr_auto]'
+                            ? 'lg:grid-cols-[2fr_1fr_1fr_1fr_1fr_1fr_1fr_auto]'
+                            : 'lg:grid-cols-[2fr_1fr_1fr_1fr_1fr_1fr_auto]'
                     "
                 >
                     <div class="grid gap-2">
@@ -276,6 +337,39 @@ function resetFilters() {
                                 >
                                     {{ s.label }}
                                 </SelectItem>
+                            </SelectContent>
+                        </Select>
+                    </div>
+
+                    <div class="grid gap-2">
+                        <Label>{{ t('Direction') }}</Label>
+                        <Select v-model="form.direction">
+                            <SelectTrigger class="w-full">
+                                <SelectValue :placeholder="t('Toutes')" />
+                            </SelectTrigger>
+                            <SelectContent>
+                                <SelectItem value="all">{{ t('Toutes') }}</SelectItem>
+                                <SelectItem
+                                    v-for="d in directions"
+                                    :key="d.value"
+                                    :value="d.value"
+                                >
+                                    {{ d.label }}
+                                </SelectItem>
+                            </SelectContent>
+                        </Select>
+                    </div>
+
+                    <div class="grid gap-2">
+                        <Label>{{ t('Horaires') }}</Label>
+                        <Select v-model="form.hours">
+                            <SelectTrigger class="w-full">
+                                <SelectValue :placeholder="t('Tous')" />
+                            </SelectTrigger>
+                            <SelectContent>
+                                <SelectItem value="all">{{ t('Tous') }}</SelectItem>
+                                <SelectItem value="open">{{ t("Heures d'ouverture") }}</SelectItem>
+                                <SelectItem value="off">{{ t('Hors horaires') }}</SelectItem>
                             </SelectContent>
                         </Select>
                     </div>
@@ -346,12 +440,34 @@ function resetFilters() {
                                 :key="call.uniqueid"
                             >
                                 <TableCell class="font-medium">
-                                    {{ call.start }}
+                                    {{ formatDateTime(call.start) }}
                                 </TableCell>
                                 <TableCell v-if="canViewTeam">
                                     {{ call.agent_name ?? call.agent ?? '—' }}
                                 </TableCell>
-                                <TableCell>{{ call.src }}</TableCell>
+                                <TableCell>
+                                    <div class="flex items-center gap-2">
+                                        <span>{{ call.number ?? call.src }}</span>
+                                        <Badge
+                                            v-if="call.direction === 'internal' || call.internal"
+                                            variant="secondary"
+                                            class="font-normal"
+                                            >{{ t('Interne') }}</Badge
+                                        >
+                                        <Badge
+                                            v-else-if="call.direction === 'outgoing'"
+                                            variant="outline"
+                                            class="font-normal"
+                                            >{{ t('Sortant') }}</Badge
+                                        >
+                                        <Badge
+                                            v-else-if="call.direction === 'incoming'"
+                                            variant="outline"
+                                            class="font-normal"
+                                            >{{ t('Entrant') }}</Badge
+                                        >
+                                    </div>
+                                </TableCell>
                                 <TableCell>
                                     {{ formatDuration(call.billsec) }}
                                 </TableCell>
@@ -360,11 +476,9 @@ function resetFilters() {
                                 </TableCell>
                                 <TableCell>
                                     <StatusLight
-                                        :variant="
-                                            dispositionVariant(call.disposition)
-                                        "
+                                        :variant="dispositionVariant(call)"
                                         >{{
-                                            dispositionLabel(call.disposition)
+                                            dispositionLabel(call)
                                         }}</StatusLight
                                     >
                                 </TableCell>
@@ -402,50 +516,12 @@ function resetFilters() {
                 </div>
 
                 <!-- Footer: counter + pagination -->
-                <div
-                    v-if="calls.total > 0"
-                    class="flex flex-col items-center justify-between gap-3 sm:flex-row"
-                >
-                    <p class="text-sm text-muted-foreground">
-                        {{
-                            t(':p0–:p1 sur :p2 appels', {
-                                p0: calls.from,
-                                p1: calls.to,
-                                p2: calls.total,
-                            })
-                        }}
-                    </p>
-
-                    <Pagination
-                        v-if="calls.total > calls.per_page"
-                        v-slot="{ page }"
-                        :total="calls.total"
-                        :items-per-page="calls.per_page"
-                        :page="calls.current_page"
-                        :sibling-count="1"
-                        show-edges
-                        class="mx-0 w-auto"
-                        @update:page="applyFilters"
-                    >
-                        <PaginationContent v-slot="{ items }">
-                            <PaginationPrevious />
-                            <template
-                                v-for="(item, index) in items"
-                                :key="index"
-                            >
-                                <PaginationItem
-                                    v-if="item.type === 'page'"
-                                    :value="item.value"
-                                    :is-active="item.value === page"
-                                >
-                                    {{ item.value }}
-                                </PaginationItem>
-                                <PaginationEllipsis v-else :index="index" />
-                            </template>
-                            <PaginationNext />
-                        </PaginationContent>
-                    </Pagination>
-                </div>
+                <PaginationBar
+                    :pagination="calls"
+                    :item-label="t('appels')"
+                    @update:page="applyFilters"
+                    @update:per-page="setPerPage"
+                />
             </CardContent>
         </Card>
 
@@ -538,13 +614,6 @@ function resetFilters() {
                                     >
                                         {{ t('Modifier') }}
                                     </Button>
-                                    <Button
-                                        size="sm"
-                                        variant="destructive"
-                                        @click="deleteOutcome(outcome.id)"
-                                    >
-                                        {{ t('Supprimer') }}
-                                    </Button>
                                 </TableCell>
                             </TableRow>
                             <TableRow v-if="editingId === outcome.id">
@@ -596,50 +665,12 @@ function resetFilters() {
                     </TableBody>
                 </Table>
 
-                <div
-                    v-if="outcomes.total > 0"
-                    class="flex flex-col items-center justify-between gap-3 sm:flex-row"
-                >
-                    <p class="text-sm text-muted-foreground">
-                        {{
-                            t(':p0–:p1 sur :p2 codifications', {
-                                p0: outcomes.from,
-                                p1: outcomes.to,
-                                p2: outcomes.total,
-                            })
-                        }}
-                    </p>
-
-                    <Pagination
-                        v-if="outcomes.total > outcomes.per_page"
-                        v-slot="{ page }"
-                        :total="outcomes.total"
-                        :items-per-page="outcomes.per_page"
-                        :page="outcomes.current_page"
-                        :sibling-count="1"
-                        show-edges
-                        class="mx-0 w-auto"
-                        @update:page="goToOutcomesPage"
-                    >
-                        <PaginationContent v-slot="{ items }">
-                            <PaginationPrevious />
-                            <template
-                                v-for="(item, index) in items"
-                                :key="index"
-                            >
-                                <PaginationItem
-                                    v-if="item.type === 'page'"
-                                    :value="item.value"
-                                    :is-active="item.value === page"
-                                >
-                                    {{ item.value }}
-                                </PaginationItem>
-                                <PaginationEllipsis v-else :index="index" />
-                            </template>
-                            <PaginationNext />
-                        </PaginationContent>
-                    </Pagination>
-                </div>
+                <PaginationBar
+                    :pagination="outcomes"
+                    :item-label="t('codifications')"
+                    @update:page="goToOutcomesPage"
+                    @update:per-page="setPerPage"
+                />
             </CardContent>
         </Card>
     </div>

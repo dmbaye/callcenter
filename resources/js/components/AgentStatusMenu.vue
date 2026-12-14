@@ -13,7 +13,7 @@ import {
     NotebookPen,
 } from '@lucide/vue';
 import type { Component } from 'vue';
-import { computed, onMounted, onUnmounted, ref, watch } from 'vue';
+import { computed, onMounted, onUnmounted, watch } from 'vue';
 import {
     DropdownMenu,
     DropdownMenuContent,
@@ -38,7 +38,6 @@ const {
     agentState,
     stateLabel,
     pauseReasonId,
-    stateSince,
     pauseReasons,
     loading,
     initialized,
@@ -79,27 +78,6 @@ const look = computed(() => looks[agentState.value]);
 const softphoneOnline = computed(() => callState.registered);
 const loggedOut = computed(() => agentState.value === 'logged_out');
 
-// Time spent in the current state, refreshed every second.
-const now = ref(Date.now());
-let clock: ReturnType<typeof setInterval> | null = null;
-
-const elapsed = computed(() => {
-    if (!stateSince.value) {
-        return '';
-    }
-
-    const seconds = Math.max(
-        0,
-        Math.floor((now.value - new Date(stateSince.value).getTime()) / 1000),
-    );
-    const h = Math.floor(seconds / 3600);
-    const m = Math.floor((seconds % 3600) / 60);
-    const s = seconds % 60;
-    const pad = (n: number) => String(n).padStart(2, '0');
-
-    return h > 0 ? `${h}:${pad(m)}:${pad(s)}` : `${pad(m)}:${pad(s)}`;
-});
-
 const isCurrent = (state: AgentStateValue, reasonId: number | null = null) =>
     agentState.value === state &&
     (state !== 'not_ready' || (pauseReasonId.value ?? null) === reasonId);
@@ -138,7 +116,6 @@ const onKeydown = (event: KeyboardEvent) => {
 
 onMounted(() => {
     window.addEventListener('keydown', onKeydown);
-    clock = setInterval(() => (now.value = Date.now()), 1000);
 
     if (!initialized.value) {
         void loadStatus()?.catch(() => undefined);
@@ -147,10 +124,6 @@ onMounted(() => {
 
 onUnmounted(() => {
     window.removeEventListener('keydown', onKeydown);
-
-    if (clock) {
-        clearInterval(clock);
-    }
 });
 
 // Reasons and state belong to the team: reload them after a team switch.
@@ -186,9 +159,6 @@ watch(teamSlug, (slug, previous) => {
                     class="flex max-w-48 items-center gap-1 text-xs text-muted-foreground"
                 >
                     <span class="truncate">{{ stateLabel }}</span>
-                    <span v-if="elapsed" class="shrink-0 tabular-nums">
-                        · {{ elapsed }}
-                    </span>
                 </span>
             </span>
             <ChevronDown class="size-4 text-muted-foreground" />

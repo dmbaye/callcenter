@@ -3,6 +3,7 @@
 namespace App\Listeners;
 
 use App\Models\User;
+use App\Services\AgentStates;
 use App\Services\AsteriskQueueMembers;
 use App\Services\MonitoringNotifier;
 use Illuminate\Auth\Events\Logout;
@@ -16,12 +17,14 @@ class RemoveAgentFromAsteriskQueues
     public function __construct(
         private AsteriskQueueMembers $members,
         private MonitoringNotifier $notifier,
+        private AgentStates $states,
     ) {}
 
     public function handle(Logout $event): void
     {
         if ($event->user instanceof User && $event->user->currentTeam) {
             $this->members->leave($event->user, $event->user->currentTeam);
+            $this->states->stopTracking($event->user, $event->user->currentTeam);
             $this->notifier->notifyTeam($event->user->currentTeam);
         }
     }

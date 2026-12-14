@@ -76,10 +76,16 @@ export type ContactCard = {
     name: string;
     company: string | null;
     email: string | null;
+    country: string | null;
+    region: string | null;
+    cercle: string | null;
+    commune: string | null;
+    address: string | null;
     data: Record<string, string>;
     status: string;
     statusLabel: string;
     attempts: number;
+    priority: number;
     lastResult: string | null;
     lastResultLabel: string | null;
     nextAttemptAt: string | null;
@@ -114,6 +120,17 @@ export type CampaignStatsSummary = {
         effectiveRatio: number;
         withinHours: boolean;
     };
+    byRegion: {
+        region: string;
+        attempts: number;
+        connected: number;
+        abandoned: number;
+        noAnswer: number;
+        failed: number;
+        reachability: number;
+        conversion: number;
+        successes: number;
+    }[];
 };
 
 export type AgentStat = {

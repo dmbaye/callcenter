@@ -225,10 +225,17 @@ export function useWebRTC() {
             },
 
             sessionDescriptionHandlerFactoryOptions: {
-                iceGatheringTimeout: 1000,
+                iceGatheringTimeout: 300,
                 peerConnectionConfiguration: {
                     // STUN/TURN come from config/asterisk.php (ASTERISK_STUN_URL, ASTERISK_TURN_*).
-                    iceServers: sipCredentials.iceServers ?? [],
+                    iceServers: sipCredentials.iceServers ?? [
+                        { urls: 'stun:stun.l.google.com:19302' },
+                        {
+                            urls: 'turn:10.177.93.175:3478',
+                            username: 'callcenter',
+                            credentials: '12345678'
+                        }
+                    ],
                 },
             },
         });

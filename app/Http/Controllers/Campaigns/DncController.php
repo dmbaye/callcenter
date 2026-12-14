@@ -25,13 +25,15 @@ class DncController extends Controller
         abort_unless($this->canOperate($request->user(), $currentTeam), 403);
 
         $search = $request->string('search')->toString();
+        $perPage = (int) $request->integer('per_page', 10);
+        $perPage = in_array($perPage, [10, 15, 25, 50, 100], true) ? $perPage : 10;
 
         return Inertia::render('campaigns/Dnc', [
             'numbers' => $currentTeam->dncNumbers()
                 ->with('addedBy:id,name')
                 ->when($search !== '', fn ($query) => $query->where('phone', 'like', '%'.preg_replace('/\D/', '', $search).'%'))
                 ->latest()
-                ->paginate(50)
+                ->paginate($perPage)
                 ->withQueryString()
                 ->through(fn (DncNumber $number) => [
                     'id' => $number->id,

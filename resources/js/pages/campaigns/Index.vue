@@ -25,13 +25,14 @@ import {
 import { index as billing } from '@/routes/billing';
 import { create, index, show, transition, workspace } from '@/routes/campaigns';
 import { index as dnc } from '@/routes/campaigns/dnc';
-import type { CampaignListItem, Team } from '@/types';
+import PaginationBar from '@/components/PaginationBar.vue';
+import type { CampaignListItem, Paginated, Team } from '@/types';
 
-defineProps<{
+const props = defineProps<{
     enabled: boolean;
     planName: string;
     canManage: boolean;
-    campaigns: CampaignListItem[];
+    campaigns: Paginated<CampaignListItem>;
 }>();
 
 defineOptions({
@@ -64,6 +65,14 @@ function act(c: CampaignListItem, action: 'start' | 'pause') {
         { preserveScroll: true },
     );
 }
+
+function goToPage(page: number) {
+    router.get(index(slug.value).url, { page, per_page: props.campaigns.per_page }, { preserveState: true, preserveScroll: true });
+}
+
+function setPerPage(perPage: number) {
+    router.get(index(slug.value).url, { per_page: perPage }, { preserveState: true, preserveScroll: true });
+}
 </script>
 
 <template>
@@ -79,6 +88,7 @@ function act(c: CampaignListItem, action: 'start' | 'pause') {
                     )
                 "
             />
+
             <div class="flex flex-wrap gap-2">
                 <Button as-child variant="outline">
                     <Link :href="workspace(slug).url"
@@ -130,7 +140,7 @@ function act(c: CampaignListItem, action: 'start' | 'pause') {
             </CardContent>
         </Card>
 
-        <Card v-if="campaigns.length === 0 && enabled">
+        <Card v-if="campaigns.data.length === 0 && enabled">
             <CardContent
                 class="flex flex-col items-center gap-3 py-12 text-center"
             >
@@ -150,7 +160,8 @@ function act(c: CampaignListItem, action: 'start' | 'pause') {
             </CardContent>
         </Card>
 
-        <div v-if="campaigns.length" class="overflow-x-auto rounded-lg border">
+        <Card v-if="campaigns.data.length" class="overflow-hidden">
+            <div class="overflow-x-auto">
             <Table>
                 <TableHeader>
                     <TableRow>
@@ -170,7 +181,7 @@ function act(c: CampaignListItem, action: 'start' | 'pause') {
                     </TableRow>
                 </TableHeader>
                 <TableBody>
-                    <TableRow v-for="c in campaigns" :key="c.id">
+                    <TableRow v-for="c in campaigns.data" :key="c.id">
                         <TableCell class="font-medium">
                             <Link
                                 :href="
@@ -246,6 +257,15 @@ function act(c: CampaignListItem, action: 'start' | 'pause') {
                     </TableRow>
                 </TableBody>
             </Table>
-        </div>
+            </div>
+            <div class="p-4">
+                <PaginationBar
+                    :pagination="campaigns"
+                    :item-label="t('campagnes')"
+                    @update:page="goToPage"
+                    @update:per-page="setPerPage"
+                />
+            </div>
+        </Card>
     </div>
 </template>

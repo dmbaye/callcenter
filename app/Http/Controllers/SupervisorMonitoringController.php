@@ -9,8 +9,10 @@ use App\Services\AsteriskAmi;
 use App\Services\AsteriskQueueMembers;
 use App\Services\CallStats;
 use App\Services\TeamAgents;
+use Carbon\Carbon;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Gate;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -109,8 +111,9 @@ class SupervisorMonitoringController extends Controller
 
         $presence = $this->members->statusesFor($agents, $team);
         $chosen = $this->agentStates->forUsers($agents, $team);
+        $lastCalls = $this->lastCallByExtension($team, $agents);
 
-        $agentRows = $agents->map(function (User $agent) use ($channels, $presence, $chosen, $team) {
+        $agentRows = $agents->map(function (User $agent) use ($channels, $presence, $chosen, $team, $lastCalls) {
             $extension = $agent->phoneExtensionFor($team)->extension;
             $own = $channels->get($extension, collect());
             $up = $own->first(fn (array $channel) => ($channel['ChannelStateDesc'] ?? '') === 'Up');
@@ -141,6 +144,8 @@ class SupervisorMonitoringController extends Controller
                     'caller' => $up['CallerIDNum'] ?? null,
                     'duration' => $this->seconds($up['Duration'] ?? null),
                 ] : null,
+                'lastCallAt' => $lastCalls[$extension]['at'] ?? null,
+                'lastCallSecondsAgo' => $lastCalls[$extension]['seconds_ago'] ?? null,
             ];
         })->values();
 
@@ -250,6 +255,76 @@ class SupervisorMonitoringController extends Controller
         }
 
         return (int) $m[1] * 3600 + (int) $m[2] * 60 + (int) $m[3];
+    }
+
+    /**
+     * @param  Collection<int, User>  $agents
+     * @return array<string, array{at: string, seconds_ago: int}>
+     */
+    private function lastCallByExtension(Team $team, $agents): array
+    {
+        $extensions = $agents->map(fn (User $agent) => $agent->phoneExtensionFor($team)?->extension)->filter()->values()->all();
+
+        if ($extensions === []) {
+            return [];
+        }
+
+        $prefix = 'PJSIP/'.$team->asterisk_key.'_';
+        $monitorContext = (string) config('asterisk.ami.monitor_context', 'supervisor-monitor');
+
+        try {
+            $rows = $this->members->connection()->table('cdr')
+                ->where(function ($q) use ($team, $prefix) {
+                    $q->where('accountcode', $team->asterisk_key)
+                        ->orWhere('channel', 'like', $prefix.'%')
+                        ->orWhere('dstchannel', 'like', $prefix.'%');
+                })
+                ->where(function ($q) use ($prefix) {
+                    $q->where('channel', 'like', $prefix.'%')
+                        ->orWhere('dstchannel', 'like', $prefix.'%');
+                })
+                ->where(function ($q) use ($monitorContext) {
+                    $q->whereNull('dcontext')->orWhere('dcontext', '!=', $monitorContext);
+                })
+                ->where('start', '>=', now()->subDays(30))
+                ->orderByDesc('start')
+                ->limit(5000)
+                ->get(['start', 'duration', 'channel', 'dstchannel']);
+        } catch (\Throwable) {
+            return [];
+        }
+
+        $wanted = array_flip(array_map(strval(...), $extensions));
+        $agentChannel = '#^PJSIP/'.preg_quote($team->asterisk_key, '#').'_(\d{2,20})-#';
+        $result = [];
+
+        foreach ($rows as $row) {
+            foreach ([(string) $row->dstchannel, (string) $row->channel] as $channel) {
+                if (preg_match($agentChannel, $channel, $m) !== 1) {
+                    continue;
+                }
+
+                $ext = $m[1];
+
+                if (! isset($wanted[$ext]) || isset($result[$ext])) {
+                    continue;
+                }
+
+                $start = Carbon::parse((string) $row->start);
+                $duration = max(0, (int) ($row->duration ?? 0));
+                $endedAt = $start->copy()->addSeconds($duration);
+                $result[$ext] = [
+                    'at' => $endedAt->toIso8601String(),
+                    'seconds_ago' => max(0, (int) $endedAt->diffInSeconds(now())),
+                ];
+            }
+
+            if (count($result) === count($wanted)) {
+                break;
+            }
+        }
+
+        return $result;
     }
 
     private function startMonitoring(Request $request, Team $team, bool $whisper): void

@@ -4,6 +4,7 @@ namespace App\Console\Commands;
 
 use App\Models\User;
 use Illuminate\Console\Command;
+use Illuminate\Support\Facades\Validator;
 
 /**
  * Platform admins run the platform itself (trunk, carrier settings), above
@@ -19,19 +20,59 @@ class PlatformAdmin extends Command
 
     public function handle(): int
     {
-        $user = User::query()->where('email', $this->argument('email'))->first();
+        $email = (string) $this->argument('email');
+        $user = User::query()->where('email', $email)->first();
 
-        if ($user === null) {
-            $this->error('No user with this email.');
+        if ($this->option('revoke')) {
+            if ($user === null) {
+                $this->error('No user with this email.');
 
-            return self::FAILURE;
+                return self::FAILURE;
+            }
+
+            $user->forceFill(['is_platform_admin' => false])->save();
+            $this->info("{$user->email} is no longer a platform admin.");
+
+            return self::SUCCESS;
         }
 
-        $user->forceFill(['is_platform_admin' => ! $this->option('revoke')])->save();
+        if ($user === null) {
+            $name = trim((string) $this->ask('Name for the new platform admin'));
+            $password = (string) $this->secret('Password for the new platform admin');
+            $confirmation = (string) $this->secret('Confirm password');
 
-        $this->info($this->option('revoke')
-            ? "{$user->email} is no longer a platform admin."
-            : "{$user->email} is now a platform admin.");
+            $validator = Validator::make([
+                'name' => $name,
+                'password' => $password,
+                'password_confirmation' => $confirmation,
+            ], [
+                'name' => ['required', 'string', 'max:255'],
+                'password' => ['required', 'string', 'min:8', 'confirmed'],
+            ]);
+
+            if ($validator->fails()) {
+                foreach ($validator->errors()->all() as $error) {
+                    $this->error($error);
+                }
+
+                return self::FAILURE;
+            }
+
+            $user = User::query()->forceCreate([
+                'name' => $name,
+                'email' => $email,
+                'password' => $password,
+                'email_verified_at' => now(),
+                'is_platform_admin' => true,
+            ]);
+
+            $this->info("{$user->email} created and granted platform admin access.");
+
+            return self::SUCCESS;
+        }
+
+        $user->forceFill(['is_platform_admin' => true])->save();
+        $this->info("{$user->email} is now a platform admin.");
 
         return self::SUCCESS;
     }

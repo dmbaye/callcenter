@@ -1,10 +1,12 @@
 <?php
 
+use App\Enums\AgentState;
 use App\Enums\AttemptResult;
 use App\Enums\CampaignStatus;
 use App\Enums\ContactStatus;
 use App\Enums\DialMode;
 use App\Enums\TeamRole;
+use App\Models\AgentStatus;
 use App\Models\CampaignAttempt;
 use App\Models\Team;
 use App\Models\User;
@@ -101,13 +103,31 @@ it('dials several lines per agent in power mode and falls back when abandons gro
         ->and($dialer->effectiveRatio($this->campaign->fresh()))->toBe(1.0);
 });
 
-it('never auto-dials Do-Not-Call numbers, personal callbacks or contacts not yet due', function () {
+it('never auto-dials Do-Not-Call numbers, personal callbacks for available agents, or contacts not yet due', function () {
     $this->team->dncNumbers()->create(['phone' => '22376000001']);
     $this->campaign->contacts()->where('phone', '22376000002')->update(['status' => ContactStatus::Callback, 'callback_user_id' => $this->agentA->id, 'next_attempt_at' => now()->subMinute()]);
     $this->campaign->contacts()->where('phone', '22376000003')->update(['next_attempt_at' => now()->addHour()]);
     $this->campaign->contacts()->where('phone', '22376000004')->update(['attempts' => 3]);
 
     expect(app(CampaignDialer::class)->callable($this->campaign)->pluck('phone')->all())->toBe(['22376000005']);
+});
+
+it('auto-dials a personal callback when the assigned agent is logged out', function () {
+    $this->campaign->contacts()->where('phone', '!=', '22376000002')->update(['status' => ContactStatus::Completed]);
+    $this->campaign->contacts()->where('phone', '22376000002')->update([
+        'status' => ContactStatus::Callback,
+        'callback_user_id' => $this->agentA->id,
+        'next_attempt_at' => now()->subMinute(),
+    ]);
+
+    AgentStatus::query()->create([
+        'team_id' => $this->team->id,
+        'user_id' => $this->agentA->id,
+        'state' => AgentState::LoggedOut,
+        'changed_at' => now(),
+    ]);
+
+    expect(app(CampaignDialer::class)->callable($this->campaign)->pluck('phone')->all())->toBe(['22376000002']);
 });
 
 it('puts the contact back when Asterisk cannot place the call', function () {

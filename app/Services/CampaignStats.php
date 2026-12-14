@@ -76,7 +76,56 @@ class CampaignStats
                 'effectiveRatio' => $this->dialer->effectiveRatio($campaign),
                 'withinHours' => $campaign->isWithinCallingHours(),
             ],
+            'byRegion' => $this->byRegion($campaign),
         ];
+    }
+
+    /** @return list<array<string, mixed>> */
+    public function byRegion(Campaign $campaign): array
+    {
+        $rows = $campaign->attempts()
+            ->join('campaign_contacts', 'campaign_contacts.id', '=', 'campaign_attempts.campaign_contact_id')
+            ->selectRaw("coalesce(nullif(campaign_contacts.region, ''), '—') as region,
+                count(*) as attempts,
+                sum(case when campaign_attempts.result = ? then 1 else 0 end) as connected,
+                sum(case when campaign_attempts.result = ? then 1 else 0 end) as abandoned,
+                sum(case when campaign_attempts.result = ? then 1 else 0 end) as no_answer,
+                sum(case when campaign_attempts.result = ? then 1 else 0 end) as failed", [
+                AttemptResult::Connected->value,
+                AttemptResult::Abandoned->value,
+                AttemptResult::NoAnswer->value,
+                AttemptResult::Failed->value,
+            ])
+            ->groupBy('region')
+            ->orderByDesc('attempts')
+            ->get();
+
+        $successes = $campaign->attempts()
+            ->whereNotNull('campaign_attempts.disposition_id')
+            ->join('campaign_contacts', 'campaign_contacts.id', '=', 'campaign_attempts.campaign_contact_id')
+            ->join('campaign_dispositions', 'campaign_dispositions.id', '=', 'campaign_attempts.disposition_id')
+            ->where('campaign_dispositions.outcome', DispositionOutcome::Success->value)
+            ->selectRaw("coalesce(nullif(campaign_contacts.region, ''), '—') as region, count(*) as total")
+            ->groupBy('region')
+            ->pluck('total', 'region');
+
+        return $rows->map(function ($row) use ($successes) {
+            $attempts = (int) $row->attempts;
+            $connected = (int) $row->connected;
+            $success = (int) ($successes[$row->region] ?? 0);
+
+            return [
+                'region' => $row->region,
+                'attempts' => $attempts,
+                'connected' => $connected,
+                'abandoned' => (int) $row->abandoned,
+                'noAnswer' => (int) $row->no_answer,
+                'failed' => (int) $row->failed,
+                'reachability' => $attempts > 0 ? round($connected * 100 / $attempts, 1) : 0.0,
+                'conversion' => $connected > 0 ? round($success * 100 / $connected, 1) : 0.0,
+                'successes' => $success,
+            ];
+        })->values()->all();
     }
 
     /** @return list<array<string, mixed>> per agent: calls, connected, successes, talk time */

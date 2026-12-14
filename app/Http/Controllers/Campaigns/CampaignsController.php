@@ -43,6 +43,9 @@ class CampaignsController extends Controller
             return to_route('campaigns.workspace', ['current_team' => $currentTeam->slug]);
         }
 
+        $perPage = (int) $request->integer('per_page', 10);
+        $perPage = in_array($perPage, [10, 15, 25, 50], true) ? $perPage : 10;
+
         $campaigns = $currentTeam->campaigns()
             ->withCount([
                 'contacts',
@@ -51,13 +54,9 @@ class CampaignsController extends Controller
                 'attempts as connected_count' => fn ($query) => $query->where('result', 'connected'),
             ])
             ->latest()
-            ->get();
-
-        return Inertia::render('campaigns/Index', [
-            'enabled' => $currentTeam->plan()->allows('campaigns'),
-            'planName' => $currentTeam->plan()->name,
-            'canManage' => $this->canManage($user, $currentTeam),
-            'campaigns' => $campaigns->map(fn (Campaign $campaign) => [
+            ->paginate($perPage)
+            ->withQueryString()
+            ->through(fn (Campaign $campaign) => [
                 'id' => $campaign->id,
                 'name' => $campaign->name,
                 'kind' => $campaign->kind,
@@ -71,7 +70,13 @@ class CampaignsController extends Controller
                 'connected' => (int) $campaign->connected_count,
                 'withinHours' => $campaign->isWithinCallingHours(),
                 'createdAt' => $campaign->created_at->toIso8601String(),
-            ])->all(),
+            ]);
+
+        return Inertia::render('campaigns/Index', [
+            'enabled' => $currentTeam->plan()->allows('campaigns'),
+            'planName' => $currentTeam->plan()->name,
+            'canManage' => $this->canManage($user, $currentTeam),
+            'campaigns' => $campaigns,
         ]);
     }
 
@@ -107,6 +112,7 @@ class CampaignsController extends Controller
         $filters = $request->validate([
             'status' => ['nullable', Rule::enum(ContactStatus::class)],
             'search' => ['nullable', 'string', 'max:60'],
+            'per_page' => ['nullable', 'integer', 'in:10,15,25,50'],
         ]);
 
         $contacts = $campaign->contacts()
@@ -120,7 +126,7 @@ class CampaignsController extends Controller
                     ->orWhere('company', 'like', $like));
             })
             ->orderBy('id')
-            ->paginate(25)
+            ->paginate((int) ($filters['per_page'] ?? 10))
             ->withQueryString()
             ->through(fn (CampaignContact $contact) => [
                 ...$contact->toCard(),
