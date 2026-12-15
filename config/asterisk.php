@@ -47,6 +47,8 @@ return [
         'events' => env('ASTERISK_AMI_EVENTS', 'call,agent,user'),
         // Wait this long after an event before re-reading Asterisk (coalesces event bursts).
         'debounce_ms' => (int) env('ASTERISK_AMI_DEBOUNCE_MS', 300),
+        // ADDP-like liveness probe: send an AMI Ping when idle for this many seconds.
+        'ping_interval' => (int) env('ASTERISK_AMI_PING_INTERVAL', 10),
     ],
 
     /*
@@ -139,7 +141,6 @@ return [
         'dial_timeout' => (int) env('ASTERISK_DIAL_TIMEOUT', 30),
         'realtime_family' => env('ASTERISK_REALTIME_EXTENSIONS_FAMILY', 'extensions'),
     ],
-
 
     /*
     |--------------------------------------------------------------------------

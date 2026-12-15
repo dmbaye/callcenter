@@ -9,6 +9,8 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
+import DatePicker from '@/components/DatePicker.vue';
+import DateTimePicker from '@/components/DateTimePicker.vue';
 import type { Team } from '@/types';
 
 type CrmField = {
@@ -27,6 +29,7 @@ const props = defineProps<{
     fields: CrmField[];
     record: { id: number; values: Record<string, any> } | null;
     prefill?: Record<string, any>;
+    linkContext?: { from_record_id: number; from_record_name: string; from_object_name: string | null; from_object_slug: string | null; relationship_id: number; relationship_name: string } | null;
 }>();
 
 defineOptions({
@@ -52,6 +55,8 @@ for (const field of props.fields) {
 const form = useForm({
     object: props.object.slug,
     values: initialValues,
+    link_to: props.linkContext?.from_record_id ?? null,
+    link_relation: props.linkContext?.relationship_id ?? null,
 });
 
 function isVisible(field: CrmField): boolean {
@@ -80,8 +85,15 @@ function submit() {
     <div class="flex h-full flex-1 flex-col gap-4 overflow-x-auto p-4">
         <Heading
             :title="record ? t('Modifier :name', { name: object.singular_name }) : t('Nouveau :name', { name: object.singular_name })"
-            :description="t('Remplissez les informations de l’enregistrement.')"
+            :description="t('Remplissez les informations.')"
         />
+
+        <div v-if="linkContext" class="max-w-3xl rounded-lg border border-primary/20 bg-primary/5 p-3 text-sm">
+            {{ t('Ce :name sera lié à', { name: object.singular_name.toLowerCase() }) }}
+            <span class="font-medium">{{ linkContext.from_object_name }}</span> :
+            <span class="font-medium">{{ linkContext.from_record_name }}</span>
+            <span class="text-muted-foreground">({{ linkContext.relationship_name }})</span>
+        </div>
 
         <Card class="max-w-3xl">
             <CardHeader>
@@ -124,11 +136,23 @@ function submit() {
                             <input :id="field.slug" v-model="form.values[field.slug]" type="checkbox" class="size-4" />
                             <span class="text-sm text-muted-foreground">{{ t('Oui / Non') }}</span>
                         </div>
+                        <DatePicker
+                            v-else-if="field.type === 'date'"
+                            :id="field.slug"
+                            v-model="form.values[field.slug]"
+                            :placeholder="t('Choisir une date')"
+                        />
+                        <DateTimePicker
+                            v-else-if="field.type === 'datetime'"
+                            :id="field.slug"
+                            v-model="form.values[field.slug]"
+                            :placeholder="t('Choisir date et heure')"
+                        />
                         <Input
                             v-else
                             :id="field.slug"
                             v-model="form.values[field.slug]"
-                            :type="field.type === 'number' || field.type === 'decimal' || field.type === 'currency' ? 'number' : field.type === 'date' ? 'date' : field.type === 'datetime' ? 'datetime-local' : field.type === 'email' ? 'email' : field.type === 'phone' ? 'tel' : field.type === 'url' || field.type === 'image' ? 'url' : 'text'"
+                            :type="field.type === 'number' || field.type === 'decimal' || field.type === 'currency' ? 'number' : field.type === 'email' ? 'email' : field.type === 'phone' ? 'tel' : field.type === 'url' || field.type === 'image' ? 'url' : 'text'"
                             :step="field.type === 'decimal' || field.type === 'currency' ? '0.01' : undefined"
                             :placeholder="field.type === 'image' ? t('URL de l’image (https://...)') : field.type === 'url' ? 'https://...' : undefined"
                         />

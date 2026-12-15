@@ -194,7 +194,7 @@ const chart = computed(() => {
                             :d="chart.line"
                             fill="none"
                             stroke="var(--chart-1)"
-                            stroke-width="2.5"
+                            stroke-width="1.5"
                             stroke-linecap="round"
                             stroke-linejoin="round"
                             vector-effect="non-scaling-stroke"

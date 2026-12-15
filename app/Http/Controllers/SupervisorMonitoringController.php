@@ -198,12 +198,21 @@ class SupervisorMonitoringController extends Controller
                 'offline' => $mine->where('status', AsteriskQueueMembers::OFFLINE)->count(),
                 'completed' => (int) ($params['Completed'] ?? 0),
                 'abandoned' => (int) ($params['Abandoned'] ?? 0),
-                // Asterisk: % of answered calls picked up within ServiceLevel seconds
-                // (counters since the queue was loaded).
-                'service_level' => $trackServiceLevel && isset($params['ServicelevelPerf']) ? [
-                    'percent' => round((float) $params['ServicelevelPerf'], 1),
-                    'threshold' => (int) ($params['ServiceLevel'] ?? 0),
-                ] : null,
+                // Service level: answered-within-threshold / (answered + abandoned).
+                // Abandoned calls count against SL.
+                'service_level' => $trackServiceLevel && isset($params['ServicelevelPerf']) ? (function () use ($params) {
+                    $completed = (int) ($params['Completed'] ?? 0);
+                    $abandoned = (int) ($params['Abandoned'] ?? 0);
+                    $within = $completed * ((float) $params['ServicelevelPerf']) / 100;
+                    $total = $completed + $abandoned;
+
+                    return [
+                        'percent' => $total > 0 ? round($within / $total * 100, 1) : null,
+                        'threshold' => (int) ($params['ServiceLevel'] ?? 0),
+                        'completed' => $completed,
+                        'abandoned' => $abandoned,
+                    ];
+                })() : null,
             ];
         })->values()->all();
 
@@ -211,14 +220,19 @@ class SupervisorMonitoringController extends Controller
         $serviceLevel = null;
 
         if ($trackServiceLevel) {
-            $measured = collect($queues)->filter(fn (array $q) => $q['service_level'] !== null && $q['completed'] > 0);
-            $answered = $measured->sum('completed');
+            $measured = collect($queues)->filter(fn (array $q) => $q['service_level'] !== null && (($q['completed'] ?? 0) + ($q['service_level']['abandoned'] ?? 0)) > 0);
+            $total = $measured->sum(fn (array $q) => ($q['completed'] ?? 0) + ($q['service_level']['abandoned'] ?? 0));
+            $within = $measured->sum(function (array $q) {
+                $completed = (int) ($q['completed'] ?? 0);
+                $abandoned = (int) ($q['service_level']['abandoned'] ?? 0);
+                $queueTotal = $completed + $abandoned;
+
+                return $queueTotal > 0 ? (($q['service_level']['percent'] ?? 0) * $queueTotal / 100) : 0;
+            });
 
             $serviceLevel = [
                 'target' => (int) $team->service_level_target,
-                'percent' => $answered > 0
-                    ? round($measured->sum(fn (array $q) => $q['service_level']['percent'] * $q['completed']) / $answered, 1)
-                    : null,
+                'percent' => $total > 0 ? round($within / $total * 100, 1) : null,
             ];
         }
 

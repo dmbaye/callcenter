@@ -20,6 +20,8 @@ class AsteriskAmiListener
 
     private float $lastRefreshAt = 0.0;
 
+    private float $lastPingAt = 0.0;
+
     /** An interesting AMI event arrived since the last snapshot refresh. */
     private bool $dirty = false;
 
@@ -84,6 +86,7 @@ class AsteriskAmiListener
                 }
 
                 $this->timed('AMI snapshot refresh', fn () => $this->refreshIfDue($intervalSeconds, $log), $log);
+                $this->timed('AMI ping', fn () => $this->pingIfDue($log), $log);
                 $this->keepSnapshotFresh();
 
                 $read = [$this->server];
@@ -246,6 +249,7 @@ class AsteriskAmiListener
         // Fresh connection: take a full snapshot right away.
         $this->dirty = true;
         $this->lastRefreshAt = 0.0;
+        $this->lastPingAt = microtime(true);
 
         $log('Asterisk AMI listener connected.');
     }
@@ -283,6 +287,42 @@ class AsteriskAmiListener
         }
 
         $this->timed('Monitoring push (Reverb)', fn () => $this->pushChanges($log), $log);
+    }
+
+    /**
+     * ADDP-like liveness probe: if the AMI socket has been idle too long,
+     * send a Ping and expect a Pong. A dead half-open TCP connection will
+     * fail the read/write and trigger reconnect.
+     */
+    private function pingIfDue(callable $log): void
+    {
+        if (! is_resource($this->ami)) {
+            return;
+        }
+
+        $interval = max(5, (int) config('asterisk.ami.ping_interval', 10));
+
+        if (microtime(true) - $this->lastPingAt < $interval) {
+            return;
+        }
+
+        try {
+            $this->send($this->ami, [
+                'Action' => 'Ping',
+                'ActionID' => $id = $this->actionId('ping'),
+            ]);
+
+            $response = $this->readUntilAction($this->ami, $id);
+
+            if (($response['Response'] ?? null) !== 'Success') {
+                throw new RuntimeException($response['Message'] ?? 'Asterisk AMI ping failed.');
+            }
+
+            $this->lastPingAt = microtime(true);
+        } catch (\Throwable $exception) {
+            $log('AMI ping failed: '.$exception->getMessage().'; reconnecting.');
+            $this->closeAmi();
+        }
     }
 
     /** Tell listeners which tenants changed; a failing push must never stop the daemon. */
@@ -657,6 +697,7 @@ class AsteriskAmiListener
                     return null;
                 }
 
+                $this->lastPingAt = microtime(true);
                 $this->noteEvent($message);
 
                 return $message;

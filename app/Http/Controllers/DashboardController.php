@@ -13,8 +13,10 @@ use App\Models\Meeting;
 use App\Models\Team;
 use App\Models\TeamInvitation;
 use App\Models\User;
+use App\Services\AsteriskAmi;
 use App\Services\AsteriskQueueMembers;
 use App\Services\CallStats;
+use App\Services\CampaignStats;
 use App\Services\TeamAgents;
 use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
@@ -70,10 +72,11 @@ class DashboardController extends Controller
         $start = $days === 1 ? now()->startOfDay() : now()->subDays($days - 1)->startOfDay();
         $end = now()->endOfDay();
 
-        $periodLegs = $stats->legs($team, $start, $end);
+        $allPeriodLegs = $stats->legs($team, $start, $end);
+        $periodLegs = $allPeriodLegs->where('direction', 'inbound')->values();
         $prevEnd = $start->copy()->subSecond();
         $prevStart = $days === 1 ? $prevEnd->copy()->startOfDay() : $prevEnd->copy()->subDays($days - 1)->startOfDay();
-        $previousLegs = $stats->legs($team, $prevStart, $prevEnd);
+        $previousLegs = $stats->legs($team, $prevStart, $prevEnd)->where('direction', 'inbound')->values();
 
         $memberships = $team->memberships()->get(['id', 'role']);
         $outboundQueueIds = Campaign::query()
@@ -103,19 +106,34 @@ class DashboardController extends Controller
                     ->filter(fn (User $user) => $user->teamQueues($team)->isEmpty())
                     ->pluck('name')->values()->all(),
             ],
-            'queues' => $team->callQueues()
-                ->when($outboundQueueIds !== [], fn ($q) => $q->whereNotIn('id', $outboundQueueIds))
-                ->orderBy('name')
-                ->pluck('name')
-                ->values()
-                ->all(),
+            'queues' => $this->queueStats($team, $start, $end, $outboundQueueIds),
+            'serviceLevel' => $this->serviceLevel($team, $outboundQueueIds),
             'outboundCampaigns' => Campaign::query()
                 ->where('team_id', $team->id)
                 ->where('kind', Campaign::KIND_OUTBOUND)
+                ->with('queue:id,asterisk_name,name')
                 ->withCount('contacts')
                 ->orderBy('name')
-                ->get(['id', 'name', 'status'])
-                ->map(fn ($c) => ['id' => $c->id, 'name' => $c->name, 'status' => $c->status, 'contacts_count' => $c->contacts_count])
+                ->get()
+                ->map(function (Campaign $c) {
+                    $stats = app(CampaignStats::class)->summary($c);
+
+                    return [
+                        'id' => $c->id,
+                        'name' => $c->name,
+                        'status' => $c->status?->value,
+                        'status_label' => $c->status?->label() ?? (string) $c->status?->value,
+                        'contacts_count' => $c->contacts_count,
+                        'queue' => $c->queue?->name,
+                        'attempts' => $stats['attempts']['total'] ?? 0,
+                        'connected' => (int) collect($stats['attempts']['byResult'] ?? [])->firstWhere('result', 'connected')['count'] ?? 0,
+                        'connect_rate' => $stats['attempts']['connectRate'] ?? 0,
+                        'conversion_rate' => $stats['attempts']['conversionRate'] ?? 0,
+                        'abandon_rate' => $stats['attempts']['abandonRateHour'] ?? 0,
+                        'penetration' => $stats['contacts']['penetration'] ?? 0,
+                        'callable_now' => $stats['contacts']['callableNow'] ?? 0,
+                    ];
+                })
                 ->values()
                 ->all(),
             'csat' => $this->csat($team),
@@ -137,17 +155,54 @@ class DashboardController extends Controller
         $range = in_array($range, ['today', '7d', '30d'], true) ? $range : '7d';
         $start = $days === 1 ? now()->startOfDay() : now()->subDays($days - 1)->startOfDay();
         $end = now()->endOfDay();
-        $periodLegs = $stats->legs($team, $start, $end);
+        $periodLegs = $stats->legs($team, $start, $end)->where('direction', 'inbound')->values();
         $prevEnd = $start->copy()->subSecond();
         $prevStart = $days === 1 ? $prevEnd->copy()->startOfDay() : $prevEnd->copy()->subDays($days - 1)->startOfDay();
-        $previousLegs = $stats->legs($team, $prevStart, $prevEnd);
+        $previousLegs = $stats->legs($team, $prevStart, $prevEnd)->where('direction', 'inbound')->values();
+        $outboundCampaigns = Campaign::query()
+            ->where('team_id', $team->id)
+            ->where('kind', Campaign::KIND_OUTBOUND)
+            ->with('queue:id,asterisk_name,name')
+            ->withCount('contacts')
+            ->orderBy('name')
+            ->get()
+            ->map(function (Campaign $c) {
+                $summary = app(CampaignStats::class)->summary($c);
+
+                return [
+                    'id' => $c->id,
+                    'name' => $c->name,
+                    'status' => $c->status?->value,
+                    'status_label' => $c->status?->label() ?? (string) $c->status?->value,
+                    'contacts_count' => $c->contacts_count,
+                    'queue' => $c->queue?->name,
+                    'attempts' => $summary['attempts']['total'] ?? 0,
+                    'connected' => (int) collect($summary['attempts']['byResult'] ?? [])->firstWhere('result', 'connected')['count'] ?? 0,
+                    'connect_rate' => $summary['attempts']['connectRate'] ?? 0,
+                    'conversion_rate' => $summary['attempts']['conversionRate'] ?? 0,
+                    'abandon_rate' => $summary['attempts']['abandonRateHour'] ?? 0,
+                    'penetration' => $summary['contacts']['penetration'] ?? 0,
+                    'callable_now' => $summary['contacts']['callableNow'] ?? 0,
+                ];
+            })
+            ->values()
+            ->all();
+        $outboundQueueIds = Campaign::query()
+            ->where('team_id', $team->id)
+            ->where('kind', Campaign::KIND_OUTBOUND)
+            ->whereNotNull('call_queue_id')
+            ->pluck('call_queue_id')
+            ->all();
 
         return Inertia::render('dashboard/Supervisor', $shared + [
             'filters' => ['range' => $range],
             'today' => $stats->summary($periodLegs),
             'previous' => $stats->summary($previousLegs),
             'roster' => $this->roster($team, $agents->for($team), $periodLegs, $members, $stats),
-            'missedList' => $stats->missedCalls($periodLegs, 10),
+            'missedList' => $stats->missedCalls($allPeriodLegs, 10),
+            'outboundCampaigns' => $outboundCampaigns,
+            'queues' => $this->queueStats($team, $start, $end, $outboundQueueIds),
+            'serviceLevel' => $this->serviceLevel($team, $outboundQueueIds),
         ]);
     }
 
@@ -155,11 +210,12 @@ class DashboardController extends Controller
     private function agent(User $user, Team $team, CallStats $stats, array $shared): Response
     {
         $extension = $user->phoneExtensionFor($team)?->extension;
-        $legs = $extension !== null
+        $allLegs = $extension !== null
             ? $stats->legs($team, now()->startOfDay(), now()->endOfDay(), $extension)
             : collect();
+        $legs = $allLegs->where('direction', 'inbound')->values();
         $summary = $stats->summary($legs);
-        $inbound = $legs->where('direction', 'inbound')->values();
+        $inbound = $legs;
 
         return Inertia::render('dashboard/Agent', $shared + [
             'totalCalls' => $summary['total'],
@@ -167,8 +223,8 @@ class DashboardController extends Controller
             // Unanswered calls the agent placed are not "missed": only inbound ones need a call back.
             'missedCalls' => $stats->summary($inbound)['missed'],
             'avgTalkSeconds' => $summary['avg_talk_seconds'],
-            'recentCalls' => $stats->recentCalls($inbound, 6),
-            'missedList' => $stats->missedCalls($inbound, 10),
+            'recentCalls' => $stats->recentCalls($allLegs, 6),
+            'missedList' => $stats->missedCalls($allLegs, 10),
             'talkSeconds' => (int) $legs->where('answered', true)->sum('billsec'),
             'hasExtension' => $extension !== null,
             'myDay' => $this->stateTotals($user, $team),
@@ -312,6 +368,87 @@ class DashboardController extends Controller
             'responses' => $responses,
             'satisfied' => $responses > 0 ? (int) round(((int) $row->satisfied) * 100 / $responses) : 0,
         ];
+    }
+
+    /**
+     * @return list<array{id:int,name:string,total:int,answered:int,missed:int,answer_rate:int}>
+     */
+    /**
+     * @return array{target:int,percent:float|null}|null
+     */
+    private function serviceLevel(Team $team, array $excludeQueueIds = []): ?array
+    {
+        if (! $team->service_level_enabled) {
+            return null;
+        }
+
+        $queueNames = $team->callQueues()
+            ->when($excludeQueueIds !== [], fn ($q) => $q->whereNotIn('id', $excludeQueueIds))
+            ->pluck('asterisk_name')
+            ->all();
+
+        try {
+            $ami = app(AsteriskAmi::class)->snapshot();
+            $queueState = $ami['queues']['queues'] ?? [];
+        } catch (\Throwable) {
+            return ['target' => (int) $team->service_level_target, 'percent' => null];
+        }
+
+        $measured = collect($queueNames)->map(function (string $name) use ($queueState) {
+            $params = $queueState[$name] ?? [];
+            $completed = (int) ($params['Completed'] ?? 0);
+            $abandoned = (int) ($params['Abandoned'] ?? 0);
+            $within = isset($params['ServicelevelPerf']) ? $completed * ((float) $params['ServicelevelPerf']) / 100 : null;
+            $total = $completed + $abandoned;
+
+            return [
+                'total' => $total,
+                'within' => $within,
+            ];
+        })->filter(fn (array $q) => $q['within'] !== null && $q['total'] > 0);
+
+        $total = $measured->sum('total');
+        $within = $measured->sum('within');
+
+        return [
+            'target' => (int) $team->service_level_target,
+            'percent' => $total > 0 ? round($within / $total * 100, 1) : null,
+        ];
+    }
+
+    private function queueStats(Team $team, $start, $end, array $excludeQueueIds = []): array
+    {
+        $queues = $team->callQueues()
+            ->when($excludeQueueIds !== [], fn ($q) => $q->whereNotIn('id', $excludeQueueIds))
+            ->orderBy('name')
+            ->get(['id', 'name', 'asterisk_name']);
+
+        if ($queues->isEmpty()) {
+            return [];
+        }
+
+        $conn = app(AsteriskQueueMembers::class)->connection();
+
+        return $queues->map(function ($queue) use ($conn, $team, $start, $end) {
+            $rows = $conn->table('cdr')
+                ->where('accountcode', $team->asterisk_key)
+                ->where('lastapp', 'Queue')
+                ->where('dst', $queue->asterisk_name)
+                ->whereBetween('start', [$start, $end])
+                ->get(['disposition', 'billsec', 'uniqueid']);
+
+            $total = $rows->count();
+            $answered = $rows->where('disposition', 'ANSWERED')->count();
+
+            return [
+                'id' => $queue->id,
+                'name' => $queue->name,
+                'total' => $total,
+                'answered' => $answered,
+                'missed' => $total - $answered,
+                'answer_rate' => $total > 0 ? (int) round($answered / $total * 100) : 0,
+            ];
+        })->values()->all();
     }
 
     private function pendingInvitations(User $user)

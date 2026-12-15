@@ -136,7 +136,7 @@ const captureEndedCall = () => {
 
 const setupRemoteMedia = (session: any) => {
     session.stateChange.addListener((newState: SessionState) => {
-        console.log('[SIP] Session state:', newState);
+        sipLog('[SIP] Session state:', newState);
 
         if (newState === SessionState.Establishing) {
             callState.status = 'connecting';
@@ -152,7 +152,7 @@ const setupRemoteMedia = (session: any) => {
                 session.sessionDescriptionHandler?.peerConnection;
 
             if (!peerConnection) {
-                console.warn('[SIP] No peer connection available.');
+                sipWarn('[SIP] No peer connection available.');
                 return;
             }
 
@@ -166,13 +166,13 @@ const setupRemoteMedia = (session: any) => {
                     }
                 });
 
-            console.log('[SIP] Remote tracks:', mediaStream.getTracks().length);
+            sipLog('[SIP] Remote tracks:', mediaStream.getTracks().length);
 
             callState.remoteStream = mediaStream;
         }
 
         if (newState === SessionState.Terminated) {
-            console.log('[SIP] Session terminated');
+            sipLog('[SIP] Session terminated');
 
             captureEndedCall();
             resetCallState();
@@ -180,10 +180,15 @@ const setupRemoteMedia = (session: any) => {
     });
 };
 
+
+const sipDebug = import.meta.env.DEV;
+const sipLog = (...args: unknown[]) => { if (sipDebug) console.log(...args); };
+const sipWarn = (...args: unknown[]) => { if (sipDebug) console.warn(...args); };
+const sipError = (...args: unknown[]) => { if (sipDebug) console.error(...args); };
 export function useWebRTC() {
     const initSip = (sipCredentials: SipCredentials) => {
         if (userAgent) {
-            console.log('[SIP] Already initialized, skipping.');
+            sipLog('[SIP] Already initialized, skipping.');
             return;
         }
 
@@ -200,18 +205,18 @@ export function useWebRTC() {
         const uri = UserAgent.makeURI(uriString);
 
         if (!uri) {
-            console.error('[SIP] Invalid SIP URI:', uriString);
+            sipError('[SIP] Invalid SIP URI:', uriString);
 
             return;
         }
 
         // Prefer the full WebSocket URL from config (use wss:// behind HTTPS).
         const websocketServer =
-            sipCredentials.wsServer || `wss://${cleanDomain}:8089/ws`;
+            sipCredentials.wsServer || `ws://${cleanDomain}:8088/ws`;
 
-        console.log('[SIP] Connecting to:', websocketServer);
+        sipLog('[SIP] Connecting to:', websocketServer);
 
-        console.log('[SIP] SIP URI:', uriString);
+        sipLog('[SIP] SIP URI:', uriString);
 
         userAgent = new UserAgent({
             uri,
@@ -242,7 +247,7 @@ export function useWebRTC() {
 
         userAgent.delegate = {
             onInvite(invitation: Invitation) {
-                console.log('[SIP] Incoming call');
+                sipLog('[SIP] Incoming call');
 
                 callState.incomingSession = invitation;
 
@@ -266,7 +271,7 @@ export function useWebRTC() {
                     );
                     callState.direction = 'inbound';
 
-                    console.log('[SIP] Caller:', {
+                    sipLog('[SIP] Caller:', {
                         name: callState.remoteName,
                         number: callState.remoteNumber,
                     });
@@ -306,10 +311,10 @@ export function useWebRTC() {
 
                 await registerer.register();
 
-                console.log('[SIP] REGISTER sent for', username);
+                sipLog('[SIP] REGISTER sent for', username);
             })
             .catch((error) => {
-                console.error('[SIP] Failed to start/register:', error);
+                sipError('[SIP] Failed to start/register:', error);
 
                 callState.registered = false;
 
@@ -319,7 +324,7 @@ export function useWebRTC() {
 
     const makeCall = async (targetExtension: string) => {
         if (!userAgent) {
-            console.error('[SIP] UserAgent is not initialized.');
+            sipError('[SIP] UserAgent is not initialized.');
 
             return;
         }
@@ -333,7 +338,7 @@ export function useWebRTC() {
             callState.status !== 'idle' &&
             callState.status !== 'ended'
         ) {
-            console.warn('[SIP] A call is already in progress.');
+            sipWarn('[SIP] A call is already in progress.');
 
             return;
         }
@@ -347,7 +352,7 @@ export function useWebRTC() {
         const target = UserAgent.makeURI(targetString);
 
         if (!target) {
-            console.error('[SIP] Invalid target URI:', targetString);
+            sipError('[SIP] Invalid target URI:', targetString);
 
             return;
         }
@@ -378,7 +383,7 @@ export function useWebRTC() {
                 },
             });
         } catch (error) {
-            console.error('[SIP] INVITE failed:', error);
+            sipError('[SIP] INVITE failed:', error);
 
             resetCallState();
         }
@@ -388,7 +393,7 @@ export function useWebRTC() {
         const session = callState.incomingSession;
 
         if (!session) {
-            console.warn('[SIP] No incoming call to answer.');
+            sipWarn('[SIP] No incoming call to answer.');
 
             return;
         }
@@ -398,7 +403,7 @@ export function useWebRTC() {
         try {
             await session.accept();
         } catch (error) {
-            console.error('[SIP] Failed to answer call:', error);
+            sipError('[SIP] Failed to answer call:', error);
 
             resetCallState();
         }
@@ -414,7 +419,7 @@ export function useWebRTC() {
         try {
             await session.reject();
         } catch (error) {
-            console.error('[SIP] Failed to reject call:', error);
+            sipError('[SIP] Failed to reject call:', error);
 
             resetCallState();
         }
@@ -428,7 +433,7 @@ export function useWebRTC() {
         }
 
         if (session.state !== SessionState.Established) {
-            console.warn('[SIP] Cannot send DTMF before call is established.');
+            sipWarn('[SIP] Cannot send DTMF before call is established.');
             return;
         }
 
@@ -438,12 +443,12 @@ export function useWebRTC() {
             if (handler && typeof handler.sendDtmf === 'function') {
                 await handler.sendDtmf(digit);
 
-                console.log('[SIP] DTMF:', digit);
+                sipLog('[SIP] DTMF:', digit);
             } else {
-                console.warn('[SIP] DTMF is not supported.');
+                sipWarn('[SIP] DTMF is not supported.');
             }
         } catch (error) {
-            console.error('[SIP] DTMF error:', error);
+            sipError('[SIP] DTMF error:', error);
         }
     };
 
@@ -472,7 +477,7 @@ export function useWebRTC() {
                 session.dispose();
             }
         } catch (error) {
-            console.error('[SIP] Hangup error:', error);
+            sipError('[SIP] Hangup error:', error);
 
             resetCallState();
         }
@@ -488,7 +493,7 @@ export function useWebRTC() {
                 await userAgent.stop();
             }
         } catch (error) {
-            console.error('[SIP] Disconnect error:', error);
+            sipError('[SIP] Disconnect error:', error);
         }
 
         userAgent = null;
@@ -504,12 +509,12 @@ export function useWebRTC() {
         const session = callState.session;
 
         if (!session) {
-            console.warn('[SIP] No active session to mute.');
+            sipWarn('[SIP] No active session to mute.');
             return;
         }
 
         if (session.state !== SessionState.Established) {
-            console.warn('[SIP] Cannot mute before call is established.');
+            sipWarn('[SIP] Cannot mute before call is established.');
             return;
         }
 
@@ -517,7 +522,7 @@ export function useWebRTC() {
             session.sessionDescriptionHandler?.peerConnection;
 
         if (!peerConnection) {
-            console.warn('[SIP] No peer connection available.');
+            sipWarn('[SIP] No peer connection available.');
             return;
         }
 
@@ -531,19 +536,19 @@ export function useWebRTC() {
 
         callState.muted = newMutedState;
 
-        console.log('[SIP] Microphone:', callState.muted ? 'muted' : 'unmuted');
+        sipLog('[SIP] Microphone:', callState.muted ? 'muted' : 'unmuted');
     };
 
     const toggleHold = async () => {
         const session = callState.session;
 
         if (!session) {
-            console.warn('[SIP] No active session to hold.');
+            sipWarn('[SIP] No active session to hold.');
             return;
         }
 
         if (session.state !== SessionState.Established) {
-            console.warn('[SIP] Cannot hold before call is established.');
+            sipWarn('[SIP] Cannot hold before call is established.');
             return;
         }
 
@@ -563,9 +568,9 @@ export function useWebRTC() {
 
             callState.onHold = newHoldState;
 
-            console.log('[SIP] Call:', newHoldState ? 'en attente' : 'resumed');
+            sipLog('[SIP] Call:', newHoldState ? 'en attente' : 'resumed');
         } catch (error) {
-            console.error('[SIP] Failed to change hold state:', error);
+            sipError('[SIP] Failed to change hold state:', error);
         }
     };
 

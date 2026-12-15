@@ -112,7 +112,7 @@
 /*
  * Adobe Spectrum 2 theme for the application screens.
  * Values come from @adobe/spectrum-tokens (light / dark sets). The whole
- * project (app, marketing, numbers) uses a single typeface: Figtree.
+ * project (app, marketing, numbers) uses a single typeface: Google Sans.
  *
  * The marketing pages (.theme-marketing, set by MarketingLayout) use the same
  * tokens on the larger scale, see further down.
@@ -120,7 +120,7 @@
 :root {
     /* Typography */
     --app-font-sans:
-        'Outfit', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto,
+        'Google Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto,
         ui-sans-serif, sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji';
     --app-font-display: var(--app-font-sans);
     --app-font-size: 14px; /* font-size-100 */

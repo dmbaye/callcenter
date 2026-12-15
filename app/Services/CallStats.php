@@ -127,12 +127,18 @@ class CallStats
      */
     public function recentCalls(Collection $legs, int $limit = 6, bool $missedOnly = false): array
     {
-        return $legs->groupBy('call_id')
+        $calledBack = $missedOnly
+            ? array_flip($legs->where('direction', 'outbound')->pluck('number')->filter()->unique()->all())
+            : [];
+
+        return $legs->where('direction', 'inbound')->groupBy('call_id')
             ->map(fn (Collection $group) => [
                 'leg' => $group->first(),
                 'answered' => $group->contains('answered', true),
             ])
-            ->when($missedOnly, fn (Collection $calls) => $calls->reject(fn (array $call) => $call['answered']))
+            ->when($missedOnly, fn (Collection $calls) => $calls
+                ->reject(fn (array $call) => $call['answered'])
+                ->reject(fn (array $call) => isset($calledBack[$call['leg']['number'] ?? ''])))
             ->take($limit)
             ->map(fn (array $call) => [
                 'id' => $call['leg']['id'],

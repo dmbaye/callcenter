@@ -16,7 +16,7 @@ import {
     X,
 } from '@lucide/vue';
 import { computed, ref, watch } from 'vue';
-import { formatDate as formatDateGlobal } from '@/lib/format';
+import { formatCrmValue, formatDate as formatDateGlobal } from '@/lib/format';
 import Heading from '@/components/Heading.vue';
 import PaginationBar from '@/components/PaginationBar.vue';
 import { Badge } from '@/components/ui/badge';
@@ -49,6 +49,7 @@ type CrmRecord = {
     primary_phone: string | null;
     primary_email: string | null;
     created_at: string | null;
+    updated_at: string | null;
     values: Record<string, string | number | boolean | null>;
 };
 
@@ -97,18 +98,24 @@ const showImport = ref(false);
 const showFilters = ref(false);
 const importFile = ref<File | null>(null);
 const filterPhone = ref<'all' | 'with_phone' | 'without_phone'>('all');
+const recordToDelete = ref<number | null>(null);
+const showBulkDelete = ref(false);
 
 watch(() => props.filters.search, (v) => (search.value = v ?? ''));
 watch(() => props.filters.tab, (v) => (activeTab.value = v ?? 'all'));
 watch(() => props.records.data, () => { selectedIds.value = []; });
 
-const shownFields = computed(() => props.fields.filter((f) => f.show_in_list));
+const shownFields = computed(() => props.fields);
+const hasPhoneField = computed(() => props.fields.some((f) => f.type === 'phone') || props.records.data.some((r) => !!r.primary_phone));
+const hasEmailField = computed(() => props.fields.some((f) => f.type === 'email') || props.records.data.some((r) => !!r.primary_email));
 
 const tabs = computed(() => [
     { key: 'all', label: t('Tous'), count: props.stats.total },
     { key: 'new', label: t('Nouveaux'), count: props.stats.this_week },
-    { key: 'with_phone', label: t('Avec téléphone'), count: props.stats.with_phone },
-    { key: 'without_phone', label: t('Sans téléphone'), count: props.stats.without_phone },
+    ...(hasPhoneField.value ? [
+        { key: 'with_phone', label: t('Avec téléphone'), count: props.stats.with_phone },
+        { key: 'without_phone', label: t('Sans téléphone'), count: props.stats.without_phone },
+    ] : []),
 ]);
 
 function query(extra: Record<string, any> = {}) {
@@ -162,8 +169,15 @@ function resetFilters() {
 }
 
 function destroyRecord(id: number) {
-    if (!confirm(t('Supprimer cet enregistrement ?'))) return;
-    router.delete(`/${slug.value}/crm/records/${id}`, { preserveScroll: true });
+    recordToDelete.value = id;
+}
+
+function confirmDestroyRecord() {
+    if (recordToDelete.value === null) return;
+    router.delete(`/${slug.value}/crm/records/${recordToDelete.value}`, {
+        preserveScroll: true,
+        onFinish: () => { recordToDelete.value = null; },
+    });
 }
 
 function toggleRow(id: number, checked: boolean | 'indeterminate') {
@@ -181,8 +195,16 @@ function toggleAll(checked: boolean | 'indeterminate') {
 
 function bulkDelete() {
     if (!selectedIds.value.length) return;
-    if (!confirm(t('Supprimer les enregistrements sélectionnés ?'))) return;
-    router.post(`/${slug.value}/crm/records/bulk-destroy`, { ids: selectedIds.value }, { preserveScroll: true, onSuccess: () => { selectedIds.value = []; } });
+    showBulkDelete.value = true;
+}
+
+function confirmBulkDelete() {
+    if (!selectedIds.value.length) return;
+    router.post(`/${slug.value}/crm/records/bulk-destroy`, { ids: selectedIds.value }, {
+        preserveScroll: true,
+        onSuccess: () => { selectedIds.value = []; showBulkDelete.value = false; },
+        onFinish: () => { showBulkDelete.value = false; },
+    });
 }
 
 function onImportFile(e: Event) {
@@ -215,12 +237,19 @@ function sparkPoints(seed: number) {
     return points.map((p, i) => `${(i / (points.length - 1)) * 100},${28 - (p / max) * 22}`).join(' ');
 }
 
-const cards = computed(() => [
-    { label: t('Total'), value: props.stats.total, delta: `${props.stats.this_week} ${t('cette semaine')}`, tone: 'text-emerald-600', up: true },
-    { label: t('Nouveaux'), value: props.stats.this_week, delta: t('Cette semaine'), tone: 'text-emerald-600', up: true },
-    { label: t('Avec téléphone'), value: props.stats.with_phone, delta: props.stats.total ? `${Math.round((props.stats.with_phone / props.stats.total) * 100)}%` : '0%', tone: 'text-sky-600', up: true },
-    { label: t('Sans téléphone'), value: props.stats.without_phone, delta: props.stats.total ? `${Math.round((props.stats.without_phone / props.stats.total) * 100)}%` : '0%', tone: 'text-amber-600', up: false },
-]);
+const cards = computed(() => {
+    const base = [
+        { label: t('Total'), value: props.stats.total, delta: `${props.stats.this_week} ${t('cette semaine')}`, tone: 'text-emerald-600', up: true },
+        { label: t('Nouveaux'), value: props.stats.this_week, delta: t('Cette semaine'), tone: 'text-emerald-600', up: true },
+    ];
+    if (hasPhoneField.value) {
+        base.push(
+            { label: t('Avec téléphone'), value: props.stats.with_phone, delta: props.stats.total ? `${Math.round((props.stats.with_phone / props.stats.total) * 100)}%` : '0%', tone: 'text-sky-600', up: true },
+            { label: t('Sans téléphone'), value: props.stats.without_phone, delta: props.stats.total ? `${Math.round((props.stats.without_phone / props.stats.total) * 100)}%` : '0%', tone: 'text-amber-600', up: false },
+        );
+    }
+    return base;
+});
 </script>
 
 <template>
@@ -229,12 +258,12 @@ const cards = computed(() => [
     <div class="flex h-full flex-1 flex-col gap-5 overflow-x-auto p-4">
         <div class="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
             <div>
-                <Heading :title="props.object.name" :description="t('Gérez vos enregistrements.')" />
+                <Heading :title="props.object.name" :description="t('Gérez vos :name.', { name: props.object.name.toLowerCase() })" />
             </div>
         </div>
 
         <!-- Analytics cards -->
-        <div class="grid gap-0 overflow-hidden rounded-xl border bg-card md:grid-cols-2 xl:grid-cols-4">
+        <div class="grid gap-0 overflow-hidden rounded-xl border bg-card md:grid-cols-2" :class="cards.length > 2 ? 'xl:grid-cols-4' : 'xl:grid-cols-2'">
             <div v-for="(card, idx) in cards" :key="card.label" class="p-5" :class="idx < cards.length - 1 ? 'border-b xl:border-b-0 xl:border-r' : ''">
                 <div class="flex items-start justify-between gap-4">
                     <div class="space-y-2">
@@ -247,7 +276,7 @@ const cards = computed(() => [
                         </div>
                     </div>
                     <svg viewBox="0 0 100 30" class="h-10 w-24 shrink-0" preserveAspectRatio="none" aria-hidden="true">
-                        <polyline :points="sparkPoints(Number(card.value) || 1)" fill="none" stroke="currentColor" stroke-width="2.5" class="text-primary/60" stroke-linecap="round" stroke-linejoin="round" />
+                        <polyline :points="sparkPoints(Number(card.value) || 1)" fill="none" stroke="currentColor" stroke-width="1.5" vector-effect="non-scaling-stroke" class="text-primary/60" stroke-linecap="round" stroke-linejoin="round" />
                     </svg>
                 </div>
             </div>
@@ -286,40 +315,41 @@ const cards = computed(() => [
 
                 <DropdownMenu>
                     <DropdownMenuTrigger as-child>
-                        <Button variant="outline" size="sm"><SlidersHorizontal class="mr-2 size-4" />{{ t('Filtrer') }}</Button>
+                        <Button variant="outline"><SlidersHorizontal class="mr-2 size-4" />{{ t('Filtrer') }}</Button>
                     </DropdownMenuTrigger>
                     <DropdownMenuContent align="start">
                         <DropdownMenuItem @click="setTab('all')">{{ t('Tous') }}</DropdownMenuItem>
-                        <DropdownMenuItem @click="setTab('with_phone')">{{ t('Avec téléphone') }}</DropdownMenuItem>
-                        <DropdownMenuItem @click="setTab('without_phone')">{{ t('Sans téléphone') }}</DropdownMenuItem>
+                        <DropdownMenuItem v-if="hasPhoneField" @click="setTab('with_phone')">{{ t('Avec téléphone') }}</DropdownMenuItem>
+                        <DropdownMenuItem v-if="hasPhoneField" @click="setTab('without_phone')">{{ t('Sans téléphone') }}</DropdownMenuItem>
                         <DropdownMenuItem @click="setTab('new')">{{ t('Nouveaux (cette semaine)') }}</DropdownMenuItem>
                     </DropdownMenuContent>
                 </DropdownMenu>
 
                 <DropdownMenu>
                     <DropdownMenuTrigger as-child>
-                        <Button variant="outline" size="sm"><ArrowDownUp class="mr-2 size-4" />{{ t('Trier') }}</Button>
+                        <Button variant="outline"><ArrowDownUp class="mr-2 size-4" />{{ t('Trier') }}</Button>
                     </DropdownMenuTrigger>
                     <DropdownMenuContent align="start">
                         <DropdownMenuItem @click="toggleSort('name')">{{ t('Nom') }}</DropdownMenuItem>
                         <DropdownMenuItem @click="toggleSort('created_at')">{{ t('Date de création') }}</DropdownMenuItem>
-                        <DropdownMenuItem @click="toggleSort('phone')">{{ t('Téléphone') }}</DropdownMenuItem>
-                        <DropdownMenuItem @click="toggleSort('email')">{{ t('Email') }}</DropdownMenuItem>
+                        <DropdownMenuItem @click="toggleSort('updated_at')">{{ t('Date de mise à jour') }}</DropdownMenuItem>
+                        <DropdownMenuItem v-if="hasPhoneField" @click="toggleSort('phone')">{{ t('Téléphone') }}</DropdownMenuItem>
+                        <DropdownMenuItem v-if="hasEmailField" @click="toggleSort('email')">{{ t('Email') }}</DropdownMenuItem>
                     </DropdownMenuContent>
                 </DropdownMenu>
 
-                <Button variant="outline" size="sm" @click="showFilters = true">
+                <Button variant="outline" @click="showFilters = true">
                     <SlidersHorizontal class="mr-2 size-4" />{{ t('Filtres avancés') }}
                 </Button>
             </div>
 
             <div class="flex flex-wrap items-center gap-2">
-                <div class="inline-flex rounded-md border p-0.5">
-                    <Button size="sm" :variant="viewMode === 'list' ? 'secondary' : 'ghost'" class="h-8 px-2" @click="viewMode = 'list'"><List class="size-4" /></Button>
-                    <Button size="sm" :variant="viewMode === 'grid' ? 'secondary' : 'ghost'" class="h-8 px-2" @click="viewMode = 'grid'"><LayoutGrid class="size-4" /></Button>
+                <div class="inline-flex h-9 items-center gap-1 rounded-full border bg-muted/40 p-0.5">
+                    <button type="button" class="inline-flex size-8 items-center justify-center rounded-full transition-colors" :class="viewMode === 'list' ? 'bg-primary text-primary-foreground shadow-sm' : 'text-muted-foreground hover:text-foreground'" @click="viewMode = 'list'" :aria-label="t('Liste')"><List class="size-4" /></button>
+                    <button type="button" class="inline-flex size-8 items-center justify-center rounded-full transition-colors" :class="viewMode === 'grid' ? 'bg-primary text-primary-foreground shadow-sm' : 'text-muted-foreground hover:text-foreground'" @click="viewMode = 'grid'" :aria-label="t('Grille')"><LayoutGrid class="size-4" /></button>
                 </div>
-                <Button variant="outline" size="sm" @click="showImport = true"><Upload class="mr-2 size-4" />{{ t('Importer') }}</Button>
-                <Button variant="outline" size="sm" as-child>
+                <Button variant="outline" @click="showImport = true"><Upload class="mr-2 size-4" />{{ t('Importer') }}</Button>
+                <Button variant="outline" as-child>
                     <a :href="`/${slug}/crm/export?object=${object.slug}&search=${encodeURIComponent(search || '')}`"><Download class="mr-2 size-4" />{{ t('Exporter') }}</a>
                 </Button>
                 <Button v-if="canManage" as-child>
@@ -341,12 +371,16 @@ const cards = computed(() => [
                                     <Checkbox :model-value="allSelected ? true : (someSelected ? 'indeterminate' : false)" @update:model-value="toggleAll" />
                                 </TableHead>
                                 <TableHead class="min-w-[220px]">{{ t('Nom') }}</TableHead>
-                                <TableHead class="min-w-[140px]">{{ t('Téléphone') }}</TableHead>
-                                <TableHead class="min-w-[180px]">{{ t('Email') }}</TableHead>
                                 <TableHead v-for="field in shownFields" :key="field.id" class="min-w-[140px]">{{ field.name }}</TableHead>
                                 <TableHead class="min-w-[120px]">
                                     <button class="inline-flex items-center gap-1 hover:text-foreground" @click="toggleSort('created_at')">
                                         {{ t('Créé le') }}
+                                        <ArrowDownUp class="size-3.5 text-muted-foreground" />
+                                    </button>
+                                </TableHead>
+                                <TableHead class="min-w-[120px]">
+                                    <button class="inline-flex items-center gap-1 hover:text-foreground" @click="toggleSort('updated_at')">
+                                        {{ t('Mis à jour le') }}
                                         <ArrowDownUp class="size-3.5 text-muted-foreground" />
                                     </button>
                                 </TableHead>
@@ -369,14 +403,11 @@ const cards = computed(() => [
                                         </div>
                                     </Link>
                                 </TableCell>
-                                <TableCell class="text-muted-foreground">{{ record.primary_phone || '—' }}</TableCell>
-                                <TableCell class="text-muted-foreground">
-                                    <span class="block max-w-[220px] truncate">{{ record.primary_email || '—' }}</span>
-                                </TableCell>
                                 <TableCell v-for="field in shownFields" :key="field.id" class="text-muted-foreground">
-                                    <span class="block max-w-[180px] truncate">{{ record.values[field.slug] ?? '—' }}</span>
+                                    <span class="block max-w-[180px] truncate">{{ formatCrmValue(record.values[field.slug], field.type) }}</span>
                                 </TableCell>
                                 <TableCell class="text-muted-foreground">{{ formatDate(record.created_at) }}</TableCell>
+                                <TableCell class="text-muted-foreground">{{ formatDate(record.updated_at) }}</TableCell>
                                 <TableCell class="pr-4 text-right">
                                     <DropdownMenu>
                                         <DropdownMenuTrigger as-child>
@@ -399,10 +430,10 @@ const cards = computed(() => [
                                 </TableCell>
                             </TableRow>
                             <TableRow v-if="records.data.length === 0">
-                                <TableCell :colspan="shownFields.length + 6" class="py-14 text-center">
+                                <TableCell :colspan="shownFields.length + 5" class="py-14 text-center">
                                     <div class="mx-auto max-w-sm space-y-2">
-                                        <p class="font-medium text-foreground">{{ t('Aucun enregistrement') }}</p>
-                                        <p class="text-sm text-muted-foreground">{{ t('Ajustez la recherche ou les filtres, ou créez un nouvel enregistrement.') }}</p>
+                                        <p class="font-medium text-foreground">{{ t('Aucun(e) :name', { name: props.object.singular_name.toLowerCase() }) }}</p>
+                                        <p class="text-sm text-muted-foreground">{{ t('Ajustez la recherche ou les filtres, ou créez un(e) nouveau/nouvelle :name.', { name: props.object.singular_name.toLowerCase() }) }}</p>
                                     </div>
                                 </TableCell>
                             </TableRow>
@@ -418,7 +449,8 @@ const cards = computed(() => [
                                 <div class="flex size-10 items-center justify-center rounded-full bg-primary/10 text-sm font-semibold text-primary">{{ initials(record.display_name) }}</div>
                                 <div>
                                     <Link :href="`/${slug}/crm/records/${record.id}`" class="font-medium hover:underline">{{ record.display_name || '—' }}</Link>
-                                    <div class="text-xs text-muted-foreground">{{ formatDate(record.created_at) }}</div>
+                                    <div class="text-xs text-muted-foreground">{{ t('Créé le') }} {{ formatDate(record.created_at) }}</div>
+                                    <div class="text-xs text-muted-foreground">{{ t('Mis à jour') }} {{ formatDate(record.updated_at) }}</div>
                                 </div>
                             </div>
                             <DropdownMenu>
@@ -431,21 +463,19 @@ const cards = computed(() => [
                             </DropdownMenu>
                         </div>
                         <div class="mt-4 space-y-2 text-sm">
-                            <div class="flex justify-between gap-3"><span class="text-muted-foreground">{{ t('Téléphone') }}</span><span class="truncate">{{ record.primary_phone || '—' }}</span></div>
-                            <div class="flex justify-between gap-3"><span class="text-muted-foreground">{{ t('Email') }}</span><span class="truncate">{{ record.primary_email || '—' }}</span></div>
-                            <div v-for="field in shownFields.slice(0, 3)" :key="field.id" class="flex justify-between gap-3">
+                            <div v-for="field in shownFields.slice(0, 4)" :key="field.id" class="flex justify-between gap-3">
                                 <span class="text-muted-foreground">{{ field.name }}</span>
-                                <span class="truncate">{{ record.values[field.slug] ?? '—' }}</span>
+                                <span class="truncate">{{ formatCrmValue(record.values[field.slug], field.type) }}</span>
                             </div>
                         </div>
                     </div>
                     <div v-if="records.data.length === 0" class="col-span-full py-14 text-center text-sm text-muted-foreground">
-                        {{ t('Aucun enregistrement.') }}
+                        {{ t('Aucun(e) :name.', { name: props.object.singular_name.toLowerCase() }) }}
                     </div>
                 </div>
 
                 <div class="border-t p-4">
-                    <PaginationBar :pagination="records" :item-label="t('enregistrements')" @update:page="(p: number) => visit({ page: p })" @update:per-page="setPerPage" />
+                    <PaginationBar :pagination="records" :item-label="props.object.name.toLowerCase()" @update:page="(p: number) => visit({ page: p })" @update:per-page="setPerPage" />
                 </div>
             </CardContent>
         </Card>
@@ -465,7 +495,7 @@ const cards = computed(() => [
         <Dialog v-model:open="showImport">
             <DialogContent>
                 <DialogHeader>
-                    <DialogTitle>{{ t('Importer des enregistrements') }}</DialogTitle>
+                    <DialogTitle>{{ t('Importer des :name', { name: props.object.name.toLowerCase() }) }}</DialogTitle>
                     <DialogDescription>{{ t('Importez un fichier CSV pour l’objet sélectionné.') }}</DialogDescription>
                 </DialogHeader>
                 <div class="space-y-3">
@@ -480,28 +510,55 @@ const cards = computed(() => [
         </Dialog>
 
         <!-- Advanced filters dialog -->
+        <Dialog :open="recordToDelete !== null" @update:open="(v: boolean) => { if (!v) recordToDelete = null; }">
+            <DialogContent>
+                <DialogHeader>
+                    <DialogTitle>{{ t('Supprimer :name', { name: props.object.singular_name.toLowerCase() }) }}</DialogTitle>
+                    <DialogDescription>{{ t('Cette action est définitive. Voulez-vous vraiment supprimer ce/cette :name ?', { name: props.object.singular_name.toLowerCase() }) }}</DialogDescription>
+                </DialogHeader>
+                <DialogFooter>
+                    <Button variant="outline" @click="recordToDelete = null">{{ t('Annuler') }}</Button>
+                    <Button variant="destructive" @click="confirmDestroyRecord">{{ t('Supprimer') }}</Button>
+                </DialogFooter>
+            </DialogContent>
+        </Dialog>
+
+        <Dialog :open="showBulkDelete" @update:open="(v: boolean) => { showBulkDelete = v; }">
+            <DialogContent>
+                <DialogHeader>
+                    <DialogTitle>{{ t('Supprimer des :name', { name: props.object.name.toLowerCase() }) }}</DialogTitle>
+                    <DialogDescription>{{ t('Cette action est définitive. Voulez-vous vraiment supprimer :count :name sélectionné(s) ?', { count: selectedIds.length, name: props.object.name.toLowerCase() }) }}</DialogDescription>
+                </DialogHeader>
+                <DialogFooter>
+                    <Button variant="outline" @click="showBulkDelete = false">{{ t('Annuler') }}</Button>
+                    <Button variant="destructive" @click="confirmBulkDelete">{{ t('Supprimer') }}</Button>
+                </DialogFooter>
+            </DialogContent>
+        </Dialog>
+
         <Dialog v-model:open="showFilters">
             <DialogContent>
                 <DialogHeader>
                     <DialogTitle>{{ t('Filtres avancés') }}</DialogTitle>
-                    <DialogDescription>{{ t('Affinez la liste des enregistrements.') }}</DialogDescription>
+                    <DialogDescription>{{ t('Affinez la liste des :name.', { name: props.object.name.toLowerCase() }) }}</DialogDescription>
                 </DialogHeader>
                 <div class="space-y-4">
                     <div class="space-y-2">
                         <label class="text-sm font-medium">{{ t('Téléphone') }}</label>
                         <select v-model="filterPhone" class="border-input bg-background h-9 w-full rounded-md border px-3 text-sm">
                             <option value="all">{{ t('Tous') }}</option>
-                            <option value="with_phone">{{ t('Avec téléphone') }}</option>
-                            <option value="without_phone">{{ t('Sans téléphone') }}</option>
+                            <option v-if="hasPhoneField" value="with_phone">{{ t('Avec téléphone') }}</option>
+                            <option v-if="hasPhoneField" value="without_phone">{{ t('Sans téléphone') }}</option>
                         </select>
                     </div>
                     <div class="space-y-2">
                         <label class="text-sm font-medium">{{ t('Tri') }}</label>
                         <select v-model="sortBy" class="border-input bg-background h-9 w-full rounded-md border px-3 text-sm">
                             <option value="created_at">{{ t('Date de création') }}</option>
+                            <option value="updated_at">{{ t('Date de mise à jour') }}</option>
                             <option value="name">{{ t('Nom') }}</option>
-                            <option value="phone">{{ t('Téléphone') }}</option>
-                            <option value="email">{{ t('Email') }}</option>
+                            <option v-if="hasPhoneField" value="phone">{{ t('Téléphone') }}</option>
+                            <option v-if="hasEmailField" value="email">{{ t('Email') }}</option>
                         </select>
                     </div>
                     <div class="space-y-2">

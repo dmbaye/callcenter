@@ -73,6 +73,36 @@ export function formatMoney(amount: number, currency = 'XOF'): string {
     return currency === 'XOF' ? `${value} F CFA` : `${value} ${currency}`;
 }
 
+export function formatCrmValue(value: unknown, type?: string): string {
+    if (value === null || value === undefined || value === '') {
+        return '—';
+    }
+
+    if (type === 'date') {
+        return formatDate(String(value));
+    }
+
+    if (type === 'datetime') {
+        return formatDateTime(String(value));
+    }
+
+    if (type === 'currency') {
+        const amount = Number(value);
+        return Number.isNaN(amount) ? String(value) : formatMoney(amount);
+    }
+
+    if (type === 'number' || type === 'decimal') {
+        const amount = Number(value);
+        return Number.isNaN(amount) ? String(value) : new Intl.NumberFormat(intlLocale()).format(amount);
+    }
+
+    if (type === 'boolean') {
+        return value === true || value === 'true' || value === 1 || value === '1' ? 'Oui' : 'Non';
+    }
+
+    return String(value);
+}
+
 /** ISO date → "28 oct. 2026" */
 export function formatDate(value: string | null | undefined): string {
     if (!value) {

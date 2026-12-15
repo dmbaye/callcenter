@@ -3,19 +3,30 @@ import { t } from '@/lib/i18n';
 import { Head, Link, useForm, usePage } from '@inertiajs/vue3';
 import { ArrowLeft, Clock3, Link2, Pencil, Phone, User } from '@lucide/vue';
 import { computed, ref } from 'vue';
-import { formatDateTime } from '@/lib/format';
+import { formatCrmValue, formatDateTime } from '@/lib/format';
 import Heading from '@/components/Heading.vue';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import { Textarea } from '@/components/ui/textarea';
+import InputError from '@/components/InputError.vue';
+import DatePicker from '@/components/DatePicker.vue';
+import DateTimePicker from '@/components/DateTimePicker.vue';
 import type { Team } from '@/types';
 
+type CrmField = { id: number; name: string; slug: string; type: string; is_required: boolean; options: { label: string; value: string }[] };
 type RelatedGroup = {
     id: number;
     name: string;
     to_object: string | null;
+    to_object_singular?: string | null;
+    to_object_slug?: string | null;
     to_object_id: number;
-    records: { relation_id: number; id: number; display_name: string | null; primary_phone: string | null }[];
+    to_object_fields?: CrmField[];
+    records: { relation_id: number; id: number; display_name: string | null; primary_phone: string | null; primary_email?: string | null; created_at?: string | null }[];
     options: { id: number; display_name: string }[];
 };
 
@@ -55,6 +66,39 @@ const page = usePage();
 const slug = computed(() => page.props.currentTeam?.slug ?? '');
 const tab = ref<'overview' | 'timeline' | 'links'>('overview');
 const timelineFilter = ref<'all' | 'calls' | 'notes' | 'automations'>('all');
+
+const quickGroup = ref<RelatedGroup | null>(null);
+const quickForm = useForm({
+    object: '',
+    values: {} as Record<string, any>,
+    link_to: null as number | null,
+    link_relation: null as number | null,
+});
+
+function canQuickCreate(group: RelatedGroup) {
+    return (group.to_object_fields?.length ?? 999) <= 6;
+}
+
+function openQuickCreate(group: RelatedGroup) {
+    const values: Record<string, any> = {};
+    for (const field of group.to_object_fields ?? []) {
+        values[field.slug] = field.type === 'checkbox' ? false : '';
+    }
+    quickForm.reset();
+    quickForm.clearErrors();
+    quickForm.object = group.to_object_slug ?? '';
+    quickForm.values = values;
+    quickForm.link_to = props.record.id;
+    quickForm.link_relation = group.id;
+    quickGroup.value = group;
+}
+
+function submitQuickCreate() {
+    quickForm.post(`/${slug.value}/crm/records`, {
+        preserveScroll: true,
+        onSuccess: () => { quickGroup.value = null; },
+    });
+}
 
 const wrapUpOutcomes = computed(
     () =>
@@ -183,7 +227,7 @@ function unlink(relationId: number) {
                                 <div class="grid gap-4 sm:grid-cols-2">
                                     <div v-for="field in keyFields" :key="field.id" class="grid gap-1 rounded-md border p-3">
                                         <div class="text-xs font-medium text-muted-foreground">{{ field.name }}</div>
-                                        <div class="text-sm">{{ field.value ?? '—' }}</div>
+                                        <div class="text-sm">{{ formatCrmValue(field.value, field.type) }}</div>
                                     </div>
                                 </div>
                             </div>
@@ -234,15 +278,38 @@ function unlink(relationId: number) {
 
                         <div v-else class="space-y-4">
                             <div v-for="group in related" :key="group.id" class="rounded-md border p-4">
-                                <div class="mb-3">
-                                    <div class="font-medium">{{ group.name }}</div>
-                                    <div class="text-xs text-muted-foreground">{{ t('Enregistrements liés') }} ({{ group.to_object }})</div>
+                                <div class="mb-3 flex items-center justify-between gap-3">
+                                    <div>
+                                        <div class="font-medium">{{ group.name }}</div>
+                                        <div class="text-xs text-muted-foreground">{{ t('Enregistrements liés') }}</div>
+                                    </div>
+                                    <div class="flex items-center gap-2">
+                                        <Link v-if="group.to_object_slug" :href="`/${slug}/crm/${group.to_object_slug}`">
+                                            <Badge variant="secondary" class="rounded-full hover:bg-secondary/80">{{ group.to_object || t('Objet') }}</Badge>
+                                        </Link>
+                                        <Badge v-else variant="secondary" class="rounded-full">{{ group.to_object || t('Objet') }}</Badge>
+                                        <Button v-if="canManage && canQuickCreate(group)" size="sm" variant="outline" @click="openQuickCreate(group)">
+                                            + {{ t('Nouveau') }}
+                                        </Button>
+                                        <Button v-else-if="canManage" size="sm" variant="outline" as-child>
+                                            <Link :href="`/${slug}/crm/records/create?object=${group.to_object_slug ?? ''}&object_id=${group.to_object_id}&link_to=${record.id}&link_relation=${group.id}`">
+                                                + {{ t('Nouveau') }}
+                                            </Link>
+                                        </Button>
+                                    </div>
                                 </div>
                                 <div class="space-y-2">
-                                    <div v-for="item in group.records" :key="item.relation_id" class="flex items-center justify-between rounded-md border p-3">
-                                        <div>
-                                            <Link :href="`/${slug}/crm/records/${item.id}`" class="font-medium hover:underline">{{ item.display_name || ('#' + item.id) }}</Link>
-                                            <div v-if="item.primary_phone" class="text-xs text-muted-foreground">{{ item.primary_phone }}</div>
+                                    <div v-for="item in group.records" :key="item.relation_id" class="flex items-start justify-between gap-3 rounded-md border p-3">
+                                        <div class="min-w-0 space-y-1">
+                                            <div class="flex items-center gap-2">
+                                                <Link :href="`/${slug}/crm/records/${item.id}`" class="font-medium hover:underline">{{ item.display_name || ('#' + item.id) }}</Link>
+                                                <span class="text-xs text-muted-foreground">#{{ item.id }}</span>
+                                            </div>
+                                            <div class="flex flex-wrap gap-x-3 gap-y-1 text-xs text-muted-foreground">
+                                                <span v-if="item.primary_phone">{{ t('Tél.') }}: {{ item.primary_phone }}</span>
+                                                <span v-if="item.primary_email">{{ t('Email') }}: {{ item.primary_email }}</span>
+                                                <span v-if="item.created_at">{{ t('Créé le') }}: {{ formatDateTime(item.created_at) }}</span>
+                                            </div>
                                         </div>
                                         <Button v-if="canManage" variant="ghost" size="sm" @click="unlink(item.relation_id)">{{ t('Retirer') }}</Button>
                                     </div>
@@ -250,7 +317,7 @@ function unlink(relationId: number) {
                                 </div>
                                 <form v-if="canManage" class="mt-3 flex gap-2" @submit.prevent="submitLink(group.id)">
                                     <select v-model="linkForm(group.id).to_record_id" class="border-input bg-background h-9 flex-1 rounded-md border px-3 text-sm" required>
-                                        <option value="">{{ t('Sélectionner un enregistrement...') }}</option>
+                                        <option value="">{{ t('Sélectionner :name...', { name: group.to_object_singular || group.to_object || t('un enregistrement') }) }}</option>
                                         <option v-for="opt in group.options" :key="opt.id" :value="String(opt.id)">{{ opt.display_name }}</option>
                                     </select>
                                     <Button type="submit" :disabled="linkForm(group.id).processing">{{ t('Lier') }}</Button>
@@ -284,7 +351,7 @@ function unlink(relationId: number) {
                     <CardContent class="space-y-4">
                         <div v-for="field in visibleFields" :key="field.id" class="grid gap-1">
                             <div class="text-xs font-medium text-muted-foreground">{{ field.name }}</div>
-                            <div class="text-sm break-words">{{ field.value ?? '—' }}</div>
+                            <div class="text-sm break-words">{{ formatCrmValue(field.value, field.type) }}</div>
                         </div>
                     </CardContent>
                 </Card>
@@ -303,4 +370,52 @@ function unlink(relationId: number) {
             </div>
         </div>
     </div>
+
+    <Dialog :open="!!quickGroup" @update:open="(v: boolean) => { if (!v) quickGroup = null; }">
+        <DialogContent class="max-h-[90vh] overflow-y-auto sm:max-w-2xl">
+            <DialogHeader>
+                <DialogTitle>{{ t('Nouveau') }} {{ quickGroup?.to_object_singular || quickGroup?.to_object || '' }}</DialogTitle>
+                <DialogDescription>{{ t('Créer et lier directement à :name.', { name: object.singular_name }) }}</DialogDescription>
+            </DialogHeader>
+            <form class="space-y-4" @submit.prevent="submitQuickCreate">
+                <div v-for="field in (quickGroup?.to_object_fields ?? [])" :key="field.id" class="grid gap-2">
+                    <Label :for="`quick-${field.slug}`">{{ field.name }}<span v-if="field.is_required" class="text-destructive"> *</span></Label>
+                    <Textarea v-if="field.type === 'textarea'" :id="`quick-${field.slug}`" v-model="quickForm.values[field.slug]" :required="field.is_required" />
+                    <select v-else-if="field.type === 'select'" :id="`quick-${field.slug}`" v-model="quickForm.values[field.slug]" class="border-input bg-background h-9 w-full rounded-md border px-3 text-sm" :required="field.is_required">
+                        <option value="">{{ t('Sélectionner') }}</option>
+                        <option v-for="opt in (field.options ?? [])" :key="String((opt as any).value ?? opt)" :value="String((opt as any).value ?? (opt as any).label ?? opt)">{{ (opt as any).label ?? (opt as any).value ?? opt }}</option>
+                    </select>
+                    <div v-else-if="field.type === 'checkbox'" class="flex items-center gap-2">
+                        <input :id="`quick-${field.slug}`" v-model="quickForm.values[field.slug]" type="checkbox" class="size-4 rounded border-input" />
+                        <span class="text-sm text-muted-foreground">{{ field.name }}</span>
+                    </div>
+                    <DatePicker
+                        v-else-if="field.type === 'date'"
+                        :id="`quick-${field.slug}`"
+                        v-model="quickForm.values[field.slug]"
+                        :placeholder="t('Choisir une date')"
+                    />
+                    <DateTimePicker
+                        v-else-if="field.type === 'datetime'"
+                        :id="`quick-${field.slug}`"
+                        v-model="quickForm.values[field.slug]"
+                        :placeholder="t('Choisir date et heure')"
+                    />
+                    <Input
+                        v-else
+                        :id="`quick-${field.slug}`"
+                        v-model="quickForm.values[field.slug]"
+                        :type="field.type === 'number' || field.type === 'decimal' || field.type === 'currency' ? 'number' : field.type === 'email' ? 'email' : field.type === 'phone' ? 'tel' : field.type === 'url' || field.type === 'image' ? 'url' : 'text'"
+                        :step="field.type === 'decimal' || field.type === 'currency' ? '0.01' : undefined"
+                        :required="field.is_required"
+                    />
+                    <InputError :message="(quickForm.errors as any)[`values.${field.slug}`]" />
+                </div>
+                <DialogFooter>
+                    <Button type="button" variant="outline" @click="quickGroup = null">{{ t('Annuler') }}</Button>
+                    <Button type="submit" :disabled="quickForm.processing">{{ t('Créer') }}</Button>
+                </DialogFooter>
+            </form>
+        </DialogContent>
+    </Dialog>
 </template>

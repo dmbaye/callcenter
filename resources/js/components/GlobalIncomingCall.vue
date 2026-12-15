@@ -833,16 +833,18 @@ const callerNumber = computed(() =>
 );
 
 const crmMatch = ref<{ id: number; display_name: string | null; primary_phone: string | null; url: string } | null>(null);
-watch(callerNumber, async (phone) => {
-    crmMatch.value = null;
+async function refreshCrmMatch(phone = callerNumber.value, navigate = false) {
     const slug = page.props.currentTeam?.slug;
-    if (!slug || !phone || phone.length < 3) return;
+    if (!slug || !phone || phone.length < 3 || phone === '—') {
+        crmMatch.value = null;
+        return;
+    }
     try {
         const res = await fetch(`/${slug}/crm/lookup?phone=${encodeURIComponent(phone)}`, { headers: { Accept: 'application/json' } });
         if (!res.ok) return;
         const data = await res.json();
         crmMatch.value = data.record ?? null;
-        if (callState.incomingCall || callState.inCall) {
+        if (navigate && (callState.incomingCall || callState.inCall)) {
             if (crmMatch.value?.url) {
                 router.visit(crmMatch.value.url, { preserveState: true, preserveScroll: true });
             } else {
@@ -850,9 +852,21 @@ watch(callerNumber, async (phone) => {
             }
         }
     } catch {
-        crmMatch.value = null;
+        // Keep previous match on transient errors.
     }
+}
+
+watch(callerNumber, async (phone) => {
+    crmMatch.value = null;
+    await refreshCrmMatch(phone, true);
 }, { immediate: true });
+
+// When user comes back after creating the contact in CRM, refresh the match.
+watch(() => page.url, () => {
+    if (callerNumber.value && !crmMatch.value) {
+        refreshCrmMatch(callerNumber.value, false);
+    }
+});
 
 /** Screen pop of each ended call, kept while it waits for its outcome. */
 const endedContexts = reactive(new Map<number, InboundContext | null>());

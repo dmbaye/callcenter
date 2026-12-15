@@ -41,8 +41,23 @@ const props = defineProps<{
         without_extension: string[];
         without_queue: string[];
     };
-    queues: string[];
-    outboundCampaigns?: { id: number; name: string; status: string; contacts_count: number }[];
+    queues: { id: number; name: string; total: number; answered: number; missed: number; answer_rate: number }[];
+    serviceLevel?: { target: number; percent: number | null } | null;
+    outboundCampaigns?: {
+        id: number;
+        name: string;
+        status: string;
+        status_label: string;
+        contacts_count: number;
+        queue?: string | null;
+        attempts: number;
+        connected: number;
+        connect_rate: number;
+        conversion_rate: number;
+        abandon_rate: number;
+        penetration: number;
+        callable_now: number;
+    }[];
     csat?: { average: number | null; responses: number; satisfied: number };
     callbacksWaiting?: number;
 }>();
@@ -79,13 +94,6 @@ const rateTone = computed(() =>
             : 'bad',
 );
 
-const roleLabels: Record<string, string> = {
-    owner: 'Propriétaires',
-    admin: 'Administrateurs',
-    supervisor: 'Superviseurs',
-    planner: 'Planificateurs',
-    member: 'Agents',
-};
 
 const todayLabel = formatDateWith(new Date(), {
     weekday: 'long',
@@ -169,7 +177,7 @@ const hasSetupIssues = computed(
                 :label="t('Répondus')"
                 :value="today.answered"
                 :tone="rateTone"
-                :delta="previous ? `${deltaLabel(today.answered, previous.answered)} · ${today.answer_rate}% ${t('répondus')}` : (today.total > 0 ? `${today.answer_rate} % ${t('des appels')}` : undefined)"
+                :delta="previous ? deltaLabel(today.answered, previous.answered) : (today.total > 0 ? `${today.answer_rate} % ${t('des appels')}` : undefined)"
                 :trend="previous ? trendOf(today.answered, previous.answered) : undefined"
             />
             <StatCard
@@ -184,6 +192,13 @@ const hasSetupIssues = computed(
                 :value="formatDuration(today.avg_talk_seconds)"
                 :delta="previous ? deltaLabel(today.avg_talk_seconds ?? 0, previous.avg_talk_seconds ?? 0) : undefined"
                 :trend="previous ? trendOf(today.avg_talk_seconds ?? 0, previous.avg_talk_seconds ?? 0) : undefined"
+            />
+            <StatCard
+                v-if="serviceLevel"
+                :label="t('Niveau de service')"
+                :value="serviceLevel.percent !== null ? `${serviceLevel.percent}%` : '—'"
+                :tone="serviceLevel.percent === null ? 'default' : (serviceLevel.percent >= serviceLevel.target ? 'good' : (serviceLevel.percent >= serviceLevel.target - 10 ? 'warn' : 'bad'))"
+                :hint="t('Objectif : :n%', { n: serviceLevel.target })"
             />
             <StatCard
                 :label="t('Satisfaction (7 j)')"
@@ -290,74 +305,89 @@ const hasSetupIssues = computed(
             </div>
 
             <div class="space-y-6">
-                <Card>
-                    <CardHeader>
-                        <CardTitle>{{ t('Équipe') }}</CardTitle>
-                        <CardDescription>{{
-                            t(':p0 membres', { p0: setup.members })
-                        }}</CardDescription>
-                    </CardHeader>
-                    <CardContent class="space-y-2">
-                        <div
-                            v-for="(count, role) in roles"
-                            :key="role"
-                            class="flex items-center justify-between text-sm"
-                        >
-                            <span class="text-muted-foreground">{{
-                                roleLabels[role] ?? role
-                            }}</span>
-                            <span class="font-medium tabular-nums">{{
-                                count
-                            }}</span>
-                        </div>
-                    </CardContent>
-                </Card>
 
-                <Card>
-                    <CardHeader>
+                <Card class="overflow-hidden">
+                    <CardHeader class="border-b bg-white/60 pb-4 dark:bg-transparent">
                         <CardTitle>{{ t('Files') }}</CardTitle>
-                        <CardDescription>{{
-                            t('Les files auxquelles vos agents répondent.')
-                        }}</CardDescription>
+                        <CardDescription>{{ t('Performance des files sur la période sélectionnée.') }}</CardDescription>
                     </CardHeader>
-                    <CardContent class="flex flex-wrap gap-2">
-                        <Badge
-                            v-for="queue in queues"
-                            :key="queue"
-                            variant="secondary"
-                            class="rounded-full"
-                            >{{ queue }}</Badge
-                        >
-                        <span
-                            v-if="queues.length === 0"
-                            class="text-sm text-muted-foreground"
-                            >{{ t("Aucune file pour l'instant.") }}</span
-                        >
+                    <CardContent class="p-0">
+                        <div v-if="queues.length === 0" class="p-6 text-sm text-muted-foreground">{{ t("Aucune file pour l'instant.") }}</div>
+                        <div v-else class="divide-y">
+                            <div v-for="queue in queues" :key="queue.id" class="flex items-center justify-between gap-4 p-4">
+                                <div class="min-w-0">
+                                    <p class="truncate font-medium">{{ queue.name }}</p>
+                                    <p class="mt-1 text-xs text-muted-foreground">{{ queue.answer_rate }}% {{ t('de réponse') }}</p>
+                                </div>
+                                <div class="flex items-center gap-4 text-sm">
+                                    <div class="text-right">
+                                        <p class="text-[11px] text-muted-foreground">{{ t('Appels') }}</p>
+                                        <p class="font-semibold tabular-nums">{{ queue.total }}</p>
+                                    </div>
+                                    <div class="text-right">
+                                        <p class="text-[11px] text-muted-foreground">{{ t('Répondus') }}</p>
+                                        <p class="font-semibold tabular-nums text-emerald-600">{{ queue.answered }}</p>
+                                    </div>
+                                    <div class="text-right">
+                                        <p class="text-[11px] text-muted-foreground">{{ t('Manqués') }}</p>
+                                        <p class="font-semibold tabular-nums" :class="queue.missed > 0 ? 'text-negative-strong' : ''">{{ queue.missed }}</p>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
                     </CardContent>
                 </Card>
 
-                <Card>
-                    <CardHeader>
+                <Card class="overflow-hidden">
+                    <CardHeader class="border-b bg-white/60 pb-4 dark:bg-transparent">
                         <CardTitle>{{ t('Campagnes sortantes') }}</CardTitle>
-                        <CardDescription>{{ t('Campagnes d’appels sortants.') }}</CardDescription>
+                        <CardDescription>{{ t('Performance des campagnes d’appels sortants.') }}</CardDescription>
                     </CardHeader>
-                    <CardContent class="space-y-2">
-                        <div
-                            v-for="campaign in (outboundCampaigns ?? [])"
-                            :key="campaign.id"
-                            class="flex items-center justify-between gap-3 rounded-md border px-3 py-2 text-sm"
-                        >
-                            <div class="min-w-0">
-                                <div class="truncate font-medium">{{ campaign.name }}</div>
-                                <div class="text-xs text-muted-foreground">{{ campaign.contacts_count }} {{ t('contacts') }}</div>
-                            </div>
-                            <Badge variant="outline" class="rounded-full">{{ campaign.status }}</Badge>
+                    <CardContent class="p-0">
+                        <div v-if="(outboundCampaigns ?? []).length === 0" class="p-6 text-sm text-muted-foreground">
+                            {{ t("Aucune campagne sortante.") }}
                         </div>
-                        <span
-                            v-if="(outboundCampaigns ?? []).length === 0"
-                            class="text-sm text-muted-foreground"
-                            >{{ t("Aucune campagne sortante.") }}</span
-                        >
+                        <div v-else class="divide-y">
+                            <div
+                                v-for="campaign in (outboundCampaigns ?? [])"
+                                :key="campaign.id"
+                                class="space-y-3 p-4"
+                            >
+                                <div class="flex items-start justify-between gap-3">
+                                    <div class="min-w-0">
+                                        <div class="truncate font-medium">{{ campaign.name }}</div>
+                                        <div class="mt-1 text-xs text-muted-foreground">
+                                            {{ campaign.contacts_count }} {{ t('contacts') }}
+                                            <span v-if="campaign.queue"> · {{ campaign.queue }}</span>
+                                        </div>
+                                    </div>
+                                    <Badge variant="outline" class="rounded-full">{{ campaign.status_label || campaign.status }}</Badge>
+                                </div>
+                                <div class="grid grid-cols-2 gap-2 text-xs sm:grid-cols-4">
+                                    <div class="rounded-lg bg-muted/40 p-2">
+                                        <p class="text-muted-foreground">{{ t('Appels') }}</p>
+                                        <p class="mt-1 text-sm font-semibold tabular-nums">{{ campaign.attempts }}</p>
+                                    </div>
+                                    <div class="rounded-lg bg-muted/40 p-2">
+                                        <p class="text-muted-foreground">{{ t('Joignabilité') }}</p>
+                                        <p class="mt-1 text-sm font-semibold tabular-nums">{{ campaign.connect_rate }}%</p>
+                                    </div>
+                                    <div class="rounded-lg bg-muted/40 p-2">
+                                        <p class="text-muted-foreground">{{ t('Conversion') }}</p>
+                                        <p class="mt-1 text-sm font-semibold tabular-nums">{{ campaign.conversion_rate }}%</p>
+                                    </div>
+                                    <div class="rounded-lg bg-muted/40 p-2">
+                                        <p class="text-muted-foreground">{{ t('Liste traitée') }}</p>
+                                        <p class="mt-1 text-sm font-semibold tabular-nums">{{ campaign.penetration }}%</p>
+                                    </div>
+                                </div>
+                                <div class="flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground">
+                                    <span>{{ t('Joints') }}: <span class="font-medium text-foreground tabular-nums">{{ campaign.connected }}</span></span>
+                                    <span>{{ t('Abandon') }}: <span class="font-medium text-foreground tabular-nums">{{ campaign.abandon_rate }}%</span></span>
+                                    <span>{{ t('Appelables') }}: <span class="font-medium text-foreground tabular-nums">{{ campaign.callable_now }}</span></span>
+                                </div>
+                            </div>
+                        </div>
                     </CardContent>
                 </Card>
 

@@ -176,7 +176,7 @@ const playing = ref<string | null>(null);
                         </div>
                     </div>
                     <svg viewBox="0 0 100 30" class="h-10 w-24 shrink-0" preserveAspectRatio="none" aria-hidden="true">
-                        <polyline :points="sparkPoints(Number(card.value) || 1)" fill="none" stroke="currentColor" stroke-width="2.5" class="text-primary/60" stroke-linecap="round" stroke-linejoin="round" />
+                        <polyline :points="sparkPoints(Number(card.value) || 1)" fill="none" stroke="currentColor" stroke-width="1.5" vector-effect="non-scaling-stroke" class="text-primary/60" stroke-linecap="round" stroke-linejoin="round" />
                     </svg>
                 </div>
             </div>

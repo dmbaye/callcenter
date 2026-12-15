@@ -149,7 +149,7 @@ function fmtShortDate(value: string | null | undefined) {
             </div>
           </div>
           <svg viewBox="0 0 100 30" class="mt-4 h-12 w-full" preserveAspectRatio="none" aria-hidden="true">
-            <polyline :points="card.points" fill="none" :stroke="card.stroke" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" opacity="0.9" />
+            <polyline :points="card.points" fill="none" :stroke="card.stroke" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" opacity="0.9" vector-effect="non-scaling-stroke" />
           </svg>
         </CardContent>
       </Card>
@@ -179,7 +179,7 @@ function fmtShortDate(value: string | null | undefined) {
               </div>
             </div>
             <Link :href="`/${slug}/crm/${pipeline.object.slug}`" class="mt-2 inline-flex items-center gap-1 text-sm font-medium text-primary hover:underline">
-              {{ t('Voir les enregistrements') }} <ArrowRight class="size-4" />
+              {{ t('Voir :name', { name: pipeline.object.name.toLowerCase() }) }} <ArrowRight class="size-4" />
             </Link>
           </div>
           <div v-else class="flex flex-col items-center justify-center py-10 text-center">
@@ -198,9 +198,9 @@ function fmtShortDate(value: string | null | undefined) {
               <CardTitle>{{ t('Aperçu des appels et activités CRM') }}</CardTitle>
               <CardDescription>{{ t('Évolution sur la période sélectionnée.') }}</CardDescription>
             </div>
-            <div class="inline-flex items-center rounded-lg border bg-background p-1">
-              <button type="button" class="rounded-md px-3 py-1.5 text-sm font-medium" :class="metric==='calls' ? 'bg-muted text-foreground' : 'text-muted-foreground'" @click="metric='calls'">{{ t('Appels') }}</button>
-              <button type="button" class="rounded-md px-3 py-1.5 text-sm font-medium" :class="metric==='contacts' ? 'bg-muted text-foreground' : 'text-muted-foreground'" @click="metric='contacts'">{{ t('Nouveaux contacts') }}</button>
+            <div class="inline-flex items-center gap-1 rounded-full border bg-muted/40 p-1">
+              <button type="button" class="rounded-full px-4 py-1.5 text-sm font-medium transition-colors" :class="metric==='calls' ? 'bg-primary text-primary-foreground shadow-sm' : 'text-muted-foreground hover:text-foreground'" @click="metric='calls'">{{ t('Appels') }}</button>
+              <button type="button" class="rounded-full px-4 py-1.5 text-sm font-medium transition-colors" :class="metric==='contacts' ? 'bg-primary text-primary-foreground shadow-sm' : 'text-muted-foreground hover:text-foreground'" @click="metric='contacts'">{{ t('Nouveaux contacts') }}</button>
             </div>
           </div>
         </CardHeader>
@@ -221,7 +221,7 @@ function fmtShortDate(value: string | null | undefined) {
               <line x1="0" y1="20" x2="100" y2="20" stroke="currentColor" class="text-slate-200 dark:text-slate-700" stroke-width="0.3" />
               <line x1="0" y1="32" x2="100" y2="32" stroke="currentColor" class="text-slate-200 dark:text-slate-700" stroke-width="0.3" />
               <polygon v-if="chartArea" :points="chartArea" fill="url(#crmArea)" />
-              <polyline v-if="chartPoints" :points="chartPoints" fill="none" :stroke="metric==='calls' ? '#2563eb' : '#7c3aed'" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" />
+              <polyline v-if="chartPoints" :points="chartPoints" fill="none" :stroke="metric==='calls' ? '#2563eb' : '#7c3aed'" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" vector-effect="non-scaling-stroke" />
             </svg>
             <div class="flex justify-between gap-2 text-[11px] text-muted-foreground">
               <span>{{ fmtShortDate(series[0]?.date) }}</span>

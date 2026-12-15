@@ -279,6 +279,18 @@ class CrmRecordsController extends Controller
 
         $fields = $object->fields()->where('is_active', true)->orderBy('sort_order')->get();
         $listFields = $fields->where('show_in_list', true)->values();
+        if ($listFields->isEmpty()) {
+            $listFields = $fields
+                ->reject(fn (CrmField $field) => in_array($field->type, [CrmField::TYPE_TEXTAREA, CrmField::TYPE_IMAGE, CrmField::TYPE_FILE], true))
+                ->take(4)
+                ->values();
+        }
+
+        // Avoid duplicating the primary name in a separate column (display_name already shown).
+        $nameSlugs = ['name', 'nom', 'nom_complet', 'full_name'];
+        $listFields = $listFields
+            ->reject(fn (CrmField $field) => in_array($field->slug, $nameSlugs, true))
+            ->values();
         $search = trim((string) $request->query('search', ''));
         $tab = (string) $request->query('tab', 'all');
         $sort = (string) $request->query('sort', 'created_at');
@@ -288,6 +300,7 @@ class CrmRecordsController extends Controller
             'phone' => 'primary_phone',
             'email' => 'primary_email',
             'created_at' => 'created_at',
+            'updated_at' => 'updated_at',
             default => 'created_at',
         };
 
@@ -319,6 +332,7 @@ class CrmRecordsController extends Controller
                     'primary_phone' => $record->primary_phone,
                     'primary_email' => $record->primary_email,
                     'created_at' => $record->created_at?->toIso8601String(),
+                    'updated_at' => $record->updated_at?->toIso8601String(),
                     'values' => $listFields->mapWithKeys(function (CrmField $field) use ($values) {
                         $value = $values->get($field->id);
 
@@ -369,11 +383,41 @@ class CrmRecordsController extends Controller
             $prefill['phone'] = $phone;
         }
 
+        $linkTo = $request->integer('link_to') ?: null;
+        $linkRelation = $request->integer('link_relation') ?: null;
+        $linkContext = null;
+
+        if ($linkTo && $linkRelation) {
+            $relation = CrmRelationship::query()
+                ->where('team_id', $currentTeam->id)
+                ->where('id', $linkRelation)
+                ->where('to_object_id', $object->id)
+                ->with('fromObject:id,name,slug')
+                ->first();
+
+            $parent = CrmRecord::query()
+                ->where('team_id', $currentTeam->id)
+                ->where('id', $linkTo)
+                ->first();
+
+            if ($relation && $parent && $relation->from_object_id === $parent->crm_object_id) {
+                $linkContext = [
+                    'from_record_id' => $parent->id,
+                    'from_record_name' => $parent->display_name ?: ('#'.$parent->id),
+                    'from_object_name' => $relation->fromObject?->name,
+                    'from_object_slug' => $relation->fromObject?->slug,
+                    'relationship_id' => $relation->id,
+                    'relationship_name' => $relation->name,
+                ];
+            }
+        }
+
         return Inertia::render('crm/RecordForm', [
             'object' => $this->objectPayload($object),
             'fields' => $this->fieldPayload($object),
             'record' => null,
             'prefill' => $prefill,
+            'linkContext' => $linkContext,
         ]);
     }
 
@@ -382,7 +426,34 @@ class CrmRecordsController extends Controller
         $object = $this->resolveObject($request, $currentTeam, $schema);
         abort_unless(CrmAccess::can($request->user(), $currentTeam, 'records', $object), 403);
 
-        $service->create($object, $request->input('values', []), $request->user()->id);
+        $record = $service->create($object, $request->input('values', []), $request->user()->id);
+
+        $linkTo = $request->integer('link_to') ?: null;
+        $linkRelation = $request->integer('link_relation') ?: null;
+
+        if ($linkTo && $linkRelation) {
+            $relation = CrmRelationship::query()
+                ->where('team_id', $currentTeam->id)
+                ->where('id', $linkRelation)
+                ->where('to_object_id', $object->id)
+                ->first();
+
+            $parent = CrmRecord::query()
+                ->where('team_id', $currentTeam->id)
+                ->where('id', $linkTo)
+                ->first();
+
+            if ($relation && $parent && $relation->from_object_id === $parent->crm_object_id) {
+                CrmRecordRelation::query()->firstOrCreate([
+                    'team_id' => $currentTeam->id,
+                    'crm_relationship_id' => $relation->id,
+                    'from_record_id' => $parent->id,
+                    'to_record_id' => $record->id,
+                ]);
+
+                return to_route('crm.records.show', ['current_team' => $currentTeam->slug, 'record' => $parent->id]);
+            }
+        }
 
         return to_route('crm.objects.show', ['current_team' => $currentTeam->slug, 'objectSlug' => $object->slug]);
     }
@@ -417,7 +488,7 @@ class CrmRecordsController extends Controller
         $relationships = CrmRelationship::query()
             ->where('team_id', $currentTeam->id)
             ->where('from_object_id', $object->id)
-            ->with('toObject:id,name')
+            ->with('toObject:id,name,slug,singular_name')
             ->get();
 
         $related = [];
@@ -426,21 +497,40 @@ class CrmRecordsController extends Controller
                 ->where('team_id', $currentTeam->id)
                 ->where('crm_relationship_id', $rel->id)
                 ->where('from_record_id', $record->id)
-                ->with('toRecord:id,display_name,primary_phone,crm_object_id')
+                ->with('toRecord:id,display_name,primary_phone,primary_email,created_at,crm_object_id')
                 ->latest('id')
                 ->limit(20)
                 ->get();
+
+            $targetFields = CrmField::query()
+                ->where('crm_object_id', $rel->to_object_id)
+                ->where('is_active', true)
+                ->with('options:id,crm_field_id,label,value,sort_order')
+                ->orderBy('sort_order')
+                ->get(['id', 'name', 'slug', 'type', 'is_required', 'config']);
 
             $related[] = [
                 'id' => $rel->id,
                 'name' => $rel->name,
                 'to_object' => $rel->toObject?->name,
+                'to_object_singular' => $rel->toObject?->singular_name ?? $rel->toObject?->name,
+                'to_object_slug' => $rel->toObject?->slug,
                 'to_object_id' => $rel->to_object_id,
+                'to_object_fields' => $targetFields->map(fn (CrmField $field) => [
+                    'id' => $field->id,
+                    'name' => $field->name,
+                    'slug' => $field->slug,
+                    'type' => $field->type,
+                    'is_required' => (bool) $field->is_required,
+                    'options' => $field->options->map(fn ($o) => ['label' => $o->label, 'value' => $o->value])->values(),
+                ])->values(),
                 'records' => $links->map(fn ($link) => [
                     'relation_id' => $link->id,
                     'id' => $link->toRecord?->id,
                     'display_name' => $link->toRecord?->display_name,
                     'primary_phone' => $link->toRecord?->primary_phone,
+                    'primary_email' => $link->toRecord?->primary_email,
+                    'created_at' => $link->toRecord?->created_at?->toIso8601String(),
                 ])->values(),
                 'options' => CrmRecord::query()
                     ->where('team_id', $currentTeam->id)

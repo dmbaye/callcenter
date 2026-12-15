@@ -32,11 +32,14 @@ const remoteAudio = ref<HTMLAudioElement | null>(null);
 /**
  * Global incoming-call ringtone.
  */
-const ringtone = new Audio('/sounds/ringtone.mp3');
+const ringtone: HTMLAudioElement | null =
+    typeof window !== 'undefined' ? new Audio('/sounds/ringtone.mp3') : null;
 
-ringtone.loop = true;
-ringtone.preload = 'auto';
-ringtone.volume = 0.8;
+if (ringtone) {
+    ringtone.loop = true;
+    ringtone.preload = 'auto';
+    ringtone.volume = 0.8;
+}
 
 /**
  * Attach the WebRTC remote stream to the global audio element.
@@ -78,8 +81,10 @@ watch(
 
         if (incoming) {
             try {
-                ringtone.currentTime = 0;
-                await ringtone.play();
+                if (ringtone) {
+                    ringtone.currentTime = 0;
+                    await ringtone.play();
+                }
             } catch (error) {
                 console.warn('[SIP] Ringtone playback failed:', error);
             }
@@ -87,8 +92,10 @@ watch(
             return;
         }
 
-        ringtone.pause();
-        ringtone.currentTime = 0;
+        if (ringtone) {
+            ringtone.pause();
+            ringtone.currentTime = 0;
+        }
     },
 );
 

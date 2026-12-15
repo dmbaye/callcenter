@@ -8,8 +8,10 @@ use App\Models\AgentStatus;
 use App\Models\PauseReason;
 use App\Models\Team;
 use App\Models\User;
+use App\Services\Workforce\Timesheets;
 use Carbon\CarbonInterface;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
 
 /**
  * The agent status menu: Prêt, Non prêt (with a reason), Traitement
@@ -75,6 +77,7 @@ class AgentStates
         $reason = $state === AgentState::NotReady ? $reason : null;
         $reasonName = $state === AgentState::NotReady ? ($reason?->name ?? $label) : null;
         $current = $this->current($user, $team);
+        $previous = $current->state ?? AgentState::Ready;
 
         $unchanged = $current->exists
             && $current->state === $state
@@ -105,6 +108,7 @@ class AgentStates
         }
 
         $this->apply($user, $team, $current);
+        $this->syncWorkforceBreak($user, $team, $previous, $state, $unchanged, $reasonName);
         $this->notifier->notifyTeam($team);
 
         return $current;
@@ -263,5 +267,34 @@ class AgentStates
             ->where('user_id', $user->id)
             ->whereNull('ended_at')
             ->update(['ended_at' => $at]);
+    }
+
+    /**
+     * Keep workforce break (timesheet) in sync with dialer not-ready state.
+     */
+    private function syncWorkforceBreak(User $user, Team $team, AgentState $previous, AgentState $next, bool $unchanged, ?string $reasonName = null): void
+    {
+        if ($unchanged) {
+            return;
+        }
+
+        // Meeting pause is system-driven; don't turn it into a workforce break.
+        if ($next === AgentState::NotReady && $reasonName === self::MEETING_REASON) {
+            return;
+        }
+
+        $timesheets = app(Timesheets::class);
+
+        try {
+            if ($next === AgentState::NotReady && $previous !== AgentState::NotReady) {
+                $timesheets->startBreak($team, $user);
+            } elseif ($previous === AgentState::NotReady && $next === AgentState::Ready) {
+                $timesheets->endBreak($team, $user);
+            }
+        } catch (ValidationException) {
+            // Not clocked in, or already on break / not on break.
+        } catch (\Throwable $exception) {
+            report($exception);
+        }
     }
 }
