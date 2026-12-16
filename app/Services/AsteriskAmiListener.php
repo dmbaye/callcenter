@@ -474,6 +474,8 @@ class AsteriskAmiListener
             'snapshot' => ['snapshot' => $this->snapshot],
             'start_spy' => $this->startSpy($arguments),
             'blind_transfer' => $this->blindTransfer($arguments),
+            'hangup' => $this->hangupChannel($arguments),
+            'reconnect_agent' => $this->reconnectAgent($arguments),
             'reload_dialplan' => $this->reloadDialplan(),
             'reload_moh' => $this->runCommand('moh reload'),
             'originate_campaign' => $this->originateCampaign($arguments),
@@ -507,6 +509,112 @@ class AsteriskAmiListener
         }
 
         return [];
+    }
+
+    private function hangupChannel(array $arguments): array
+    {
+        $channel = (string) ($arguments['channel'] ?? '');
+        if ($channel === '' || ! preg_match('/^[A-Za-z0-9_\-\.\/@]+$/', $channel)) {
+            throw new RuntimeException('Invalid channel.');
+        }
+
+        $this->send($this->ami, [
+            'Action' => 'Hangup',
+            'ActionID' => $id = $this->actionId('hangup'),
+            'Channel' => $channel,
+        ]);
+
+        $response = $this->readUntilAction($this->ami, $id);
+        if (($response['Response'] ?? null) !== 'Success') {
+            throw new RuntimeException($response['Message'] ?? 'Asterisk rejected hangup.');
+        }
+
+        return [];
+    }
+
+    private function reconnectAgent(array $arguments): array
+    {
+        $endpoint = $this->safeEndpoint((string) ($arguments['asterisk_key'] ?? ''), (string) ($arguments['extension'] ?? ''));
+        $channels = $this->requestChannels();
+        $active = $this->findActiveChannel($channels, $endpoint);
+
+        if ($active === null) {
+            throw new RuntimeException('No active call found for this extension.');
+        }
+
+        $peer = $active['bridged_channel'];
+        $oldChannel = $active['channel'];
+
+        if ($peer === '' || ! preg_match('/^[A-Za-z0-9_\-\.\/@]+$/', $peer)) {
+            throw new RuntimeException('No bridged caller channel found to reconnect.');
+        }
+
+        // Drop the stale agent leg first (dead browser/WebRTC session).
+        $this->send($this->ami, [
+            'Action' => 'Hangup',
+            'ActionID' => $hangupId = $this->actionId('hangup'),
+            'Channel' => $oldChannel,
+        ]);
+        $this->readUntilAction($this->ami, $hangupId);
+
+        // Call the agent back and bridge them to the caller channel still on hold/bridge.
+        $this->send($this->ami, [
+            'Action' => 'Originate',
+            'ActionID' => $id = $this->actionId('reconnect'),
+            'Channel' => 'PJSIP/'.$endpoint,
+            'Application' => 'Bridge',
+            'Data' => $peer,
+            'Timeout' => (string) config('asterisk.ami.originate_timeout', 30000),
+            'CallerID' => (string) ($arguments['caller_id'] ?? 'Reconnect'),
+            'Async' => 'true',
+        ]);
+
+        $response = $this->readUntilAction($this->ami, $id);
+        if (($response['Response'] ?? null) !== 'Success') {
+            throw new RuntimeException($response['Message'] ?? 'Asterisk rejected reconnect.');
+        }
+
+        return ['channel' => $peer];
+    }
+
+    /**
+     * @param  array<int, array<string, string>>  $channels
+     * @return array{channel: string, bridged_channel: string}|null
+     */
+    private function findActiveChannel(array $channels, string $endpoint): ?array
+    {
+        $prefix = 'PJSIP/'.$endpoint.'-';
+
+        $candidates = array_values(array_filter(
+            $channels,
+            fn (array $channel) => str_starts_with($channel['Channel'] ?? '', $prefix)
+                && ($channel['ChannelStateDesc'] ?? '') === 'Up',
+        ));
+
+        if ($candidates === []) {
+            return null;
+        }
+
+        $channel = $candidates[0];
+        foreach ($candidates as $candidate) {
+            if (($candidate['BridgeId'] ?? '') !== '' || ($candidate['BridgedChannel'] ?? '') !== '') {
+                $channel = $candidate;
+                break;
+            }
+        }
+
+        $peer = $channel['BridgedChannel'] ?? '';
+        if ($peer === '' && ($channel['BridgeId'] ?? '') !== '') {
+            foreach ($channels as $other) {
+                if (($other['BridgeId'] ?? null) === $channel['BridgeId']
+                    && ($other['Channel'] ?? null) !== $channel['Channel']) {
+                    $peer = $other['Channel'];
+                    break;
+                }
+            }
+        }
+
+        return ['channel' => $channel['Channel'], 'bridged_channel' => $peer];
     }
 
     private function blindTransfer(array $arguments): array

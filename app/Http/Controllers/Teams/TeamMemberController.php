@@ -84,6 +84,40 @@ class TeamMemberController extends Controller
      * Remove a member: queue presence, extension, PJSIP endpoint and queue
      * assignments go with the membership.
      */
+    /**
+     * Update a member's basic account info (name/email).
+     */
+    public function updateDetails(Request $request, Team $team, User $user): RedirectResponse
+    {
+        Gate::authorize('updateMember', $team);
+
+        $membership = $team->memberships()->where('user_id', $user->id)->firstOrFail();
+
+        abort_if($membership->role === TeamRole::Owner && ! $request->user()->is($user), 403, __('The team owner details cannot be changed here.'));
+        abort_if(
+            $request->user()->teamRole($team) !== TeamRole::Owner && $membership->role === TeamRole::Admin && ! $request->user()->is($user),
+            403,
+            __('Only the owner can edit an administrator.'),
+        );
+
+        $data = $request->validate([
+            'name' => ['required', 'string', 'max:255'],
+            'email' => ['required', 'string', 'lowercase', 'email', 'max:255', 'unique:users,email,'.$user->id],
+        ]);
+
+        $user->fill($data);
+
+        if ($user->isDirty('email')) {
+            $user->email_verified_at = null;
+        }
+
+        $user->save();
+
+        Inertia::flash('toast', ['type' => 'success', 'message' => __('Member updated.')]);
+
+        return to_route('teams.edit', ['team' => $team->slug]);
+    }
+
     public function destroy(Request $request, Team $team, User $user, AsteriskProvisioner $provisioner): RedirectResponse
     {
         Gate::authorize('removeMember', $team);

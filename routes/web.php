@@ -28,8 +28,18 @@ use App\Http\Controllers\NotificationsController;
 use App\Http\Controllers\Onboarding\OnboardingController;
 use App\Http\Controllers\Onboarding\TourController;
 use App\Http\Controllers\PauseController;
+use App\Http\Controllers\Reports\AdvancedReportController;
+use App\Http\Controllers\Reports\AgentReportController;
+use App\Http\Controllers\Reports\CallReportController;
+use App\Http\Controllers\Reports\CampaignReportController;
+use App\Http\Controllers\Reports\CrmOutcomeReportController;
+use App\Http\Controllers\Reports\QueueReportController;
+use App\Http\Controllers\Reports\ReportScheduleController;
+use App\Http\Controllers\Reports\SavedReportController;
+use App\Http\Controllers\Reports\WorkforceReportController;
 use App\Http\Controllers\SupervisorMonitoringController;
 use App\Http\Controllers\Teams\TeamInvitationController;
+use App\Http\Controllers\TelephonyController;
 use App\Http\Controllers\Workforce\LeaveController as WorkforceLeaveController;
 use App\Http\Controllers\Workforce\RequestsController as WorkforceRequestsController;
 use App\Http\Controllers\Workforce\RosterController;
@@ -82,13 +92,32 @@ Route::prefix('{current_team}')->where(['current_team' => '(?!settings(?:/|$)|ad
         Route::get('dashboard', DashboardController::class)->name('dashboard');
 
         Route::get('calls', [CallsController::class, 'index'])->name('calls');
+        Route::get('reports/calls', [CallReportController::class, 'index'])->name('reports.calls');
+        Route::get('reports/calls/export', [CallReportController::class, 'export'])->name('reports.calls.export');
+        Route::get('reports/agents', [AgentReportController::class, 'index'])->name('reports.agents');
+        Route::get('reports/agents/export', [AgentReportController::class, 'export'])->name('reports.agents.export');
+        Route::get('reports/queues', [QueueReportController::class, 'index'])->name('reports.queues');
+        Route::get('reports/queues/export', [QueueReportController::class, 'export'])->name('reports.queues.export');
+        Route::get('reports/campaigns', [CampaignReportController::class, 'index'])->name('reports.campaigns');
+        Route::get('reports/campaigns/export', [CampaignReportController::class, 'export'])->name('reports.campaigns.export');
+        Route::get('reports/workforce', [WorkforceReportController::class, 'index'])->name('reports.workforce');
+        Route::get('reports/workforce/export', [WorkforceReportController::class, 'export'])->name('reports.workforce.export');
+        Route::get('reports/crm-outcomes', [CrmOutcomeReportController::class, 'index'])->name('reports.crm-outcomes');
+        Route::get('reports/crm-outcomes/export', [CrmOutcomeReportController::class, 'export'])->name('reports.crm-outcomes.export');
+        Route::get('reports/advanced', [AdvancedReportController::class, 'index'])->name('reports.advanced');
+        Route::get('reports/advanced/export', [AdvancedReportController::class, 'export'])->name('reports.advanced.export');
+        Route::post('reports/saved', [SavedReportController::class, 'store'])->name('reports.saved.store');
+        Route::delete('reports/saved/{savedReport}', [SavedReportController::class, 'destroy'])->name('reports.saved.destroy');
+        Route::get('reports/schedules', [ReportScheduleController::class, 'index'])->name('reports.schedules');
+        Route::post('reports/schedules', [ReportScheduleController::class, 'store'])->name('reports.schedules.store');
+        Route::put('reports/schedules/{schedule}', [ReportScheduleController::class, 'update'])->name('reports.schedules.update');
+        Route::delete('reports/schedules/{schedule}', [ReportScheduleController::class, 'destroy'])->name('reports.schedules.destroy');
 
         Route::post('crm/module', [CrmObjectsController::class, 'toggleModule'])->name('crm.module.toggle');
 
         Route::middleware(EnsureCrmEnabled::class)->group(function (): void {
             Route::get('crm', [CrmRecordsController::class, 'index'])->name('crm.records.index');
             Route::get('crm/export', [CrmRecordsController::class, 'export'])->name('crm.records.export');
-            Route::get('crm/dashboard', [CrmObjectsController::class, 'dashboard'])->name('crm.dashboard');
             Route::get('crm/duplicates', [CrmRecordsController::class, 'duplicates'])->name('crm.records.duplicates');
             Route::get('crm/records/{record}/merge', [CrmRecordsController::class, 'mergeWizard'])->whereNumber('record')->name('crm.records.merge.wizard');
             Route::post('crm/records/{record}/merge', [CrmRecordsController::class, 'merge'])->whereNumber('record')->name('crm.records.merge');
@@ -136,6 +165,7 @@ Route::prefix('{current_team}')->where(['current_team' => '(?!settings(?:/|$)|ad
         Route::get('queues', [CallTransferController::class, 'index'])->name('queues.options');
         Route::get('directory', [DirectoryController::class, 'index'])->name('directory');
 
+        Route::get('outcomes/export', [CallOutcomesController::class, 'export'])->name('call-outcomes.export');
         Route::get('outcomes', [CallOutcomesController::class, 'index'])->name('call-outcomes.index');
         Route::post('call-outcomes', [CallOutcomesController::class, 'store'])->name('call-outcomes.store');
         Route::put('call-outcomes/{callOutcome}', [CallOutcomesController::class, 'update'])->name('call-outcomes.update');
@@ -159,6 +189,10 @@ Route::prefix('{current_team}')->where(['current_team' => '(?!settings(?:/|$)|ad
 
         Route::post('presence', [PauseController::class, 'join'])->middleware('throttle:30,1')->name('presence.join');
         Route::post('presence/leave', [PauseController::class, 'leave'])->name('presence.leave');
+
+        Route::get('telephony/active-call', [TelephonyController::class, 'activeCall'])->name('telephony.active-call');
+        Route::post('telephony/reconnect', [TelephonyController::class, 'reconnect'])->middleware('throttle:10,1')->name('telephony.reconnect');
+        Route::post('telephony/sip-log', [TelephonyController::class, 'sipLog'])->middleware('throttle:60,1')->name('telephony.sip-log');
 
         Route::middleware(EnsureCallCenterMode::class)->group(function () {
             // Outbound campaigns

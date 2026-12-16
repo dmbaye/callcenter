@@ -59,7 +59,9 @@ class InboundCallEvents
             'queue' => $event['Queue'] ?? '',
             'number' => $event['Number'] ?? ($event['CallerIDNum'] ?? ''),
             'choice' => ($event['Choice'] ?? '') !== '' ? $event['Choice'] : ($known['choice'] ?? null),
-            'did' => $known['did'] ?? null,
+            'did' => ($event['Did'] ?? $event['DID'] ?? $event['Exten'] ?? $event['Called'] ?? $event['DNID'] ?? '') !== ''
+                ? ($event['Did'] ?? $event['DID'] ?? $event['Exten'] ?? $event['Called'] ?? $event['DNID'])
+                : ($known['did'] ?? null),
             'at' => $known['at'] ?? time(),
         ], self::CONTEXT_TTL);
     }
@@ -135,6 +137,7 @@ class InboundCallEvents
         return [
             'number' => $raw,
             'queue' => $queue->name,
+            'calledNumber' => $cached['did'] ?? (($event['Exten'] ?? '') !== '' ? $event['Exten'] : null),
             'choice' => $cached['choice'] ?? null,
             'waitSeconds' => isset($event['HoldTime']) ? (int) $event['HoldTime'] : (isset($cached['at']) ? max(0, time() - (int) $cached['at']) : null),
             'contact' => $contact ? [

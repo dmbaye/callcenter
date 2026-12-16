@@ -7,6 +7,7 @@ use App\Services\CampaignCallEvents;
 use App\Services\InboundCallEvents;
 use App\Services\MonitoringNotifier;
 use Illuminate\Console\Command;
+use Illuminate\Support\Facades\Log;
 
 class AsteriskAmiListen extends Command
 {
@@ -18,12 +19,18 @@ class AsteriskAmiListen extends Command
 
     public function handle(AsteriskAmiListener $listener, MonitoringNotifier $notifier, CampaignCallEvents $campaignEvents, InboundCallEvents $inboundEvents): int
     {
+        $log = function (string $message): void {
+            $this->line($message);
+            Log::channel('ami')->info($message);
+        };
+
         $listener->run(
             max(1, (int) $this->option('interval')),
             $this->option('socket') ?: null,
-            fn (string $message) => $this->line($message),
+            $log,
             fn (array $keys) => $notifier->notifyKeys($keys),
             function (array $event) use ($campaignEvents, $inboundEvents): void {
+                Log::channel('ami')->debug('AMI event', ['event' => $event['Event'] ?? null, 'user_event' => $event['UserEvent'] ?? null]);
                 $campaignEvents->handle($event);
                 $inboundEvents->handle($event);
             },

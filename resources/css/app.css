@@ -120,7 +120,7 @@
 :root {
     /* Typography */
     --app-font-sans:
-        'Google Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto,
+        'Figtree', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto,
         ui-sans-serif, sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji';
     --app-font-display: var(--app-font-sans);
     --app-font-size: 14px; /* font-size-100 */

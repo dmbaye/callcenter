@@ -12,6 +12,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
+import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '@/components/ui/sheet';
 
 type FieldType = 'text' | 'textarea' | 'number' | 'decimal' | 'boolean' | 'date' | 'datetime' | 'email' | 'phone' | 'url' | 'select' | 'multiselect' | 'currency' | 'image';
 
@@ -249,6 +250,10 @@ function saveObject() {
   });
 }
 
+function closeSheet() {
+  router.visit(`/${slug.value}/settings/crm`);
+}
+
 function previewInputType(type: FieldType) {
   if (type === 'number' || type === 'decimal' || type === 'currency') return 'number';
   if (type === 'date') return 'date';
@@ -263,7 +268,9 @@ function previewInputType(type: FieldType) {
 <template>
   <Head :title="t('Modifier l’objet CRM')" />
 
-  <div class="flex h-full flex-1 flex-col gap-5 overflow-x-auto p-4">
+  <Sheet :open="true" @update:open="(v) => { if (!v) closeSheet(); }">
+    <SheetContent side="right" class="w-full overflow-y-auto p-6 sm:max-w-5xl">
+      <div class="flex flex-1 flex-col gap-5">
     <div class="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
       <div class="flex items-start gap-3">
         <div class="flex size-11 shrink-0 items-center justify-center rounded-xl border bg-muted/30">
@@ -301,7 +308,7 @@ function previewInputType(type: FieldType) {
           <div class="grid gap-2">
             <Label for="obj_icon">{{ t('Icône') }}</Label>
             <div class="flex gap-2">
-              <select id="obj_icon" v-model="objectDraft.icon" class="border-input bg-background h-9 w-full rounded-md border px-3 text-sm">
+              <select id="obj_icon" v-model="objectDraft.icon" class="border-input bg-background h-9 w-full rounded-full border px-3 text-sm">
                 <option v-for="icon in iconOptions" :key="icon" :value="icon">{{ icon }}</option>
               </select>
               <div class="flex size-9 shrink-0 items-center justify-center rounded-md border bg-muted/30">
@@ -384,7 +391,7 @@ function previewInputType(type: FieldType) {
                 </div>
                 <div class="grid gap-2">
                   <Label>{{ t('Type de donnée') }}</Label>
-                  <select v-model="selectedField!.type" class="border-input bg-background h-9 rounded-md border px-3 text-sm">
+                  <select v-model="selectedField!.type" class="border-input bg-background h-9 rounded-full border px-3 text-sm">
                     <option v-for="type in availableTypes" :key="type" :value="type">{{ typeLabels[type] || type }}</option>
                   </select>
                 </div>
@@ -451,7 +458,7 @@ function previewInputType(type: FieldType) {
             </div>
             <div class="grid gap-2">
               <Label>{{ t('Objet lié') }}</Label>
-              <select v-model="rel.to_object_id" class="border-input bg-background h-9 rounded-md border px-3 text-sm">
+              <select v-model="rel.to_object_id" class="border-input bg-background h-9 rounded-full border px-3 text-sm">
                 <option value="">{{ t('Sélectionner') }}</option>
                 <option v-for="o in (props.objects || [])" :key="o.id" :value="String(o.id)">{{ o.name }}</option>
               </select>
@@ -528,7 +535,7 @@ function previewInputType(type: FieldType) {
             <div v-for="field in fields" :key="field.id" class="grid gap-2">
               <Label>{{ field.label || t('Champ') }} <span v-if="field.is_required" class="text-destructive">*</span></Label>
               <Textarea v-if="field.type === 'textarea'" disabled :placeholder="field.placeholder || ''" />
-              <select v-else-if="field.type === 'select' || field.type === 'multiselect'" disabled class="border-input bg-background h-9 rounded-md border px-3 text-sm">
+              <select v-else-if="field.type === 'select' || field.type === 'multiselect'" disabled class="border-input bg-background h-9 rounded-full border px-3 text-sm">
                 <option>{{ t('Sélectionner...') }}</option>
                 <option v-for="opt in field.options.filter(Boolean)" :key="opt">{{ opt }}</option>
               </select>
@@ -557,5 +564,7 @@ function previewInputType(type: FieldType) {
         <Button :disabled="submitting" @click="saveObject"><Check class="mr-2 size-4" />{{ submitting ? t('Enregistrement...') : t('Enregistrer les modifications') }}</Button>
       </div>
     </template>
-  </div>
+      </div>
+    </SheetContent>
+  </Sheet>
 </template>

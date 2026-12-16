@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { t } from '@/lib/i18n';
-import { Head, Link, useForm, usePage } from '@inertiajs/vue3';
+import { Head, router, Link, useForm, usePage } from '@inertiajs/vue3';
 import { computed } from 'vue';
 import Heading from '@/components/Heading.vue';
 import InputError from '@/components/InputError.vue';
@@ -11,6 +11,8 @@ import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import DatePicker from '@/components/DatePicker.vue';
 import DateTimePicker from '@/components/DateTimePicker.vue';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '@/components/ui/sheet';
 import type { Team } from '@/types';
 
 type CrmField = {
@@ -70,6 +72,18 @@ function isVisible(field: CrmField): boolean {
     return true;
 }
 
+function closeSheet() {
+    if (props.linkContext?.from_record_id) {
+        router.visit(`/${slug.value}/crm/records/${props.linkContext.from_record_id}`);
+        return;
+    }
+    if (props.record) {
+        router.visit(`/${slug.value}/crm/records/${props.record.id}`);
+        return;
+    }
+    router.visit(`/${slug.value}/crm?object=${props.object.slug}`);
+}
+
 function submit() {
     if (props.record) {
         form.put(`/${slug.value}/crm/records/${props.record.id}`);
@@ -82,11 +96,14 @@ function submit() {
 <template>
     <Head :title="record ? t('Modifier :name', { name: object.singular_name }) : t('Nouveau :name', { name: object.singular_name })" />
 
-    <div class="flex h-full flex-1 flex-col gap-4 overflow-x-auto p-4">
-        <Heading
-            :title="record ? t('Modifier :name', { name: object.singular_name }) : t('Nouveau :name', { name: object.singular_name })"
-            :description="t('Remplissez les informations.')"
-        />
+    <Sheet :open="true" @update:open="(v) => { if (!v) closeSheet(); }">
+      <SheetContent side="right" class="w-full overflow-y-auto p-6 sm:max-w-2xl">
+        <SheetHeader class="pr-8">
+          <SheetTitle>{{ record ? t('Modifier :name', { name: object.singular_name }) : t('Nouveau :name', { name: object.singular_name }) }}</SheetTitle>
+          <SheetDescription>{{ t('Remplissez les informations.') }}</SheetDescription>
+        </SheetHeader>
+
+        <div class="mt-4 flex flex-1 flex-col gap-4">
 
         <div v-if="linkContext" class="max-w-3xl rounded-lg border border-primary/20 bg-primary/5 p-3 text-sm">
             {{ t('Ce :name sera lié à', { name: object.singular_name.toLowerCase() }) }}
@@ -115,17 +132,21 @@ function submit() {
                             :id="field.slug"
                             v-model="form.values[field.slug]"
                         />
-                        <select
+                        <Select
                             v-else-if="field.type === 'select' || field.type === 'picklist'"
-                            :id="field.slug"
-                            v-model="form.values[field.slug]"
-                            class="border-input bg-background h-9 rounded-md border px-3 text-sm"
+                            :model-value="String(form.values[field.slug] ?? '') || '__none__'"
+                            @update:model-value="(v) => { form.values[field.slug] = v === '__none__' ? '' : v; }"
                         >
-                            <option value="">{{ t('Sélectionner') }}</option>
-                            <option v-for="option in field.options" :key="option.value" :value="option.value">
-                                {{ option.label }}
-                            </option>
-                        </select>
+                            <SelectTrigger :id="field.slug" class="w-full">
+                                <SelectValue :placeholder="t('Sélectionner')" />
+                            </SelectTrigger>
+                            <SelectContent>
+                                <SelectItem value="__none__">{{ t('Sélectionner') }}</SelectItem>
+                                <SelectItem v-for="option in field.options" :key="option.value" :value="String(option.value)">
+                                    {{ option.label }}
+                                </SelectItem>
+                            </SelectContent>
+                        </Select>
                         <div v-else-if="field.type === 'multiselect'" class="grid gap-2 rounded-md border p-3">
                             <label v-for="option in field.options" :key="option.value" class="flex items-center gap-2 text-sm">
                                 <input type="checkbox" :value="option.value" :checked="Array.isArray(form.values[field.slug]) && (form.values[field.slug] as any[]).includes(option.value)" @change="(e: any) => { const arr = Array.isArray(form.values[field.slug]) ? [...(form.values[field.slug] as any[])] : []; if (e.target.checked) { if (!arr.includes(option.value)) arr.push(option.value); } else { const i = arr.indexOf(option.value); if (i >= 0) arr.splice(i, 1); } (form.values as any)[field.slug] = arr; }" />
@@ -163,12 +184,12 @@ function submit() {
 
                     <div class="flex gap-2 pt-2">
                         <Button type="submit" :disabled="form.processing">{{ t('Enregistrer') }}</Button>
-                        <Button variant="outline" as-child>
-                            <Link :href="`/${slug}/crm?object=${object.slug}`">{{ t('Annuler') }}</Link>
-                        </Button>
+                        <Button type="button" variant="outline" @click="closeSheet">{{ t('Annuler') }}</Button>
                     </div>
                 </form>
             </CardContent>
         </Card>
-    </div>
+        </div>
+      </SheetContent>
+    </Sheet>
 </template>

@@ -13,6 +13,7 @@ use App\Http\Controllers\Settings\CrmController;
 use App\Http\Controllers\Settings\NotificationPreferencesController;
 use App\Http\Controllers\Settings\PauseReasonsController;
 use App\Http\Controllers\Settings\ProfileController;
+use App\Http\Controllers\Settings\ReportingSettingsController;
 use App\Http\Controllers\Settings\SecurityController;
 use App\Http\Controllers\Settings\WrapUpOutcomesController;
 use App\Http\Controllers\Teams\TeamController;
@@ -121,6 +122,8 @@ Route::middleware(['auth', 'verified'])->group(function () {
 
     Route::middleware(EnsureCurrentTeamMatches::class)->group(function () {
         Route::get('settings/crm', [CrmController::class, 'edit'])->name('crm-settings.edit');
+        Route::get('settings/reporting', [ReportingSettingsController::class, 'edit'])->name('reporting-settings.edit');
+        Route::put('settings/reporting', [ReportingSettingsController::class, 'update'])->name('reporting-settings.update');
     });
 
     Route::prefix('settings/wrap-up-outcomes')->name('wrap-up-outcomes.')->middleware([EnsureCurrentTeamMatches::class, EnsureCallCenterMode::class])->group(function () {
@@ -147,6 +150,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
 
         Route::post('settings/teams/{team}/members', [TeamMemberController::class, 'store'])->name('teams.members.store');
         Route::patch('settings/teams/{team}/members/{user}', [TeamMemberController::class, 'update'])->name('teams.members.update');
+        Route::patch('settings/teams/{team}/members/{user}/details', [TeamMemberController::class, 'updateDetails'])->name('teams.members.details');
         Route::patch('settings/teams/{team}/members/{user}/supervisor', [TeamMemberController::class, 'assignSupervisor'])->name('teams.members.supervisor');
         Route::delete('settings/teams/{team}/members/{user}', [TeamMemberController::class, 'destroy'])->name('teams.members.destroy');
 

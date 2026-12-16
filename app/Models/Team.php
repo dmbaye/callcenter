@@ -64,7 +64,7 @@ use LogicException;
     'legal_name', 'industry', 'company_size', 'planned_agents', 'use_case',
     'country', 'city', 'address', 'phone', 'contact_email', 'website',
     'rccm', 'nif', 'acquisition_source', 'marketing_opt_in',
-    'service_level_enabled', 'service_level_target', 'crm_permissions', 'crm_enabled',
+    'service_level_enabled', 'service_level_target', 'crm_permissions', 'crm_enabled', 'reporting_settings',
 ])]
 class Team extends Model
 {
@@ -462,6 +462,7 @@ class Team extends Model
             'service_level_target' => 'integer',
             'wrap_up_outcomes' => 'array',
             'crm_enabled' => 'boolean',
+            'reporting_settings' => 'array',
             'profile_completed_at' => 'datetime',
             'onboarded_at' => 'datetime',
         ];

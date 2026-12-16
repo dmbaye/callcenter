@@ -52,7 +52,7 @@ const recommended = computed(() => {
 <template>
     <Head :title="t('Centre d’aide')" />
 
-    <div class="mx-auto w-full max-w-5xl space-y-10 p-4 md:p-8">
+    <div class="mx-auto w-full max-w-5xl space-y-10 p-4">
         <header class="space-y-4">
             <div class="space-y-1">
                 <h1

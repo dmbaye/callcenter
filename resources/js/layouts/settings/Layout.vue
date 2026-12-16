@@ -84,6 +84,11 @@ const sidebarNavGroups = computed<{ title: string; items: NavItemWithMatch[] }[]
             title: t('CRM'),
             items: [{ title: t('CRM'), href: '/settings/crm' }],
         });
+
+        groups.push({
+            title: t('Rapports'),
+            items: [{ title: t('Rapports'), href: '/settings/reporting' }],
+        });
     }
 
     return groups;

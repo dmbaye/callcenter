@@ -277,8 +277,17 @@ class MeetingsController extends Controller
         $user = $request->user();
         $meeting->load(['creator:id,name', 'invitees:users.id,users.name', 'notesEditor:id,name']);
 
+        $connectedIds = $this->connectedParticipantIds($meeting);
+
+        // Ensure the creator appears in the participants list when connected.
+        if ($connectedIds !== null && $meeting->creator && in_array($meeting->creator->id, $connectedIds, true) && ! $meeting->invitees->contains('id', $meeting->creator->id)) {
+            $creator = $meeting->creator;
+            $creator->setRelation('pivot', (object) ['joined_at' => now()]);
+            $meeting->setRelation('invitees', $meeting->invitees->push($creator));
+        }
+
         return Inertia::render('meetings/Show', [
-            'meeting' => $this->row($meeting, $user, $currentTeam),
+            'meeting' => $this->row($meeting, $user, $currentTeam, $connectedIds),
             'identity' => $this->identity($user),
             'me' => ['id' => $user->id, 'name' => $user->name],
             'canEnd' => $this->canManage($user, $currentTeam, $meeting),
@@ -634,8 +643,11 @@ class MeetingsController extends Controller
         return response()->json(['recording' => false]);
     }
 
-    /** @return array<string, mixed> */
-    private function row(Meeting $meeting, User $user, Team $team): array
+    /**
+     * @param  list<int>|null  $connectedIds
+     * @return array<string, mixed>
+     */
+    private function row(Meeting $meeting, User $user, Team $team, ?array $connectedIds = null): array
     {
         $meeting->setRelation('team', $team);
         $invitees = $meeting->relationLoaded('invitees') ? $meeting->invitees : collect();
@@ -656,11 +668,12 @@ class MeetingsController extends Controller
             'isOrganizer' => $creatorId === $user->id,
             'canManage' => $this->canManage($user, $team, $meeting),
             'participants' => $invitees
-                ->reject(fn (User $invitee) => $invitee->id === $creatorId)
                 ->map(fn (User $invitee) => [
                     'id' => $invitee->id,
                     'name' => $invitee->name,
-                    'joined' => $invitee->pivot?->joined_at !== null,
+                    'joined' => $connectedIds !== null
+                        ? in_array($invitee->id, $connectedIds, true)
+                        : $invitee->pivot?->joined_at !== null,
                 ])
                 ->values()
                 ->all(),
@@ -692,6 +705,38 @@ class MeetingsController extends Controller
     private function identity(User $user): string
     {
         return 'u'.$user->id;
+    }
+
+    /**
+     * IDs of users currently connected to the LiveKit room (best effort).
+     *
+     * @return list<int>|null
+     */
+    private function connectedParticipantIds(Meeting $meeting): ?array
+    {
+        if (! $meeting->isLive() || ! $this->liveKit->isConfigured()) {
+            return null;
+        }
+
+        try {
+            $participants = $this->liveKit->participants($meeting->room_name);
+        } catch (Throwable $exception) {
+            report($exception);
+
+            return null;
+        }
+
+        $ids = [];
+
+        foreach ($participants as $participant) {
+            $identity = (string) ($participant['identity'] ?? '');
+
+            if (preg_match('/^u(\d+)$/', $identity, $matches) === 1) {
+                $ids[] = (int) $matches[1];
+            }
+        }
+
+        return array_values(array_unique($ids));
     }
 
     /** The creator, and owners/admins/supervisors of the team, run the meeting. */

@@ -38,7 +38,11 @@ const rows = computed(() => {
         list.push({ label: 'Entreprise', value: context.contact.company });
     }
 
-    list.push({ label: 'File', value: context.queue });
+    list.push({ label: t('File'), value: context.queue });
+
+    if (context.calledNumber) {
+        list.push({ label: t('Numéro appelé'), value: context.calledNumber });
+    }
 
     if (context.choice) {
         list.push({ label: t('Choix SVI'), value: context.choice });
@@ -46,7 +50,7 @@ const rows = computed(() => {
 
     if (context.waitSeconds !== null) {
         list.push({
-            label: 'Attente',
+            label: t('Temps d’attente'),
             value: formatDuration(context.waitSeconds),
         });
     }

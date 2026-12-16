@@ -174,6 +174,7 @@ export type MonitoringSummary = {
     ringing: number;
     paused: number;
     offline: number;
+    scheduled_now?: number;
 };
 
 export type AgentCallDetails = {

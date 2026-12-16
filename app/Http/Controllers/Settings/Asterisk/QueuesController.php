@@ -144,6 +144,8 @@ class QueuesController extends Controller
             report($exception);
         }
 
+        Inertia::flash('toast', ['type' => 'success', 'message' => __('Queue created.')]);
+
         return back();
     }
 
@@ -191,6 +193,8 @@ class QueuesController extends Controller
         }
 
         $dialplan->syncTeamRouting($team);
+
+        Inertia::flash('toast', ['type' => 'success', 'message' => __('Queue settings saved.')]);
 
         return back();
     }
@@ -241,6 +245,8 @@ class QueuesController extends Controller
 
         // Overflows, IVR options and numbers pointing at it now hang up cleanly.
         $dialplan->syncTeamRouting($team);
+
+        Inertia::flash('toast', ['type' => 'success', 'message' => __('Queue deleted.')]);
 
         return back();
     }

@@ -143,7 +143,15 @@ const kpiCards = computed(() => {
         });
     }
     cards.push({ label: t('Appels en attente'), value: s.summary.waiting, delta: t('Plus longue attente : :v', { v: formatDuration(s.summary.longest_wait) }), trend: s.summary.waiting === 0 ? 'up' : 'down', tone: waitingTone.value });
-    cards.push({ label: t('Agents disponibles'), value: s.summary.free, delta: t('Sur :total agent(s)', { total: s.summary.agents }), trend: s.summary.free > 0 ? 'up' : 'down', tone: s.summary.free > 0 ? 'good' : 'default' });
+    cards.push({
+        label: t('Agents disponibles'),
+        value: s.summary.free,
+        delta: s.summary.scheduled_now !== undefined
+            ? t('sur :scheduled agent(s) prévu(s) sur le shift actuel', { scheduled: s.summary.scheduled_now })
+            : t('Sur :total agent(s)', { total: s.summary.agents }),
+        trend: s.summary.free > 0 ? 'up' : 'down',
+        tone: s.summary.free > 0 ? 'good' : 'default',
+    });
     cards.push({ label: t('Appels actifs'), value: s.summary.in_call, delta: t(':ringing en sonnerie', { ringing: s.summary.ringing }), trend: 'neutral', tone: s.summary.in_call > 0 ? 'info' : 'default' });
     return cards;
 });
@@ -202,7 +210,7 @@ const queueStats = computed(() => {
                         <CardDescription>{{ t("Appelants en attente d'un agent, par file d'attente.") }}</CardDescription>
                     </div>
                     <div class="flex flex-wrap items-center gap-2">
-                        <select v-if="queueNames.length > 0" v-model="queueFilter" class="border-input bg-background h-9 rounded-md border px-3 text-sm">
+                        <select v-if="queueNames.length > 0" v-model="queueFilter" class="border-input bg-background h-9 rounded-full border px-3 text-sm">
                             <option value="all">{{ t('Toutes les files') }}</option>
                             <option v-for="q in queueNames" :key="q" :value="q">{{ q }}</option>
                         </select>
@@ -376,7 +384,7 @@ const queueStats = computed(() => {
                                 <Search class="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
                                 <Input v-model="agentSearch" :placeholder="t('Rechercher un agent...')" class="pl-9" />
                             </div>
-                            <select v-model="agentFilter" class="border-input bg-background h-9 rounded-md border px-3 text-sm">
+                            <select v-model="agentFilter" class="border-input bg-background h-9 rounded-full border px-3 text-sm">
                                 <option value="all">{{ t('Tous') }}</option>
                                 <option value="available">{{ t('Disponibles') }}</option>
                                 <option value="busy">{{ t('En appel') }}</option>

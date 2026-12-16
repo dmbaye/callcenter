@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\Campaign;
 use App\Models\CrmRecord;
+use App\Models\ShiftAssignment;
 use App\Models\Team;
 use App\Models\User;
 use App\Services\AgentStates;
@@ -272,6 +273,13 @@ class SupervisorMonitoringController extends Controller
             return $agent;
         })->values();
 
+        $scheduledNow = ShiftAssignment::query()
+            ->where('team_id', $team->id)
+            ->where('starts_at', '<=', now())
+            ->where('ends_at', '>=', now())
+            ->distinct('user_id')
+            ->count('user_id');
+
         return [
             'live' => $live,
             'agents' => $agentRows->all(),
@@ -288,6 +296,7 @@ class SupervisorMonitoringController extends Controller
                 'ringing' => $count('ringing'),
                 'paused' => $count(AsteriskQueueMembers::PAUSED),
                 'offline' => $count(AsteriskQueueMembers::OFFLINE),
+                'scheduled_now' => $scheduledNow,
             ],
         ];
     }

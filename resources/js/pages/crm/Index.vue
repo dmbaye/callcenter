@@ -38,7 +38,9 @@ import {
     DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import { Input } from '@/components/ui/input';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
+import RecordFormSheet from '@/components/crm/RecordFormSheet.vue';
 import type { Team } from '@/types';
 
 type CrmField = { id: number; name: string; slug: string; type: string; show_in_list?: boolean };
@@ -87,6 +89,23 @@ defineOptions({
 
 const page = usePage();
 const slug = computed(() => page.props.currentTeam?.slug ?? '');
+
+const formSheetOpen = ref(false);
+const formSheetUrl = ref<string | null>(null);
+
+function openCreateSheet() {
+    formSheetUrl.value = `/${slug.value}/crm/records/create?object=${props.object.slug}`;
+    formSheetOpen.value = true;
+}
+
+function openEditSheet(recordId: number) {
+    formSheetUrl.value = `/${slug.value}/crm/records/${recordId}/edit`;
+    formSheetOpen.value = true;
+}
+
+function onRecordSaved() {
+    router.reload({ only: ['records', 'stats'] });
+}
 const search = ref(props.filters.search ?? '');
 const activeTab = ref(props.filters.tab ?? 'all');
 const sortBy = ref(props.filters.sort ?? 'created_at');
@@ -352,10 +371,8 @@ const cards = computed(() => {
                 <Button variant="outline" as-child>
                     <a :href="`/${slug}/crm/export?object=${object.slug}&search=${encodeURIComponent(search || '')}`"><Download class="mr-2 size-4" />{{ t('Exporter') }}</a>
                 </Button>
-                <Button v-if="canManage" as-child>
-                    <Link :href="`/${slug}/crm/records/create?object=${object.slug}`">
-                        <Plus class="mr-2 size-4" />{{ t('Nouveau') }} {{ object.singular_name }}
-                    </Link>
+                <Button v-if="canManage" @click="openCreateSheet">
+                    <Plus class="mr-2 size-4" />{{ t('Nouveau') }} {{ object.singular_name }}
                 </Button>
             </div>
         </div>
@@ -419,8 +436,8 @@ const cards = computed(() => {
                                             <DropdownMenuItem as-child>
                                                 <Link :href="`/${slug}/crm/records/${record.id}`">{{ t('Voir') }}</Link>
                                             </DropdownMenuItem>
-                                            <DropdownMenuItem v-if="canManage" as-child>
-                                                <Link :href="`/${slug}/crm/records/${record.id}/edit`">{{ t('Modifier') }}</Link>
+                                            <DropdownMenuItem v-if="canManage" @click="openEditSheet(record.id)">
+                                                {{ t('Modifier') }}
                                             </DropdownMenuItem>
                                             <DropdownMenuItem v-if="canManage" class="text-destructive focus:text-destructive" @click="destroyRecord(record.id)">
                                                 {{ t('Supprimer') }}
@@ -457,7 +474,7 @@ const cards = computed(() => {
                                 <DropdownMenuTrigger as-child><Button variant="ghost" size="icon" class="size-8"><Ellipsis class="size-4" /></Button></DropdownMenuTrigger>
                                 <DropdownMenuContent align="end">
                                     <DropdownMenuItem as-child><Link :href="`/${slug}/crm/records/${record.id}`">{{ t('Voir') }}</Link></DropdownMenuItem>
-                                    <DropdownMenuItem v-if="canManage" as-child><Link :href="`/${slug}/crm/records/${record.id}/edit`">{{ t('Modifier') }}</Link></DropdownMenuItem>
+                                    <DropdownMenuItem v-if="canManage" @click="openEditSheet(record.id)">{{ t('Modifier') }}</DropdownMenuItem>
                                     <DropdownMenuItem v-if="canManage" class="text-destructive focus:text-destructive" @click="destroyRecord(record.id)">{{ t('Supprimer') }}</DropdownMenuItem>
                                 </DropdownMenuContent>
                             </DropdownMenu>
@@ -545,7 +562,7 @@ const cards = computed(() => {
                 <div class="space-y-4">
                     <div class="space-y-2">
                         <label class="text-sm font-medium">{{ t('Téléphone') }}</label>
-                        <select v-model="filterPhone" class="border-input bg-background h-9 w-full rounded-md border px-3 text-sm">
+                        <select v-model="filterPhone" class="border-input bg-background h-9 w-full rounded-full border px-3 text-sm">
                             <option value="all">{{ t('Tous') }}</option>
                             <option v-if="hasPhoneField" value="with_phone">{{ t('Avec téléphone') }}</option>
                             <option v-if="hasPhoneField" value="without_phone">{{ t('Sans téléphone') }}</option>
@@ -553,7 +570,7 @@ const cards = computed(() => {
                     </div>
                     <div class="space-y-2">
                         <label class="text-sm font-medium">{{ t('Tri') }}</label>
-                        <select v-model="sortBy" class="border-input bg-background h-9 w-full rounded-md border px-3 text-sm">
+                        <select v-model="sortBy" class="border-input bg-background h-9 w-full rounded-full border px-3 text-sm">
                             <option value="created_at">{{ t('Date de création') }}</option>
                             <option value="updated_at">{{ t('Date de mise à jour') }}</option>
                             <option value="name">{{ t('Nom') }}</option>
@@ -563,7 +580,7 @@ const cards = computed(() => {
                     </div>
                     <div class="space-y-2">
                         <label class="text-sm font-medium">{{ t('Ordre') }}</label>
-                        <select v-model="sortDir" class="border-input bg-background h-9 w-full rounded-md border px-3 text-sm">
+                        <select v-model="sortDir" class="border-input bg-background h-9 w-full rounded-full border px-3 text-sm">
                             <option value="desc">{{ t('Descendant') }}</option>
                             <option value="asc">{{ t('Ascendant') }}</option>
                         </select>
@@ -575,5 +592,6 @@ const cards = computed(() => {
                 </DialogFooter>
             </DialogContent>
         </Dialog>
+        <RecordFormSheet v-model:open="formSheetOpen" :url="formSheetUrl" @saved="onRecordSaved" />
     </div>
 </template>

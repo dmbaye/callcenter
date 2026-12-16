@@ -4,21 +4,19 @@ import { Link, router, usePage } from '@inertiajs/vue3';
 import {
     Activity,
     CalendarDays,
-    ChevronRight,
+    ChartColumn,
     ClipboardList,
     Database,
-    LifeBuoy,
-    ServerCog,
     LayoutGrid,
+    LifeBuoy,
     Megaphone,
+    ServerCog,
     Timeline,
     Video,
 } from '@lucide/vue';
 import * as lucideIcons from '@lucide/vue';
 
-import AppLogo from '@/components/AppLogo.vue';
-import NavFooter from '@/components/NavFooter.vue';
-import NavMain from '@/components/NavMain.vue';
+import AppLogoIcon from '@/components/AppLogoIcon.vue';
 import NavUser from '@/components/NavUser.vue';
 import TeamSwitcher from '@/components/TeamSwitcher.vue';
 import { useTeamMode } from '@/composables/useTeamMode';
@@ -34,13 +32,9 @@ import {
     SidebarMenu,
     SidebarMenuButton,
     SidebarMenuItem,
+    SidebarSeparator,
     useSidebar,
 } from '@/components/ui/sidebar';
-import {
-    Collapsible,
-    CollapsibleContent,
-    CollapsibleTrigger,
-} from '@/components/ui/collapsible';
 import { useCurrentUrl } from '@/composables/useCurrentUrl';
 
 import { calls, dashboard, monitoring } from '@/routes';
@@ -51,231 +45,185 @@ import { index as campaigns, workspace } from '@/routes/campaigns';
 import { index as meetings } from '@/routes/meetings';
 import type { NavItem } from '@/types';
 
+type NavEntry = NavItem & { badge?: string | number | null };
+type NavGroup = { label: string; items: NavEntry[] };
+
 const page = usePage();
 const { isCallCenter } = useTeamMode();
-
-/*
- * On a phone the sidebar is a drawer over the page: close it once a link
- * opened another page (the layout stays mounted, so it would stay open).
- * Same-page reloads (polling, forms) leave it as it is.
- */
 const { isMobile, setOpenMobile } = useSidebar();
 const { isCurrentUrl } = useCurrentUrl();
+
+
 
 function closeOnMobile(): void {
     if (isMobile.value) {
         setOpenMobile(false);
     }
 }
-let currentPath = typeof window !== 'undefined' ? window.location.pathname : '';
 
+let currentPath = typeof window !== 'undefined' ? window.location.pathname : '';
 const stopListening = router.on('navigate', () => {
     const path = window.location.pathname;
-
     if (path !== currentPath) {
         currentPath = path;
-
         if (isMobile.value) {
             setOpenMobile(false);
         }
     }
 });
-
 onBeforeUnmount(stopListening);
 
 const dashboardUrl = computed(() =>
     page.props.currentTeam ? dashboard(page.props.currentTeam.slug).url : '/',
 );
-
-const callsUrl = computed(() =>
-    page.props.currentTeam ? calls(page.props.currentTeam.slug).url : '/',
-);
-
-const crmUrl = computed(() =>
-    page.props.currentTeam ? `/${page.props.currentTeam.slug}/crm` : '/',
-);
-
-const monitoringUrl = computed(() =>
-    page.props.currentTeam ? monitoring(page.props.currentTeam.slug).url : '/',
-);
-
-const agentLogsUrl = computed(() =>
-    page.props.currentTeam ? agentLogs(page.props.currentTeam.slug).url : '/',
-);
-
-const meetingsUrl = computed(() =>
-    page.props.currentTeam ? meetings(page.props.currentTeam.slug).url : '/',
-);
+const slug = computed(() => (page.props.currentTeam as any)?.slug ?? '');
 
 const canSuperviseCampaigns = computed(
     () =>
         !!page.props.currentTeam &&
-        ['owner', 'admin', 'supervisor'].includes(
-            page.props.currentTeam.role ?? '',
-        ),
+        ['owner', 'admin', 'supervisor'].includes(page.props.currentTeam.role ?? ''),
 );
 
 const campaignsUrl = computed(() => {
-    const slug = page.props.currentTeam?.slug;
-
-    if (!slug) {
-        return '/';
-    }
-
-    return canSuperviseCampaigns.value
-        ? campaigns(slug).url
-        : workspace(slug).url;
+    if (!slug.value) return '/';
+    return canSuperviseCampaigns.value ? campaigns(slug.value).url : workspace(slug.value).url;
 });
-
-const mainNavItems = computed<NavItem[]>(() => [
-    {
-        title: t('Tableau de bord'),
-        href: dashboardUrl.value,
-        icon: LayoutGrid,
-        tour: 'nav-dashboard',
-    },
-    {
-        title: t('Historique'),
-        href: callsUrl.value,
-        icon: Timeline,
-        tour: 'nav-calls',
-    },
-
-    ...(isCallCenter.value &&
-    page.props.billing?.features?.monitoring !== false &&
-    page.props.currentTeam &&
-    ['owner', 'admin', 'supervisor'].includes(page.props.currentTeam.role ?? '')
-        ? [
-              {
-                  title: t('Supervision'),
-                  href: monitoringUrl.value,
-                  icon: Activity,
-                  tour: 'nav-monitoring',
-              },
-              {
-                  title: t('Journal des agents'),
-                  href: agentLogsUrl.value,
-                  icon: ClipboardList,
-                  tour: 'nav-agent-logs',
-              },
-          ]
-        : []),
-    // Agents always see it: inbound callback requests land in their workspace.
-    ...(isCallCenter.value && page.props.currentTeam
-        ? [
-              {
-                  title: t('Campagnes'),
-                  href: campaignsUrl.value,
-                  icon: Megaphone,
-                  tour: 'nav-campaigns',
-              },
-          ]
-        : []),
-    ...(page.props.currentTeam
-        ? [
-              {
-                  title: t('Planning'),
-                  href: `/${page.props.currentTeam.slug}/planning`,
-                  icon: CalendarDays,
-                  tour: 'nav-planning',
-              },
-              {
-                  title: t('Réunions'),
-                  href: meetingsUrl.value,
-                  icon: Video,
-                  tour: 'nav-meetings',
-              },
-          ]
-        : []),
-    { title: t('Aide'), href: help().url, icon: LifeBuoy, tour: 'nav-help' },
-    // Platform operators only (php artisan platform:admin).
-    ...(page.props.auth.user?.is_platform_admin
-        ? [{ title: t('Plateforme'), href: platform().url, icon: ServerCog }]
-        : []),
-]);
 
 const showCrm = computed(() =>
     !!page.props.currentTeam &&
-    (page.props.currentTeam.crmEnabled !== false || ['owner', 'admin'].includes(page.props.currentTeam.role ?? '')) &&
-    ['owner', 'admin', 'supervisor', 'member'].includes(page.props.currentTeam.role ?? ''),
+    ((page.props.currentTeam as any).crmEnabled !== false || ['owner', 'admin'].includes((page.props.currentTeam as any).role ?? '')) &&
+    ['owner', 'admin', 'supervisor', 'member'].includes((page.props.currentTeam as any).role ?? ''),
 );
 
-const crmNavItems = computed<NavItem[]>(() => {
+const crmNavItems = computed<NavEntry[]>(() => {
     if (!page.props.currentTeam) return [];
-    const slug = page.props.currentTeam.slug;
     const objects = ((page.props as any).crmObjects ?? []) as { id: number; name: string; slug: string; icon?: string | null }[];
 
-    const items: NavItem[] = [
-        { title: t('Dashboard'), href: `/${slug}/crm/dashboard`, icon: LayoutGrid },
-    ];
-
     if (objects.length > 0) {
-        items.push(...objects.map((object) => ({
+        return objects.map((object) => ({
             title: object.name,
-            href: `/${slug}/crm/${object.slug}`,
+            href: `/${slug.value}/crm/${object.slug}`,
             icon: ((object.icon && (lucideIcons as any)[object.icon]) || Database) as any,
-        })));
-    } else {
-        items.push({ title: t('Contacts'), href: `/${slug}/crm`, icon: Database });
+        }));
     }
-
-    return items;
+    return [{ title: t('Contacts'), href: `/${slug.value}/crm`, icon: Database as any }];
 });
 
-const footerNavItems: NavItem[] = [];
+const groups = computed<NavGroup[]>(() => {
+    const result: NavGroup[] = [];
+    const team = page.props.currentTeam as any;
+    if (!team) {
+        result.push({
+            label: t('APERÇU'),
+            items: [{ title: t('Tableau de bord'), href: dashboardUrl.value, icon: LayoutGrid as any, tour: 'nav-dashboard' }],
+        });
+        return result;
+    }
+
+    result.push({
+        label: t('APERÇU'),
+        items: [
+            { title: t('Tableau de bord'), href: dashboardUrl.value, icon: LayoutGrid as any, tour: 'nav-dashboard' },
+        ],
+    });
+
+    const comm: NavEntry[] = [
+        { title: t('Historique'), href: calls(team.slug).url, icon: Timeline as any, tour: 'nav-calls' },
+        { title: t('Rapports'), href: `/${team.slug}/reports/calls`, icon: ChartColumn as any, tour: 'nav-reports' },
+    ];
+    if (isCallCenter.value) {
+        comm.push({ title: t('Campagnes'), href: campaignsUrl.value, icon: Megaphone as any, tour: 'nav-campaigns' });
+    }
+    comm.push({ title: t('Réunions'), href: meetings(team.slug).url, icon: Video as any, tour: 'nav-meetings' });
+    result.push({ label: t('COMMUNICATION'), items: comm });
+
+    const workforce: NavEntry[] = [];
+    if (isCallCenter.value && page.props.billing?.features?.monitoring !== false && ['owner', 'admin', 'supervisor'].includes(team.role ?? '')) {
+        workforce.push(
+            { title: t('Supervision'), href: monitoring(team.slug).url, icon: Activity as any, tour: 'nav-monitoring' },
+            { title: t('Journal des agents'), href: agentLogs(team.slug).url, icon: ClipboardList as any, tour: 'nav-agent-logs' },
+        );
+    }
+    workforce.push({ title: t('Planning'), href: `/${team.slug}/planning`, icon: CalendarDays as any, tour: 'nav-planning' });
+    if (workforce.length) {
+        result.push({ label: t('ÉQUIPE'), items: workforce });
+    }
+
+    if (showCrm.value) {
+        result.push({ label: t('CRM'), items: crmNavItems.value });
+    }
+
+    const admin: NavEntry[] = [
+        { title: t('Aide'), href: help().url, icon: LifeBuoy as any, tour: 'nav-help' },
+    ];
+    if ((page.props.auth as any).user?.is_platform_admin) {
+        admin.push({ title: t('Plateforme'), href: platform().url, icon: ServerCog as any });
+    }
+    result.push({ label: t('GESTION'), items: admin });
+
+    return result;
+});
+
+
 </script>
 
 <template>
-    <Sidebar collapsible="icon" variant="floating">
-        <SidebarHeader>
+    <Sidebar collapsible="icon" variant="floating" class="border-sidebar-border/80">
+        <SidebarHeader class="gap-3 px-3 pt-3 pb-1">
             <SidebarMenu>
                 <SidebarMenuItem>
-                    <SidebarMenuButton size="lg" as-child>
-                        <Link :href="dashboardUrl">
-                            <AppLogo />
+                    <div class="flex items-center gap-2 px-1 py-1 group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:px-0">
+                        <Link :href="dashboardUrl" class="flex min-w-0 items-center gap-2.5" @click="closeOnMobile">
+                            <div class="flex size-8 shrink-0 items-center justify-center rounded-lg bg-primary text-primary-foreground shadow-sm">
+                                <AppLogoIcon class="size-4 fill-current text-primary-foreground" />
+                            </div>
+                            <span class="truncate text-[15px] font-semibold tracking-tight text-foreground group-data-[collapsible=icon]:hidden">
+                                Callcenter
+                            </span>
                         </Link>
-                    </SidebarMenuButton>
+                    </div>
                 </SidebarMenuItem>
             </SidebarMenu>
-            <SidebarMenu>
-                <SidebarMenuItem data-tour="team-switcher">
-                    <TeamSwitcher />
-                </SidebarMenuItem>
-            </SidebarMenu>
+
+
+
+            <div class="px-1 group-data-[collapsible=icon]:hidden" data-tour="team-switcher">
+                <TeamSwitcher class="w-full" />
+            </div>
+
+            <div class="px-1 pt-1 group-data-[collapsible=icon]:hidden">
+                <SidebarSeparator class="mx-0 bg-sidebar-border/70" />
+            </div>
         </SidebarHeader>
 
-        <SidebarContent>
-            <NavMain :items="mainNavItems" />
-            <SidebarGroup v-if="showCrm" as-child>
-                <Collapsible default-open class="group/collapsible">
-                    <SidebarGroupLabel as-child>
-                        <CollapsibleTrigger
-                            class="group/label w-full text-left text-sm text-sidebar-foreground hover:bg-sidebar-accent hover:text-sidebar-accent-foreground [&[data-state=open]>svg]:rotate-90"
-                        >
-                            {{ t('CRM') }}
-                            <ChevronRight class="ml-auto transition-transform group-data-[state=open]/collapsible:rotate-90" />
-                        </CollapsibleTrigger>
-                    </SidebarGroupLabel>
-                    <CollapsibleContent>
-                        <SidebarGroupContent>
-                            <SidebarMenu>
-                                <SidebarMenuItem v-for="item in crmNavItems" :key="item.title">
-                                    <SidebarMenuButton as-child :is-active="isCurrentUrl(item.href)" :tooltip="item.title">
-                                        <Link :href="item.href" @click="closeOnMobile">
-                                            <component :is="item.icon" />
-                                            <span>{{ item.title }}</span>
-                                        </Link>
-                                    </SidebarMenuButton>
-                                </SidebarMenuItem>
-                            </SidebarMenu>
-                        </SidebarGroupContent>
-                    </CollapsibleContent>
-                </Collapsible>
+        <SidebarContent class="px-2">
+            <SidebarGroup v-for="group in groups" :key="group.label" class="px-0 py-1">
+                <SidebarGroupLabel class="px-2 pb-1 text-[11px] font-medium tracking-[0.08em] text-muted-foreground/80 uppercase">
+                    {{ group.label }}
+                </SidebarGroupLabel>
+                <SidebarGroupContent>
+                    <SidebarMenu class="gap-0.5">
+                        <SidebarMenuItem v-for="item in group.items" :key="item.title + item.href">
+                            <SidebarMenuButton
+                                as-child
+                                :is-active="isCurrentUrl(item.href)"
+                                :tooltip="item.title"
+                                class="h-9 rounded-lg px-2.5 text-[13px] text-sidebar-foreground/90 transition-colors hover:bg-sidebar-accent hover:text-foreground data-[active=true]:bg-sidebar-accent data-[active=true]:font-medium data-[active=true]:text-foreground data-[active=true]:shadow-none"
+                            >
+                                <Link :href="item.href" :data-tour="item.tour" @click="closeOnMobile">
+                                    <component :is="item.icon" class="size-[18px] shrink-0 opacity-80 group-data-[active=true]/menu-button:opacity-100" />
+                                    <span class="truncate">{{ item.title }}</span>
+                                </Link>
+                            </SidebarMenuButton>
+                        </SidebarMenuItem>
+                    </SidebarMenu>
+                </SidebarGroupContent>
             </SidebarGroup>
+
+
         </SidebarContent>
 
-        <SidebarFooter>
-            <NavFooter :items="footerNavItems" />
+        <SidebarFooter class="mt-auto border-t border-sidebar-border/70 p-2">
             <NavUser data-tour="user-menu" />
         </SidebarFooter>
     </Sidebar>

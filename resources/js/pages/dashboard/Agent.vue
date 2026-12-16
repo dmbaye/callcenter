@@ -191,10 +191,6 @@ const callerName = (call: DashboardCall) =>
                     <Users class="h-4 w-4" />
                     {{ t("Vue d'équipe") }}
                 </Button>
-                <Button class="gap-2" @click="openDialer()">
-                    <Phone class="h-4 w-4" />
-                    {{ t('Passer un appel') }}
-                </Button>
             </div>
         </div>
 

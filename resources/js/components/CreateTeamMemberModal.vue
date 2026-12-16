@@ -43,9 +43,9 @@ const role = ref('member');
 const queue = ref();
 const formKey = ref(0);
 
-/* Agents always get a phone; a planner or an administrator usually does not. */
+/* Phone/SIP is optional. Default on for agents/supervisors. */
 const withPhone = ref(true);
-const needsPhone = computed(() => role.value === 'member' || withPhone.value);
+const needsPhone = computed(() => withPhone.value);
 
 watch(role, (value) => {
     withPhone.value = value === 'member' || value === 'supervisor';
@@ -176,7 +176,6 @@ function handleOpenChange(value: boolean) {
                         :value="needsPhone ? '1' : '0'"
                     />
                     <label
-                        v-if="role !== 'member'"
                         class="flex items-start gap-2 text-sm"
                         data-test="create-member-with-phone"
                     >

@@ -8,7 +8,9 @@ import InputError from '@/components/InputError.vue';
 import SelectField from '@/components/SelectField.vue';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Label } from '@/components/ui/label';
 import {
     Table,
@@ -58,10 +60,18 @@ const emptyForm = {
 };
 
 const form = useForm({ ...emptyForm });
+const dialogOpen = ref(false);
 const editingId = ref<string | null>(null);
 const editingRow = computed(
     () => props.endpoints.find((e) => e.id === editingId.value) ?? null,
 );
+
+function openCreate(): void {
+    editingId.value = null;
+    form.reset();
+    form.clearErrors();
+    dialogOpen.value = true;
+}
 
 function editRow(endpoint: PjsipEndpoint): void {
     editingId.value = endpoint.id;
@@ -72,9 +82,12 @@ function editRow(endpoint: PjsipEndpoint): void {
     form.allow = endpoint.allow ?? '';
     form.password = '';
     form.max_contacts = String(endpoint.max_contacts ?? 1);
+    form.clearErrors();
+    dialogOpen.value = true;
 }
 
 function cancelEdit(): void {
+    dialogOpen.value = false;
     editingId.value = null;
     form.reset();
     form.clearErrors();
@@ -139,92 +152,104 @@ function deleteRow(endpoint: PjsipEndpoint): void {
             </AlertDescription>
         </Alert>
 
-        <form @submit.prevent="submit" class="space-y-4">
-            <div class="grid grid-cols-2 gap-4 md:grid-cols-3">
-                <div class="grid gap-2">
-                    <Label for="extension">{{ t('Poste') }}</Label>
-                    <Input
-                        id="extension"
-                        v-model="form.extension"
-                        inputmode="numeric"
-                        pattern="[0-9]{2,20}"
-                        :disabled="editingRow !== null"
-                        required
-                    />
-                    <InputError :message="form.errors.extension" />
-                </div>
-                <div class="grid gap-2">
-                    <Label for="user_id">{{ t('Membre') }}</Label>
-                    <SelectField
-                        id="user_id"
-                        v-model="form.user_id"
-                        :options="memberOptions"
-                    />
-                    <InputError :message="form.errors.user_id" />
-                </div>
-                <div class="grid gap-2">
-                    <Label for="context">{{ t('Contexte') }}</Label>
-                    <Input id="context" :model-value="teamContext" disabled />
-                </div>
-                <div class="grid gap-2">
-                    <Label for="transport">{{ t('Transport') }}</Label>
-                    <Input
-                        id="transport"
-                        v-model="form.transport"
-                        :required="editingRow === null"
-                    />
-                    <InputError :message="form.errors.transport" />
-                </div>
-                <div class="grid gap-2">
-                    <Label for="allow">{{ t('Codecs (autorisés)') }}</Label>
-                    <Input
-                        id="allow"
-                        v-model="form.allow"
-                        :required="editingRow === null"
-                    />
-                    <InputError :message="form.errors.allow" />
-                </div>
-                <div class="grid gap-2">
-                    <Label for="password">{{ t('Mot de passe SIP') }}</Label>
-                    <Input
-                        id="password"
-                        v-model="form.password"
-                        type="password"
-                        minlength="8"
-                        :placeholder="
-                            editingRow ? t('Laisser vide pour conserver') : ''
-                        "
-                        :required="editingRow === null"
-                    />
-                    <InputError :message="form.errors.password" />
-                </div>
-                <div class="grid gap-2">
-                    <Label for="max_contacts">{{ t('Contacts max.') }}</Label>
-                    <Input
-                        id="max_contacts"
-                        v-model="form.max_contacts"
-                        type="number"
-                        min="1"
-                        max="10"
-                        required
-                    />
-                    <InputError :message="form.errors.max_contacts" />
-                </div>
-            </div>
+        <div class="flex justify-end">
+            <Button @click="openCreate">{{ t('Ajouter un poste') }}</Button>
+        </div>
 
-            <div class="flex items-center gap-2">
-                <Button :disabled="form.processing">
-                    {{ editingRow ? 'Enregistrer' : t('Ajouter le poste') }}
-                </Button>
-                <Button
-                    v-if="editingRow"
-                    type="button"
-                    variant="outline"
-                    @click="cancelEdit"
-                    >{{ t('Annuler') }}</Button
-                >
-            </div>
-        </form>
+        <Dialog :open="dialogOpen" @update:open="(v) => { if (!v) cancelEdit(); else dialogOpen = true; }">
+            <DialogContent class="max-h-[90vh] overflow-y-auto sm:max-w-2xl">
+                <DialogHeader>
+                    <DialogTitle>{{ editingRow ? t('Modifier le poste SIP') : t('Ajouter un poste SIP') }}</DialogTitle>
+                    <DialogDescription>{{ t("Configurez le poste PJSIP de l'équipe.") }}</DialogDescription>
+                </DialogHeader>
+
+                <form @submit.prevent="submit" class="space-y-4">
+                    <div class="grid grid-cols-1 gap-4 md:grid-cols-2">
+                        <div class="grid gap-2">
+                            <Label for="extension">{{ t('Poste') }}</Label>
+                            <Input
+                                id="extension"
+                                v-model="form.extension"
+                                inputmode="numeric"
+                                pattern="[0-9]{2,20}"
+                                :disabled="editingRow !== null"
+                                required
+                            />
+                            <InputError :message="form.errors.extension" />
+                        </div>
+                        <div class="grid gap-2">
+                            <Label for="user_id">{{ t('Membre') }}</Label>
+                            <SelectField
+                                id="user_id"
+                                v-model="form.user_id"
+                                :options="memberOptions"
+                            />
+                            <InputError :message="form.errors.user_id" />
+                        </div>
+                        <div class="grid gap-2">
+                            <Label for="context">{{ t('Contexte') }}</Label>
+                            <Input id="context" :model-value="teamContext" disabled />
+                        </div>
+                        <div class="grid gap-2">
+                            <Label for="transport">{{ t('Transport') }}</Label>
+                            <Select v-model="form.transport">
+                                <SelectTrigger id="transport" class="w-full">
+                                    <SelectValue :placeholder="t('Transport')" />
+                                </SelectTrigger>
+                                <SelectContent>
+                                    <SelectItem value="transport-wss">WSS / WebRTC (navigateur)</SelectItem>
+                                    <SelectItem value="transport-udp">UDP (téléphone IP)</SelectItem>
+                                    <SelectItem value="transport-tcp">TCP (téléphone IP)</SelectItem>
+                                    <SelectItem value="transport-tls">TLS (téléphone IP sécurisé)</SelectItem>
+                                </SelectContent>
+                            </Select>
+                            <p class="text-xs text-muted-foreground">{{ t('WSS pour softphone WebRTC. UDP/TCP/TLS pour téléphones IP physiques.') }}</p>
+                            <InputError :message="form.errors.transport" />
+                        </div>
+                        <div class="grid gap-2">
+                            <Label for="allow">{{ t('Codecs (autorisés)') }}</Label>
+                            <Input
+                                id="allow"
+                                v-model="form.allow"
+                                :required="editingRow === null"
+                            />
+                            <InputError :message="form.errors.allow" />
+                        </div>
+                        <div class="grid gap-2">
+                            <Label for="password">{{ t('Mot de passe SIP') }}</Label>
+                            <Input
+                                id="password"
+                                v-model="form.password"
+                                type="password"
+                                minlength="8"
+                                :placeholder="editingRow ? t('Laisser vide pour conserver') : ''"
+                                :required="editingRow === null"
+                            />
+                            <InputError :message="form.errors.password" />
+                        </div>
+                        <div class="grid gap-2">
+                            <Label for="max_contacts">{{ t('Contacts max.') }}</Label>
+                            <Input
+                                id="max_contacts"
+                                v-model="form.max_contacts"
+                                type="number"
+                                min="1"
+                                max="10"
+                                required
+                            />
+                            <InputError :message="form.errors.max_contacts" />
+                        </div>
+                    </div>
+
+                    <DialogFooter>
+                        <Button type="button" variant="outline" @click="cancelEdit">{{ t('Annuler') }}</Button>
+                        <Button :disabled="form.processing">
+                            {{ editingRow ? t('Enregistrer') : t('Ajouter le poste') }}
+                        </Button>
+                    </DialogFooter>
+                </form>
+            </DialogContent>
+        </Dialog>
 
         <div class="overflow-x-auto rounded-[var(--card-radius)] border">
             <Table>

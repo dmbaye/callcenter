@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { t } from '@/lib/i18n';
-import { Head, Link, useForm, usePage } from '@inertiajs/vue3';
+import { Head, Link, router, useForm, usePage } from '@inertiajs/vue3';
 import { ArrowLeft, Clock3, Link2, Pencil, Phone, User } from '@lucide/vue';
 import { computed, ref } from 'vue';
 import { formatCrmValue, formatDateTime } from '@/lib/format';
@@ -15,6 +15,8 @@ import { Textarea } from '@/components/ui/textarea';
 import InputError from '@/components/InputError.vue';
 import DatePicker from '@/components/DatePicker.vue';
 import DateTimePicker from '@/components/DateTimePicker.vue';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import RecordFormSheet from '@/components/crm/RecordFormSheet.vue';
 import type { Team } from '@/types';
 
 type CrmField = { id: number; name: string; slug: string; type: string; is_required: boolean; options: { label: string; value: string }[] };
@@ -68,6 +70,20 @@ const tab = ref<'overview' | 'timeline' | 'links'>('overview');
 const timelineFilter = ref<'all' | 'calls' | 'notes' | 'automations'>('all');
 
 const quickGroup = ref<RelatedGroup | null>(null);
+
+const formSheetOpen = ref(false);
+const formSheetUrl = ref<string | null>(null);
+function openEditSheet() {
+    formSheetUrl.value = `/${slug.value}/crm/records/${props.record.id}/edit`;
+    formSheetOpen.value = true;
+}
+function openCreateLinkedSheet(group: any) {
+    formSheetUrl.value = `/${slug.value}/crm/records/create?object=${group.to_object_slug ?? ''}&object_id=${group.to_object_id}&link_to=${props.record.id}&link_relation=${group.id}`;
+    formSheetOpen.value = true;
+}
+function onRecordSaved() {
+    router.reload();
+}
 const quickForm = useForm({
     object: '',
     values: {} as Record<string, any>,
@@ -204,8 +220,8 @@ function unlink(relationId: number) {
                 <Button variant="outline" as-child>
                     <Link :href="`/${slug}/crm/${object.slug}`"><ArrowLeft class="mr-2 size-4" />{{ t('Retour') }}</Link>
                 </Button>
-                <Button v-if="canManage" as-child>
-                    <Link :href="`/${slug}/crm/records/${record.id}/edit`"><Pencil class="mr-2 size-4" />{{ t('Modifier') }}</Link>
+                <Button v-if="canManage" @click="openEditSheet">
+                    <Pencil class="mr-2 size-4" />{{ t('Modifier') }}
                 </Button>
             </div>
         </div>
@@ -291,10 +307,8 @@ function unlink(relationId: number) {
                                         <Button v-if="canManage && canQuickCreate(group)" size="sm" variant="outline" @click="openQuickCreate(group)">
                                             + {{ t('Nouveau') }}
                                         </Button>
-                                        <Button v-else-if="canManage" size="sm" variant="outline" as-child>
-                                            <Link :href="`/${slug}/crm/records/create?object=${group.to_object_slug ?? ''}&object_id=${group.to_object_id}&link_to=${record.id}&link_relation=${group.id}`">
-                                                + {{ t('Nouveau') }}
-                                            </Link>
+                                        <Button v-else-if="canManage" size="sm" variant="outline" @click="openCreateLinkedSheet(group)">
+                                            + {{ t('Nouveau') }}
                                         </Button>
                                     </div>
                                 </div>
@@ -316,10 +330,15 @@ function unlink(relationId: number) {
                                     <div v-if="group.records.length === 0" class="text-sm text-muted-foreground">{{ t('Aucun lien.') }}</div>
                                 </div>
                                 <form v-if="canManage" class="mt-3 flex gap-2" @submit.prevent="submitLink(group.id)">
-                                    <select v-model="linkForm(group.id).to_record_id" class="border-input bg-background h-9 flex-1 rounded-md border px-3 text-sm" required>
-                                        <option value="">{{ t('Sélectionner :name...', { name: group.to_object_singular || group.to_object || t('un enregistrement') }) }}</option>
-                                        <option v-for="opt in group.options" :key="opt.id" :value="String(opt.id)">{{ opt.display_name }}</option>
-                                    </select>
+                                    <Select :model-value="linkForm(group.id).to_record_id || '__none__'" @update:model-value="(v) => { linkForm(group.id).to_record_id = v === '__none__' ? '' : String(v); }">
+                                        <SelectTrigger class="h-9 flex-1">
+                                            <SelectValue :placeholder="t('Sélectionner :name...', { name: group.to_object_singular || group.to_object || t('un enregistrement') })" />
+                                        </SelectTrigger>
+                                        <SelectContent>
+                                            <SelectItem value="__none__">{{ t('Sélectionner :name...', { name: group.to_object_singular || group.to_object || t('un enregistrement') }) }}</SelectItem>
+                                            <SelectItem v-for="opt in group.options" :key="opt.id" :value="String(opt.id)">{{ opt.display_name }}</SelectItem>
+                                        </SelectContent>
+                                    </Select>
                                     <Button type="submit" :disabled="linkForm(group.id).processing">{{ t('Lier') }}</Button>
                                 </form>
                             </div>
@@ -381,10 +400,19 @@ function unlink(relationId: number) {
                 <div v-for="field in (quickGroup?.to_object_fields ?? [])" :key="field.id" class="grid gap-2">
                     <Label :for="`quick-${field.slug}`">{{ field.name }}<span v-if="field.is_required" class="text-destructive"> *</span></Label>
                     <Textarea v-if="field.type === 'textarea'" :id="`quick-${field.slug}`" v-model="quickForm.values[field.slug]" :required="field.is_required" />
-                    <select v-else-if="field.type === 'select'" :id="`quick-${field.slug}`" v-model="quickForm.values[field.slug]" class="border-input bg-background h-9 w-full rounded-md border px-3 text-sm" :required="field.is_required">
-                        <option value="">{{ t('Sélectionner') }}</option>
-                        <option v-for="opt in (field.options ?? [])" :key="String((opt as any).value ?? opt)" :value="String((opt as any).value ?? (opt as any).label ?? opt)">{{ (opt as any).label ?? (opt as any).value ?? opt }}</option>
-                    </select>
+                    <Select
+                        v-else-if="field.type === 'select'"
+                        :model-value="String(quickForm.values[field.slug] ?? '') || '__none__'"
+                        @update:model-value="(v) => { quickForm.values[field.slug] = v === '__none__' ? '' : v; }"
+                    >
+                        <SelectTrigger :id="`quick-${field.slug}`" class="w-full">
+                            <SelectValue :placeholder="t('Sélectionner')" />
+                        </SelectTrigger>
+                        <SelectContent>
+                            <SelectItem value="__none__">{{ t('Sélectionner') }}</SelectItem>
+                            <SelectItem v-for="opt in (field.options ?? [])" :key="String((opt as any).value ?? opt)" :value="String((opt as any).value ?? (opt as any).label ?? opt)">{{ (opt as any).label ?? (opt as any).value ?? opt }}</SelectItem>
+                        </SelectContent>
+                    </Select>
                     <div v-else-if="field.type === 'checkbox'" class="flex items-center gap-2">
                         <input :id="`quick-${field.slug}`" v-model="quickForm.values[field.slug]" type="checkbox" class="size-4 rounded border-input" />
                         <span class="text-sm text-muted-foreground">{{ field.name }}</span>
@@ -418,4 +446,6 @@ function unlink(relationId: number) {
             </form>
         </DialogContent>
     </Dialog>
+
+    <RecordFormSheet v-model:open="formSheetOpen" :url="formSheetUrl" @saved="onRecordSaved" />
 </template>

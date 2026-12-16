@@ -23,10 +23,10 @@ const showAvatar = computed(
 </script>
 
 <template>
-    <Avatar class="h-8 w-8 overflow-hidden rounded-lg">
+    <Avatar class="h-8 w-8 overflow-hidden rounded-full">
         <AvatarImage v-if="showAvatar" :src="user.avatar!" :alt="user.name" />
         <AvatarFallback
-            class="rounded-lg bg-accent font-medium text-accent-foreground"
+            class="rounded-full bg-primary/10 font-medium text-primary"
         >
             {{ getInitials(user.name) }}
         </AvatarFallback>

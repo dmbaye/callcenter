@@ -147,7 +147,7 @@ const billingNotes = [
 
     <section class="px-4 pb-20 sm:px-6">
         <div
-            class="mx-auto grid max-w-[96rem] items-stretch gap-5 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-5"
+            class="mx-auto grid max-w-[96rem] items-stretch gap-5 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-3"
         >
             <div
                 v-for="(plan, index) in plans"

@@ -73,6 +73,7 @@ class CrmRecordsController extends Controller
         $record = CrmRecord::query()
             ->where('team_id', $currentTeam->id)
             ->where('primary_phone', $phone)
+            ->with(['object:id,name,singular_name', 'values.field:id,name,label,field_type'])
             ->latest('id')
             ->first();
 
@@ -81,7 +82,16 @@ class CrmRecordsController extends Controller
                 'id' => $record->id,
                 'display_name' => $record->display_name,
                 'primary_phone' => $record->primary_phone,
+                'primary_email' => $record->primary_email,
+                'object_name' => $record->object?->singular_name ?: $record->object?->name,
                 'url' => route('crm.records.show', ['current_team' => $currentTeam->slug, 'record' => $record->id]),
+                'fields' => $record->values
+                    ->filter(fn ($v) => $v->field && $v->value !== null && $v->value !== '')
+                    ->take(8)
+                    ->map(fn ($v) => [
+                        'label' => $v->field->label ?: $v->field->name,
+                        'value' => $v->value,
+                    ])->values()->all(),
             ] : null,
         ]);
     }
@@ -372,7 +382,7 @@ class CrmRecordsController extends Controller
         ]);
     }
 
-    public function create(Request $request, Team $currentTeam, CrmSchemaService $schema): Response
+    public function create(Request $request, Team $currentTeam, CrmSchemaService $schema): Response|JsonResponse
     {
         $object = $this->resolveObject($request, $currentTeam, $schema);
         abort_unless(CrmAccess::can($request->user(), $currentTeam, 'records', $object), 403);
@@ -412,13 +422,19 @@ class CrmRecordsController extends Controller
             }
         }
 
-        return Inertia::render('crm/RecordForm', [
+        $payload = [
             'object' => $this->objectPayload($object),
             'fields' => $this->fieldPayload($object),
             'record' => null,
             'prefill' => $prefill,
             'linkContext' => $linkContext,
-        ]);
+        ];
+
+        if ($request->wantsJson()) {
+            return response()->json($payload);
+        }
+
+        return Inertia::render('crm/RecordForm', $payload);
     }
 
     public function store(Request $request, Team $currentTeam, CrmSchemaService $schema, CrmRecordService $service): RedirectResponse
@@ -584,7 +600,7 @@ class CrmRecordsController extends Controller
         ]);
     }
 
-    public function edit(Request $request, Team $currentTeam, CrmRecord $record): Response
+    public function edit(Request $request, Team $currentTeam, CrmRecord $record): Response|JsonResponse
     {
         abort_unless(CrmAccess::can($request->user(), $currentTeam, 'records'), 403);
         abort_unless($record->team_id === $currentTeam->id, 404);
@@ -593,7 +609,7 @@ class CrmRecordsController extends Controller
 
         $values = $record->values->keyBy('crm_field_id');
 
-        return Inertia::render('crm/RecordForm', [
+        $payload = [
             'object' => $this->objectPayload($object),
             'fields' => $this->fieldPayload($object),
             'record' => [
@@ -604,7 +620,13 @@ class CrmRecordsController extends Controller
                     return [$field->slug => $this->rawValue($field, $value)];
                 })->all(),
             ],
-        ]);
+        ];
+
+        if ($request->wantsJson()) {
+            return response()->json($payload);
+        }
+
+        return Inertia::render('crm/RecordForm', $payload);
     }
 
     public function update(Request $request, Team $currentTeam, CrmRecord $record, CrmRecordService $service): RedirectResponse

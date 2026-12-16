@@ -5,6 +5,7 @@ import { getEcho } from '@/lib/echo';
 export type InboundContext = {
     number: string;
     queue: string;
+    calledNumber?: string | null;
     choice: string | null;
     waitSeconds: number | null;
     contact: {

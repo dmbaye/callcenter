@@ -11,6 +11,7 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
+use Inertia\Inertia;
 
 /**
  * When a queue is open: the weekly hours (saved as one grid) and closure
@@ -60,6 +61,8 @@ class QueueScheduleController extends Controller
 
         $this->dialplan->syncTeamRouting($team);
 
+        Inertia::flash('toast', ['type' => 'success', 'message' => __('Queue hours saved.')]);
+
         return back();
     }
 
@@ -85,6 +88,8 @@ class QueueScheduleController extends Controller
 
         $this->dialplan->syncTeamRouting($team);
 
+        Inertia::flash('toast', ['type' => 'success', 'message' => __('Closure saved.')]);
+
         return back();
     }
 
@@ -95,6 +100,8 @@ class QueueScheduleController extends Controller
 
         $closure->delete();
         $this->dialplan->syncTeamRouting($team);
+
+        Inertia::flash('toast', ['type' => 'success', 'message' => __('Closure removed.')]);
 
         return back();
     }

@@ -73,6 +73,28 @@ return [
             'replace_placeholders' => true,
         ],
 
+        'ami' => [
+            'driver' => 'single',
+            'path' => storage_path('logs/ami.log'),
+            'level' => env('LOG_LEVEL', 'debug'),
+            'replace_placeholders' => true,
+        ],
+
+        'sip' => [
+            'driver' => 'single',
+            'path' => storage_path('logs/sip.log'),
+            'level' => env('LOG_LEVEL', 'debug'),
+            'replace_placeholders' => true,
+        ],
+
+        'reverb' => [
+            'driver' => 'daily',
+            'path' => storage_path('logs/reverb.log'),
+            'level' => env('LOG_LEVEL', 'debug'),
+            'max_files' => env('LOG_DAILY_DAYS', 14),
+            'replace_placeholders' => true,
+        ],
+
         'monthly' => [
             'driver' => 'monthly',
             'path' => storage_path('logs/laravel.log'),

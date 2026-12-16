@@ -1,6 +1,7 @@
 <?php
 
 use App\Models\TeamInvitation;
+use App\Services\Workforce\ShiftSwaps;
 use Illuminate\Support\Facades\Schedule;
 
 Schedule::call(function () {
@@ -24,6 +25,12 @@ Schedule::command('asterisk:sync-queues')->dailyAt('00:05')->withoutOverlapping(
 // Call recordings are kept for the plan's recording_days.
 Schedule::command('recordings:prune')->dailyAt('03:15')->withoutOverlapping();
 
+// Reporting: keep normalized call/queue datasets in sync (idempotent).
+Schedule::command('reports:sync-call-sessions')->hourly()->withoutOverlapping();
+Schedule::command('reports:sync-queue-events')->hourly()->withoutOverlapping();
+Schedule::command('reports:check-alerts')->hourly()->withoutOverlapping();
+Schedule::command('reports:send-scheduled')->hourly()->withoutOverlapping();
+
 // In-app reminder a few minutes before planned video meetings.
 Schedule::command('meetings:remind')->everyMinute()->withoutOverlapping();
 
@@ -31,5 +38,5 @@ Schedule::command('meetings:remind')->everyMinute()->withoutOverlapping();
 Schedule::command('meetings:enforce-limits')->everyMinute()->withoutOverlapping();
 
 // Shift swaps whose shift started without a final answer.
-Schedule::call(fn () => app(App\Services\Workforce\ShiftSwaps::class)->expireStarted())
+Schedule::call(fn () => app(ShiftSwaps::class)->expireStarted())
     ->hourly()->description('Expire open shift swaps');

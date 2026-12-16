@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Settings\Asterisk;
 
 use App\Enums\RouteDestination;
 use App\Http\Controllers\Controller;
+use App\Models\Campaign;
 use App\Models\InboundNumber;
 use App\Models\IvrMenu;
 use App\Models\Team;
@@ -50,7 +51,14 @@ class IvrController extends Controller
                 'available' => $this->pool->available(),
                 'hasPoolNumber' => $team->inboundNumbers()->where('source', InboundNumber::SOURCE_POOL)->exists(),
             ],
-            'queues' => $team->callQueues()->orderBy('name')->get(['id', 'name']),
+            'queues' => $team->callQueues()
+                ->whereNotIn('id', Campaign::query()
+                    ->where('team_id', $team->id)
+                    ->where('kind', Campaign::KIND_OUTBOUND)
+                    ->whereNotNull('call_queue_id')
+                    ->select('call_queue_id'))
+                ->orderBy('name')
+                ->get(['id', 'name']),
             'destinations' => RouteDestination::options(),
             'inboundContext' => config('asterisk.inbound.context'),
             'teamContext' => $team->asteriskContext(),

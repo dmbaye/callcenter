@@ -30,7 +30,7 @@ const isAgent = computed(
 <template>
     <!-- Stays at the top while the page scrolls (breadcrumbs, theme, bell, status). -->
     <header
-        class="sticky top-0 z-30 flex h-16 shrink-0 items-center gap-2 border-b border-sidebar-border/70 bg-background/95 px-6 backdrop-blur transition-[width,height] ease-linear group-has-data-[collapsible=icon]/sidebar-wrapper:h-12 supports-[backdrop-filter]:bg-background/80 md:rounded-t-xl md:px-4"
+        class="sticky top-2 z-30 mx-2 mt-2 flex h-14 shrink-0 items-center gap-2 rounded-xl border border-sidebar-border/70 bg-white/95 px-4 shadow-sm backdrop-blur transition-[width,height] ease-linear supports-[backdrop-filter]:bg-white/85 md:mx-4 md:mt-3 md:px-4 dark:bg-sidebar/95 dark:supports-[backdrop-filter]:bg-sidebar/85"
     >
         <div class="flex items-center gap-2">
             <SidebarTrigger class="-ml-1" />

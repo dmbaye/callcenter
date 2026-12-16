@@ -1,0 +1,36 @@
+[2026-12-16 18:46:33] local.INFO: Asterisk AMI listener connected.  
+[2026-12-16 18:46:43] local.DEBUG: AMI event {"event":"UserEvent","user_event":"CcInbound"} 
+[2026-12-16 18:46:43] local.DEBUG: AMI event {"event":"AgentCalled","user_event":null} 
+[2026-12-16 18:47:03] local.DEBUG: AMI event {"event":"AgentCalled","user_event":null} 
+[2026-12-16 18:47:06] local.DEBUG: AMI event {"event":"AgentConnect","user_event":null} 
+[2026-12-16 18:52:57] local.INFO: Asterisk AMI listener connected.  
+[2026-12-16 18:53:42] local.DEBUG: AMI event {"event":"UserEvent","user_event":"CcInbound"} 
+[2026-12-16 18:53:42] local.DEBUG: AMI event {"event":"AgentCalled","user_event":null} 
+[2026-12-16 18:53:47] local.DEBUG: AMI event {"event":"AgentConnect","user_event":null} 
+[2026-12-16 18:54:14] local.DEBUG: AMI event {"event":"UserEvent","user_event":"CcInbound"} 
+[2026-12-16 18:54:14] local.DEBUG: AMI event {"event":"AgentCalled","user_event":null} 
+[2026-12-16 18:54:15] local.DEBUG: AMI event {"event":"AgentConnect","user_event":null} 
+[2026-12-16 18:54:18] local.DEBUG: AMI event {"event":"UserEvent","user_event":"CcInbound"} 
+[2026-12-16 18:54:30] local.DEBUG: AMI event {"event":"AgentCalled","user_event":null} 
+[2026-12-16 18:54:32] local.DEBUG: AMI event {"event":"AgentConnect","user_event":null} 
+[2026-12-16 18:54:53] local.DEBUG: AMI event {"event":"UserEvent","user_event":"CcInbound"} 
+[2026-12-16 18:54:53] local.DEBUG: AMI event {"event":"AgentCalled","user_event":null} 
+[2026-12-16 18:54:54] local.DEBUG: AMI event {"event":"AgentConnect","user_event":null} 
+[2026-12-16 18:54:56] local.DEBUG: AMI event {"event":"UserEvent","user_event":"CcInbound"} 
+[2026-12-16 18:54:59] local.DEBUG: AMI event {"event":"AgentCalled","user_event":null} 
+[2026-12-16 18:55:04] local.DEBUG: AMI event {"event":"AgentConnect","user_event":null} 
+[2026-12-16 19:02:14] local.DEBUG: AMI event {"event":"UserEvent","user_event":"CcInbound"} 
+[2026-12-16 19:02:14] local.DEBUG: AMI event {"event":"AgentCalled","user_event":null} 
+[2026-12-16 19:02:16] local.DEBUG: AMI event {"event":"AgentConnect","user_event":null} 
+[2026-12-16 19:41:11] local.DEBUG: AMI event {"event":"UserEvent","user_event":"CcInbound"} 
+[2026-12-16 19:42:41] local.DEBUG: AMI event {"event":"AgentCalled","user_event":null} 
+[2026-12-16 19:42:43] local.DEBUG: AMI event {"event":"AgentConnect","user_event":null} 
+[2026-12-16 20:25:05] local.DEBUG: AMI event {"event":"UserEvent","user_event":"CcInbound"} 
+[2026-12-16 20:25:06] local.DEBUG: AMI event {"event":"AgentCalled","user_event":null} 
+[2026-12-16 20:25:08] local.DEBUG: AMI event {"event":"AgentConnect","user_event":null} 
+[2026-12-16 22:50:53] local.DEBUG: AMI event {"event":"UserEvent","user_event":"CcInbound"} 
+[2026-12-16 22:50:53] local.DEBUG: AMI event {"event":"AgentCalled","user_event":null} 
+[2026-12-16 22:59:11] local.INFO: Asterisk AMI listener connected.  
+[2026-12-16 23:01:11] local.INFO: Asterisk AMI listener connected.  
+[2026-12-16 23:02:09] local.INFO: Asterisk AMI listener connected.  
+[2026-12-16 23:04:27] local.INFO: Asterisk AMI listener connected.  

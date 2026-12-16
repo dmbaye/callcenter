@@ -182,18 +182,20 @@ const playing = ref<string | null>(null);
             </div>
         </div>
 
-        <div class="flex flex-wrap items-center gap-2 border-b pb-1">
-            <button
-                v-for="tab in tabs"
-                :key="tab.key"
-                class="relative inline-flex items-center gap-2 rounded-md px-3 py-2 text-sm font-medium transition-colors"
-                :class="activeTab === tab.key ? 'text-foreground' : 'text-muted-foreground hover:text-foreground'"
-                @click="setTab(tab.key)"
-            >
-                <span>{{ tab.label }}</span>
-                <span v-if="tab.count !== null" class="rounded-full px-1.5 py-0.5 text-[11px]" :class="activeTab === tab.key ? 'bg-primary/10 text-primary' : 'bg-muted text-muted-foreground'">{{ tab.count }}</span>
-                <span v-if="activeTab === tab.key" class="absolute inset-x-2 -bottom-[5px] h-0.5 rounded-full bg-primary" />
-            </button>
+        <div class="flex flex-wrap items-center">
+            <div class="inline-flex items-center gap-1 rounded-full border bg-muted/40 p-1">
+                <button
+                    v-for="tab in tabs"
+                    :key="tab.key"
+                    type="button"
+                    class="inline-flex items-center gap-2 rounded-full px-4 py-1.5 text-sm font-medium transition-colors"
+                    :class="activeTab === tab.key ? 'bg-primary text-primary-foreground shadow-sm' : 'text-muted-foreground hover:text-foreground'"
+                    @click="setTab(tab.key)"
+                >
+                    <span>{{ tab.label }}</span>
+                    <span v-if="tab.count !== null" class="rounded-full px-1.5 py-0.5 text-[11px]" :class="activeTab === tab.key ? 'bg-primary-foreground/20 text-primary-foreground' : 'bg-muted text-muted-foreground'">{{ tab.count }}</span>
+                </button>
+            </div>
         </div>
 
         <div class="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
@@ -204,11 +206,11 @@ const playing = ref<string | null>(null);
                     <button v-if="form.search" type="button" class="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground" @click="clearSearch"><X class="size-4" /></button>
                 </form>
 
-                <Button variant="outline" size="sm" @click="showFilters = true"><SlidersHorizontal class="mr-2 size-4" />{{ t('Filtres avancés') }}</Button>
+                <Button variant="outline" @click="showFilters = true"><SlidersHorizontal class="mr-2 size-4" />{{ t('Filtres avancés') }}</Button>
 
                 <DropdownMenu>
                     <DropdownMenuTrigger as-child>
-                        <Button variant="outline" size="sm"><ArrowDownUp class="mr-2 size-4" />{{ t('Trier / Taille') }}</Button>
+                        <Button variant="outline"><ArrowDownUp class="mr-2 size-4" />{{ t('Trier / Taille') }}</Button>
                     </DropdownMenuTrigger>
                     <DropdownMenuContent align="start">
                         <DropdownMenuItem @click="form.per_page='10'">{{ t('10 par page') }}</DropdownMenuItem>
@@ -219,7 +221,7 @@ const playing = ref<string | null>(null);
             </div>
 
             <div class="flex flex-wrap items-center gap-2">
-                <Button variant="outline" size="sm" as-child>
+                <Button variant="outline" as-child>
                     <a :href="exportCalls(teamSlug ? { current_team: teamSlug } : undefined, { query: buildQuery() }).url"><Download class="mr-2 size-4" />{{ t('Exporter CSV') }}</a>
                 </Button>
             </div>

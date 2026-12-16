@@ -63,7 +63,7 @@ function followLink(event: MouseEvent) {
     <Head :title="`${article.title} – Aide`" />
 
     <div
-        class="mx-auto grid w-full max-w-7xl gap-8 p-4 md:p-8 lg:grid-cols-[14rem_minmax(0,1fr)] 2xl:grid-cols-[14rem_minmax(0,1fr)_12rem]"
+        class="mx-auto grid w-full max-w-7xl gap-8 p-4 lg:grid-cols-[14rem_minmax(0,1fr)] 2xl:grid-cols-[14rem_minmax(0,1fr)_12rem]"
     >
         <!-- Articles -->
         <aside class="hidden lg:block" :aria-label="t('Articles d’aide')">

@@ -75,11 +75,16 @@ class PhoneExtension extends Model
         }
 
         if ($turn = config('asterisk.sip.turn_url')) {
-            $servers[] = array_filter([
-                'urls' => (string) $turn,
-                'username' => config('asterisk.sip.turn_username'),
-                'credential' => config('asterisk.sip.turn_credential'),
-            ], fn ($value) => $value !== null && $value !== '');
+            $username = config('asterisk.sip.turn_username');
+            $credential = config('asterisk.sip.turn_credential');
+
+            if ($username && $credential) {
+                $servers[] = [
+                    'urls' => (string) $turn,
+                    'username' => (string) $username,
+                    'credential' => (string) $credential,
+                ];
+            }
         }
 
         return $servers;

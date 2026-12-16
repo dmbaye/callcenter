@@ -109,6 +109,45 @@ class Timesheets
             ->first();
     }
 
+    /** Shift currently in progress (strict: already started). */
+    private function activeAssignment(Team $team, User $user, CarbonImmutable $now): ?ShiftAssignment
+    {
+        return ShiftAssignment::query()
+            ->where('team_id', $team->id)
+            ->where('user_id', $user->id)
+            ->where('starts_at', '<=', $now)
+            ->where('ends_at', '>', $now)
+            ->orderBy('starts_at')
+            ->first();
+    }
+
+    public function autoClockInIfWorkingTime(Team $team, User $user): ?TimeEntry
+    {
+        if ($this->openEntry($team, $user) !== null) {
+            return null;
+        }
+
+        $now = Workforce::now();
+        $assignment = $this->activeAssignment($team, $user, $now);
+
+        if ($assignment === null) {
+            return null;
+        }
+
+        try {
+            $this->ensureWeekOpen($team, $user, $assignment->date);
+        } catch (ValidationException) {
+            return null;
+        }
+
+        return $team->timeEntries()->create([
+            'user_id' => $user->id,
+            'shift_assignment_id' => $assignment->id,
+            'date' => $assignment->date->toDateString(),
+            'clock_in_at' => $now,
+        ]);
+    }
+
     /* ---------------------------------------------------------------
      | Sheets
      * ------------------------------------------------------------- */

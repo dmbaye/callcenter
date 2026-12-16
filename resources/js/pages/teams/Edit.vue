@@ -8,6 +8,7 @@ import {
     Copy,
     Lock,
     Mail,
+    Pencil,
     UserPlus,
     X,
 } from '@lucide/vue';
@@ -35,6 +36,7 @@ import {
     DropdownMenuItem,
     DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Label } from '@/components/ui/label';
@@ -179,6 +181,41 @@ const removeMemberDialogOpen = ref(false);
 const memberToRemove = ref<TeamMember | null>(null);
 const cancelInvitationDialogOpen = ref(false);
 const invitationToCancel = ref<TeamInvitation | null>(null);
+
+const editMemberDialogOpen = ref(false);
+const editingMember = ref<TeamMember | null>(null);
+const editMemberForm = ref({ name: '', email: '' });
+const editMemberErrors = ref<Record<string, string>>({});
+const editMemberProcessing = ref(false);
+
+function openEditMember(member: TeamMember): void {
+    editingMember.value = member;
+    editMemberForm.value = { name: member.name, email: member.email };
+    editMemberErrors.value = {};
+    editMemberDialogOpen.value = true;
+}
+
+function saveMemberDetails(): void {
+    if (!editingMember.value) return;
+    editMemberProcessing.value = true;
+    editMemberErrors.value = {};
+    router.patch(
+        `/settings/teams/${props.team.slug}/members/${editingMember.value.id}/details`,
+        editMemberForm.value,
+        {
+            preserveScroll: true,
+            onSuccess: () => {
+                editMemberDialogOpen.value = false;
+            },
+            onError: (errors) => {
+                editMemberErrors.value = errors as Record<string, string>;
+            },
+            onFinish: () => {
+                editMemberProcessing.value = false;
+            },
+        },
+    );
+}
 
 const pageTitle = computed(() =>
     props.permissions.canUpdateTeam
@@ -617,6 +654,24 @@ const confirmCancelInvitation = (invitation: TeamInvitation) => {
                                     {{ member.role_label }}
                                 </Badge>
 
+                                <TooltipProvider v-if="permissions.canUpdateMember && member.role !== 'owner'">
+                                    <Tooltip>
+                                        <TooltipTrigger as-child>
+                                            <Button
+                                                data-test="member-edit-button"
+                                                variant="ghost"
+                                                size="sm"
+                                                @click="openEditMember(member)"
+                                            >
+                                                <Pencil class="h-4 w-4" />
+                                            </Button>
+                                        </TooltipTrigger>
+                                        <TooltipContent>
+                                            <p>{{ t('Modifier') }}</p>
+                                        </TooltipContent>
+                                    </Tooltip>
+                                </TooltipProvider>
+
                                 <TooltipProvider
                                     v-if="
                                         member.role !== 'owner' &&
@@ -817,6 +872,33 @@ const confirmCancelInvitation = (invitation: TeamInvitation) => {
         :open="removeMemberDialogOpen"
         @update:open="removeMemberDialogOpen = $event"
     />
+
+    <Dialog :open="editMemberDialogOpen" @update:open="editMemberDialogOpen = $event">
+        <DialogContent class="sm:max-w-md">
+            <DialogHeader>
+                <DialogTitle>{{ t('Modifier le membre') }}</DialogTitle>
+                <DialogDescription>{{ t("Mettre à jour les informations du membre de l'organisation.") }}</DialogDescription>
+            </DialogHeader>
+            <div class="grid gap-4 py-2">
+                <div class="grid gap-2">
+                    <Label for="edit-member-name">{{ t('Nom') }}</Label>
+                    <Input id="edit-member-name" v-model="editMemberForm.name" />
+                    <InputError :message="editMemberErrors.name" />
+                </div>
+                <div class="grid gap-2">
+                    <Label for="edit-member-email">{{ t('Email') }}</Label>
+                    <Input id="edit-member-email" v-model="editMemberForm.email" type="email" />
+                    <InputError :message="editMemberErrors.email" />
+                </div>
+            </div>
+            <DialogFooter>
+                <Button variant="outline" type="button" @click="editMemberDialogOpen = false">{{ t('Annuler') }}</Button>
+                <Button type="button" :disabled="editMemberProcessing" @click="saveMemberDetails">
+                    {{ editMemberProcessing ? t('Enregistrement...') : t('Enregistrer') }}
+                </Button>
+            </DialogFooter>
+        </DialogContent>
+    </Dialog>
 
     <CancelInvitationModal
         :team="team"

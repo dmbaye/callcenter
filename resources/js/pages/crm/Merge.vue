@@ -56,7 +56,7 @@ function submit() {
                 <td class="px-3 py-2 text-muted-foreground">{{ field.source ?? '—' }}</td>
                 <td class="px-3 py-2 text-muted-foreground">{{ field.target ?? '—' }}</td>
                 <td class="px-3 py-2">
-                  <select v-model="form.fields[String(field.id)]" class="border-input bg-background h-8 rounded-md border px-2 text-sm">
+                  <select v-model="form.fields[String(field.id)]" class="border-input bg-background h-8 rounded-full border px-2 text-sm">
                     <option value="target">{{ t('Cible') }}</option>
                     <option value="source">{{ t('Source') }}</option>
                   </select>

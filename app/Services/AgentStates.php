@@ -109,6 +109,11 @@ class AgentStates
 
         $this->apply($user, $team, $current);
         $this->syncWorkforceBreak($user, $team, $previous, $state, $unchanged, $reasonName);
+
+        if ($previous === AgentState::LoggedOut && $state !== AgentState::LoggedOut) {
+            $this->autoClockInIfWorkingTime($user, $team, $current);
+        }
+
         $this->notifier->notifyTeam($team);
 
         return $current;
@@ -163,6 +168,7 @@ class AgentStates
 
         $this->members->join($user, $team, $this->pauseFor($current));
         $this->openLogIfMissing($user, $team, $current);
+        $this->autoClockInIfWorkingTime($user, $team, $current);
 
         return $current;
     }
@@ -267,6 +273,19 @@ class AgentStates
             ->where('user_id', $user->id)
             ->whereNull('ended_at')
             ->update(['ended_at' => $at]);
+    }
+
+    private function autoClockInIfWorkingTime(User $user, Team $team, AgentStatus $status): void
+    {
+        if ($status->state === AgentState::LoggedOut) {
+            return;
+        }
+
+        try {
+            app(Timesheets::class)->autoClockInIfWorkingTime($team, $user);
+        } catch (\Throwable $exception) {
+            report($exception);
+        }
     }
 
     /**

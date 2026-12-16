@@ -337,7 +337,7 @@ onUnmounted(() => {
 <template>
     <Head :title="t('Poste agent — campagnes')" />
 
-    <div class="flex h-full flex-1 flex-col gap-5 overflow-x-auto rounded-xl bg-slate-50/60 p-4 dark:bg-transparent md:p-6">
+    <div class="flex h-full flex-1 flex-col gap-4 overflow-x-auto p-4">
         <div class="flex flex-col gap-3 lg:flex-row lg:items-start lg:justify-between">
             <div>
                 <p class="text-sm font-medium text-muted-foreground">{{ t('Campagnes') }}</p>
@@ -370,12 +370,12 @@ onUnmounted(() => {
             <!-- Left: campaigns, callbacks -->
             <aside class="space-y-4">
                 <Card class="overflow-hidden border-slate-200/80 shadow-sm">
-                    <CardHeader class="border-b bg-white/60 pb-4 dark:bg-transparent">
+                    <CardHeader class="border-b pb-4">
                         <CardTitle>{{ t('Mes campagnes') }}</CardTitle>
                         <CardDescription>{{ t('Restez disponible dans le softphone pour recevoir les appels automatiques.') }}</CardDescription>
                     </CardHeader>
                     <CardContent class="space-y-3 p-4">
-                        <div v-for="c in campaigns" :key="c.id" class="rounded-xl border bg-background p-4 shadow-sm/5">
+                        <div v-for="c in campaigns" :key="c.id" class="rounded-xl border bg-background p-4">
                             <div class="flex items-start justify-between gap-2">
                                 <div class="min-w-0">
                                     <p class="truncate font-medium">{{ c.name }}</p>
@@ -402,7 +402,7 @@ onUnmounted(() => {
                 </Card>
 
                 <Card v-if="callbacks.length" class="overflow-hidden border-slate-200/80 shadow-sm">
-                    <CardHeader class="border-b bg-white/60 pb-4 dark:bg-transparent">
+                    <CardHeader class="border-b pb-4">
                         <CardTitle class="flex items-center gap-2"><CalendarClock class="size-4" />{{ t('Mes rappels') }}</CardTitle>
                     </CardHeader>
                     <CardContent class="space-y-2 p-4">
@@ -568,7 +568,7 @@ onUnmounted(() => {
 
                 <div class="space-y-4">
                     <Card class="overflow-hidden border-slate-200/80 shadow-sm">
-                        <CardHeader class="border-b bg-white/60 pb-4 dark:bg-transparent"
+                        <CardHeader class="border-b pb-4"
                             ><CardTitle>{{
                                 t('Script')
                             }}</CardTitle></CardHeader
@@ -587,7 +587,7 @@ onUnmounted(() => {
 
                     <Card v-if="current.survey" class="overflow-hidden border-slate-200/80 shadow-sm">
                         <CardHeader
-                            class="flex flex-row items-center justify-between space-y-0 border-b bg-white/60 pb-4 dark:bg-transparent"
+                            class="flex flex-row items-center justify-between space-y-0 border-b pb-4"
                         >
                             <CardTitle>{{ t('Questionnaire') }}</CardTitle>
                             <Badge
@@ -633,7 +633,7 @@ onUnmounted(() => {
                     </Card>
 
                     <Card v-if="canQualify" class="overflow-hidden border-slate-200/80 shadow-sm">
-                        <CardHeader class="border-b bg-white/60 pb-4 dark:bg-transparent"
+                        <CardHeader class="border-b pb-4"
                             ><CardTitle>{{
                                 t('Qualification')
                             }}</CardTitle></CardHeader

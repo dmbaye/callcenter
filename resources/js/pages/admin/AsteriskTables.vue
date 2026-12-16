@@ -16,6 +16,7 @@ import {
 } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { Stepper, StepperDescription, StepperIndicator, StepperItem, StepperSeparator, StepperTitle, StepperTrigger } from '@/components/ui/stepper';
 import { platform } from '@/routes/admin';
 import {
     binary,
@@ -142,6 +143,7 @@ function startCreate(): void {
     form.clearErrors();
     form.values = Object.fromEntries(plainColumns.value.map((c) => [c.name, '']));
     form.row = {};
+    currentStep.value = 1;
     open.value = true;
 }
 
@@ -153,6 +155,7 @@ function startEdit(row: Row): void {
         plainColumns.value.map((c) => [c.name, display(row[c.name])]),
     );
     form.row = identityOf(row);
+    currentStep.value = 1;
     open.value = true;
 }
 
@@ -218,6 +221,45 @@ const rowErrors = computed(
         (form.errors as Record<string, string | undefined>).row ??
         (form.errors as Record<string, string | undefined>).values,
 );
+
+const isPsEndpoints = computed(() => props.table === 'ps_endpoints');
+const currentStep = ref(1);
+
+const psEndpointSteps = computed(() => {
+    const cols = plainColumns.value;
+    if (!isPsEndpoints.value || cols.length === 0) {
+        return [{ title: t('Champs'), description: '', columns: cols }];
+    }
+    const byName = new Map(cols.map((c) => [c.name, c]));
+    const pick = (names: string[]) => names.map((n) => byName.get(n)).filter(Boolean) as Column[];
+    const used = new Set<string>();
+
+    const identityNames = ['id', 'transport', 'aors', 'auth', 'context', 'accountcode', 'disallow', 'allow', 'language', 'callerid'];
+    const mediaNames = ['webrtc', 'dtmf_mode', 'direct_media', 'use_avpf', 'media_encryption', 'ice_support', 'rtp_symmetric', 'force_rport', 'rewrite_contact', 'from_domain', 'media_use_received_transport'];
+
+    const identity = pick(identityNames);
+    identity.forEach((c) => used.add(c.name));
+    const media = pick(mediaNames);
+    media.forEach((c) => used.add(c.name));
+    const advanced = cols.filter((c) => !used.has(c.name));
+
+    return [
+        { title: t('Identité'), description: t('Endpoint et auth'), columns: identity },
+        { title: t('Média / WebRTC'), description: t('RTP et navigateur'), columns: media },
+        { title: t('Avancé'), description: t('Autres champs'), columns: advanced },
+    ].filter((s) => s.columns.length > 0);
+});
+
+const activeStepColumns = computed(() => psEndpointSteps.value[currentStep.value - 1]?.columns ?? plainColumns.value);
+const isLastStep = computed(() => currentStep.value >= psEndpointSteps.value.length);
+const isFirstStep = computed(() => currentStep.value <= 1);
+
+function nextStep() {
+    if (!isLastStep.value) currentStep.value += 1;
+}
+function prevStep() {
+    if (!isFirstStep.value) currentStep.value -= 1;
+}
 </script>
 
 <template>
@@ -437,8 +479,25 @@ const rowErrors = computed(
                 </DialogDescription>
             </DialogHeader>
 
-            <form class="grid gap-3 sm:grid-cols-2" @submit.prevent="save">
-                <div v-for="c in plainColumns" :key="c.name" class="grid gap-1">
+            <div v-if="isPsEndpoints && psEndpointSteps.length > 1" class="space-y-4">
+                <Stepper class="w-full items-start">
+                    <template v-for="(s, i) in psEndpointSteps" :key="s.title">
+                        <StepperItem :step="i + 1" :active="currentStep === i + 1" :completed="currentStep > i + 1" class="flex-1">
+                            <StepperTrigger class="w-full" @click="currentStep = i + 1">
+                                <StepperIndicator :step="i + 1" :active="currentStep === i + 1" :completed="currentStep > i + 1" />
+                                <div class="hidden sm:block">
+                                    <StepperTitle>{{ s.title }}</StepperTitle>
+                                    <StepperDescription>{{ s.description }}</StepperDescription>
+                                </div>
+                            </StepperTrigger>
+                        </StepperItem>
+                        <StepperSeparator v-if="i < psEndpointSteps.length - 1" class="mt-4 hidden sm:block" />
+                    </template>
+                </Stepper>
+            </div>
+
+            <form class="grid gap-3 sm:grid-cols-2" @submit.prevent="isPsEndpoints && !isLastStep ? nextStep() : save()">
+                <div v-for="c in (isPsEndpoints ? activeStepColumns : plainColumns)" :key="c.name" class="grid gap-1">
                     <Label :for="`col-${c.name}`" class="font-mono text-xs">
                         {{ c.name }}<span v-if="c.key" class="text-primary">*</span>
                         <span class="font-sans font-normal text-muted-foreground">
@@ -491,7 +550,13 @@ const rowErrors = computed(
                     <Button type="button" variant="outline" @click="open = false">
                         {{ t('Annuler') }}
                     </Button>
-                    <Button type="submit" :disabled="form.processing">
+                    <Button v-if="isPsEndpoints && !isFirstStep" type="button" variant="outline" @click="prevStep">
+                        {{ t('Précédent') }}
+                    </Button>
+                    <Button v-if="isPsEndpoints && !isLastStep" type="submit">
+                        {{ t('Suivant') }}
+                    </Button>
+                    <Button v-else type="submit" :disabled="form.processing">
                         {{ t('Enregistrer') }}
                     </Button>
                 </DialogFooter>

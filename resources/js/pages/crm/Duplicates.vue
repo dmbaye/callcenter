@@ -44,7 +44,7 @@ function mergeInto(sourceId: number, targetId: number) {
             <CardContent class="space-y-2">
                 <div class="flex items-center gap-2 text-sm">
                   <span class="text-muted-foreground">{{ t('Cible:') }}</span>
-                  <select v-model="targets[group.phone]" class="border-input bg-background h-8 rounded-md border px-2 text-sm">
+                  <select v-model="targets[group.phone]" class="border-input bg-background h-8 rounded-full border px-2 text-sm">
                     <option v-for="record in group.records" :key="record.id" :value="record.id">#{{ record.id }} — {{ record.display_name || record.primary_phone }}</option>
                   </select>
                 </div>

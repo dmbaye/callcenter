@@ -182,7 +182,28 @@ const setupRemoteMedia = (session: any) => {
 
 
 const sipDebug = import.meta.env.DEV;
-const sipLog = (...args: unknown[]) => { if (sipDebug) console.log(...args); };
+const sipLog = (...args: unknown[]) => {
+    if (sipDebug) console.log(...args);
+    if (typeof window === 'undefined') return;
+    const parts = window.location.pathname.split('/').filter(Boolean);
+    const slug = parts[0];
+    if (!slug) return;
+    const message = args.map((a) => {
+        if (typeof a === 'string') return a;
+        try { return JSON.stringify(a); } catch { return String(a); }
+    }).join(' ').slice(0, 2000);
+    void fetch(`/${encodeURIComponent(slug)}/telephony/sip-log`, {
+        method: 'POST',
+        headers: {
+            'Content-Type': 'application/json',
+            'Accept': 'application/json',
+            'X-Requested-With': 'XMLHttpRequest',
+            'X-XSRF-TOKEN': decodeURIComponent((document.cookie.match(/(?:^|; )XSRF-TOKEN=([^;]*)/)?.[1] ?? '').replace(/\+/g, ' ')),
+        },
+        body: JSON.stringify({ level: 'info', message }),
+        keepalive: true,
+    }).catch(() => {});
+};
 const sipWarn = (...args: unknown[]) => { if (sipDebug) console.warn(...args); };
 const sipError = (...args: unknown[]) => { if (sipDebug) console.error(...args); };
 export function useWebRTC() {
@@ -230,17 +251,19 @@ export function useWebRTC() {
             },
 
             sessionDescriptionHandlerFactoryOptions: {
-                iceGatheringTimeout: 300,
+                iceGatheringTimeout: Number(import.meta.env.VITE_ICE_GATHERING_TIMEOUT ?? 300),
                 peerConnectionConfiguration: {
                     // STUN/TURN come from config/asterisk.php (ASTERISK_STUN_URL, ASTERISK_TURN_*).
-                    iceServers: sipCredentials.iceServers ?? [
-                        { urls: 'stun:stun.l.google.com:19302' },
-                        {
-                            urls: 'turn:10.177.93.175:3478',
-                            username: 'callcenter',
-                            credentials: '12345678'
-                        }
-                    ],
+                    iceServers: (sipCredentials.iceServers && sipCredentials.iceServers.length > 0)
+                        ? sipCredentials.iceServers
+                        : [
+                            ...(import.meta.env.VITE_STUN_URL ? [{ urls: String(import.meta.env.VITE_STUN_URL) }] : []),
+                            ...(import.meta.env.VITE_TURN_URL && import.meta.env.VITE_TURN_USERNAME && import.meta.env.VITE_TURN_CREDENTIAL ? [{
+                                urls: String(import.meta.env.VITE_TURN_URL),
+                                username: String(import.meta.env.VITE_TURN_USERNAME),
+                                credential: String(import.meta.env.VITE_TURN_CREDENTIAL),
+                            }] : []),
+                        ],
                 },
             },
         });

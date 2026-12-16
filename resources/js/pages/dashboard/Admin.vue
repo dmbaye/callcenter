@@ -166,7 +166,7 @@ const hasSetupIssues = computed(
             </div>
         </div>
 
-        <div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-6">
+        <div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-5">
             <StatCard
                 :label="t('Appels')"
                 :value="today.total"
@@ -199,26 +199,6 @@ const hasSetupIssues = computed(
                 :value="serviceLevel.percent !== null ? `${serviceLevel.percent}%` : '—'"
                 :tone="serviceLevel.percent === null ? 'default' : (serviceLevel.percent >= serviceLevel.target ? 'good' : (serviceLevel.percent >= serviceLevel.target - 10 ? 'warn' : 'bad'))"
                 :hint="t('Objectif : :n%', { n: serviceLevel.target })"
-            />
-            <StatCard
-                :label="t('Satisfaction (7 j)')"
-                :value="
-                    props.csat?.average !== null &&
-                    props.csat?.average !== undefined
-                        ? `${props.csat.average} / 5`
-                        : '—'
-                "
-                :hint="
-                    props.csat?.responses
-                        ? `${props.csat.satisfied} % satisfaits · ${props.csat.responses} avis`
-                        : 'Enquête désactivée ou sans réponse'
-                "
-                tone="info"
-            />
-            <StatCard
-                :label="t('Rappels en attente')"
-                :value="props.callbacksWaiting ?? 0"
-                :tone="(props.callbacksWaiting ?? 0) > 0 ? 'warn' : 'default'"
             />
         </div>
 

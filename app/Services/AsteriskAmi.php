@@ -159,6 +159,28 @@ class AsteriskAmi
         ]);
     }
 
+    public function hangup(string $channel): void
+    {
+        $this->request('hangup', ['channel' => $channel]);
+    }
+
+    /**
+     * Best-effort reconnect: hang up stale agent leg and originate a new call
+     * to the agent, bridged to the caller channel still on the call.
+     *
+     * @return array{channel: string}
+     */
+    public function reconnectAgent(string $extension, string $asteriskKey, string $callerId = 'Reconnect'): array
+    {
+        $response = $this->request('reconnect_agent', [
+            'extension' => self::safeExtension($extension),
+            'asterisk_key' => self::safeAsteriskKey($asteriskKey),
+            'caller_id' => $callerId,
+        ]);
+
+        return ['channel' => (string) ($response['channel'] ?? '')];
+    }
+
     /**
      * Originate a campaign call into the campaign context (async: the result
      * arrives later as AMI events, handled by CampaignCallEvents).

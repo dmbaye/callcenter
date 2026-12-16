@@ -30,9 +30,9 @@ class CreateTeamMemberRequest extends FormRequest
         ];
     }
 
-    /** Agents always take calls; other roles get a phone only when asked. */
+    /** Phone/SIP is optional; default on for agents unless explicitly disabled. */
     public function needsPhone(): bool
     {
-        return $this->input('role') === TeamRole::Member->value || $this->boolean('with_phone', true);
+        return $this->boolean('with_phone', $this->input('role') === TeamRole::Member->value);
     }
 }

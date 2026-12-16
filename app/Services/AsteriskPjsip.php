@@ -69,6 +69,7 @@ class AsteriskPjsip
         // Upserts: a leftover ps_auths / ps_aors row (e.g. an endpoint deleted
         // by hand in Asterisk) must be overwritten, not block the creation.
         $this->connection()->transaction(function () use ($data): void {
+            $profile = $this->endpointProfile($data['transport'] ?? null);
             $endpoint = [
                 'id' => $data['id'],
                 'transport' => $data['transport'],
@@ -77,10 +78,10 @@ class AsteriskPjsip
                 'context' => $data['context'],
                 'disallow' => $data['disallow'] ?? 'all',
                 'allow' => $data['allow'],
-                'direct_media' => $data['direct_media'] ?? 'no',
-                'use_avpf' => $data['use_avpf'] ?? 'yes',
-                'media_encryption' => $data['media_encryption'] ?? 'dtls',
-                'webrtc' => $data['webrtc'] ?? 'yes',
+                'direct_media' => $data['direct_media'] ?? $profile['direct_media'],
+                'use_avpf' => $data['use_avpf'] ?? $profile['use_avpf'],
+                'media_encryption' => $data['media_encryption'] ?? $profile['media_encryption'],
+                'webrtc' => $data['webrtc'] ?? $profile['webrtc'],
                 ...$this->accountcodeValues($data),
             ];
             $this->connection()->table('ps_endpoints')->upsert($endpoint, ['id'], array_keys($endpoint));
@@ -118,6 +119,15 @@ class AsteriskPjsip
                 array_intersect_key($data, array_flip(['transport', 'context', 'allow'])),
                 fn ($value) => $value !== null && $value !== '',
             );
+
+            if (! empty($data['transport'])) {
+                $profile = $this->endpointProfile($data['transport']);
+                $endpoint['direct_media'] = $data['direct_media'] ?? $profile['direct_media'];
+                $endpoint['use_avpf'] = $data['use_avpf'] ?? $profile['use_avpf'];
+                $endpoint['media_encryption'] = $data['media_encryption'] ?? $profile['media_encryption'];
+                $endpoint['webrtc'] = $data['webrtc'] ?? $profile['webrtc'];
+            }
+
             $endpoint = [...$endpoint, ...$this->accountcodeValues($data)];
 
             if ($endpoint !== []) {
@@ -162,6 +172,34 @@ class AsteriskPjsip
     /**
      * @param  array<string, mixed>  $data
      */
+    /**
+     * WebRTC endpoints (WSS/WS transport) need DTLS/AVPF/WebRTC flags; physical
+     * SIP phones (UDP/TCP/TLS) need plain RTP endpoint settings.
+     *
+     * @return array{webrtc:string, media_encryption:string, use_avpf:string, direct_media:string}
+     */
+    private function endpointProfile(?string $transport): array
+    {
+        $transport = strtolower((string) $transport);
+        $isWebrtc = str_contains($transport, 'wss') || str_ends_with($transport, 'ws') || str_contains($transport, 'ws-');
+
+        if ($isWebrtc) {
+            return [
+                'webrtc' => 'yes',
+                'media_encryption' => 'dtls',
+                'use_avpf' => 'yes',
+                'direct_media' => 'no',
+            ];
+        }
+
+        return [
+            'webrtc' => 'no',
+            'media_encryption' => 'no',
+            'use_avpf' => 'no',
+            'direct_media' => 'no',
+        ];
+    }
+
     private function accountcodeValues(array $data): array
     {
         if (! isset($data['accountcode']) || ! $this->supportsAccountcode()) {

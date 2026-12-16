@@ -33,6 +33,7 @@ import CallWaveform from '@/components/calls/CallWaveform.vue';
 import InboundCallContext from '@/components/InboundCallContext.vue';
 import StatusLight from '@/components/StatusLight.vue';
 import TransferMenu from '@/components/TransferMenu.vue';
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 
 import { useAgentQueue } from '@/composables/useAgentQueue';
@@ -114,7 +115,10 @@ const showWrapUp = computed(
         !internalOnly.value &&
         wrapUp.value !== null &&
         !isInternalCall(wrapUp.value) &&
-        !saved.value,
+        !saved.value &&
+        !callState.inCall &&
+        !callState.incomingCall &&
+        !isDialing.value,
 );
 
 /*
@@ -435,13 +439,87 @@ watch(
 const now = ref(Date.now());
 let timer: ReturnType<typeof setInterval> | undefined;
 
+const orphanCall = ref<{ caller: string | null } | null>(null);
+const reconnecting = ref(false);
+
+async function checkActiveCall() {
+    const slug = (usePage().props.currentTeam as any)?.slug;
+    const busy = callState.inCall || callState.incomingCall || ['ringing', 'calling', 'connecting', 'active'].includes(callState.status);
+    if (!slug || busy) {
+        return;
+    }
+
+    try {
+        const { data } = await axios.get(`/${slug}/telephony/active-call`, {
+            headers: { Accept: 'application/json' },
+        });
+
+        if (data?.active && callState.status === 'idle') {
+            orphanCall.value = { caller: data.caller ?? null };
+        } else {
+            orphanCall.value = null;
+        }
+    } catch {
+        // Ignore: AMI/listener may be unavailable.
+    }
+}
+
+async function reconnectActiveCall() {
+    const slug = (usePage().props.currentTeam as any)?.slug;
+    if (!slug) {
+        return;
+    }
+
+    reconnecting.value = true;
+    try {
+        await axios.post(`/${slug}/telephony/reconnect`, {}, {
+            headers: { Accept: 'application/json' },
+        });
+        orphanCall.value = null;
+        toast.success(t('Reconnexion en cours. Répondez à l’appel entrant.'));
+    } catch (e) {
+        toast.error(isAxiosError(e) ? ((e.response?.data as any)?.error ?? t('Reconnexion impossible.')) : t('Reconnexion impossible.'));
+    } finally {
+        reconnecting.value = false;
+    }
+}
+
+async function dismissOrphanCall() {
+    orphanCall.value = null;
+}
+
 onMounted(() => {
     timer = setInterval(() => (now.value = Date.now()), 1000);
 
     if (hasSip.value) {
         loadStatus();
     }
+
+    void checkActiveCall();
 });
+
+watch(hasSip, (value) => {
+    if (value) {
+        void checkActiveCall();
+    }
+});
+
+watch(
+    () => callState.status,
+    (status) => {
+        if (['ringing', 'calling', 'connecting', 'active'].includes(status) || callState.inCall || callState.incomingCall) {
+            orphanCall.value = null;
+            return;
+        }
+
+        if (status === 'idle' || status === 'ended' || status === 'registering') {
+            // After refresh/reconnect, browser has no active WebRTC session but Asterisk may still have the call.
+            setTimeout(() => {
+                void checkActiveCall();
+            }, 1500);
+        }
+    },
+);
 
 onBeforeUnmount(() => clearInterval(timer));
 
@@ -576,7 +654,6 @@ watch(
         // campaign to match the call with.
         if (
             isInternalCall(call) ||
-            call.direction !== 'inbound' ||
             !teamSlug.value ||
             page.props.currentTeam?.usageMode === 'internal'
         ) {
@@ -617,6 +694,10 @@ async function qualifyCampaignCall(): Promise<void> {
     const attempt = campaignCall.value;
     const current = wrapUp.value?.id;
 
+    if (callState.inCall || callState.incomingCall || isDialing.value) {
+        return;
+    }
+
     if (!attempt || !teamSlug.value || !selectedDisposition.value) {
         return;
     }
@@ -654,12 +735,14 @@ async function qualifyCampaignCall(): Promise<void> {
 }
 
 function skipOutcome(): void {
+    if (callState.inCall || callState.incomingCall || isDialing.value) return;
     endWrapUp();
     dismiss(wrapUp.value?.id);
 }
 
 function saveOutcome(): void {
     if (!wrapUp.value) return;
+    if (callState.inCall || callState.incomingCall || isDialing.value) return;
 
     const current = wrapUp.value.id;
 
@@ -815,6 +898,7 @@ watch(
 watch(isDialing, (dialing) => {
     if (dialing) {
         callContext.value = null;
+        campaignCall.value = null;
     }
 });
 
@@ -826,14 +910,38 @@ watch(inbound.offer, () => {
     }
 });
 
+// Try to identify campaign for active outbound calls (workspace/start dialer).
+watch(
+    () => [phase.value, callState.remoteNumber] as const,
+    async ([p, number]) => {
+        if ((p !== 'dialing' && p !== 'talking') || !number || !teamSlug.value || campaignCall.value || page.props.currentTeam?.usageMode === 'internal') {
+            return;
+        }
+        try {
+            const response = await axios.get<{ attempt: CampaignCall | null }>(
+                activeAttempt.url(teamSlug.value, {
+                    query: { number, since: new Date(Date.now() - 5 * 60 * 1000).toISOString() },
+                }),
+                { headers: { Accept: 'application/json' } },
+            );
+            if (response.data.attempt && (phase.value === 'dialing' || phase.value === 'talking')) {
+                campaignCall.value = response.data.attempt;
+            }
+        } catch {
+            // best effort
+        }
+    },
+);
+
 const callerNumber = computed(() =>
     phase.value === 'wrap' || phase.value === 'saved'
         ? (campaignCall.value?.phone ?? wrapUp.value?.caller ?? '')
         : callState.remoteNumber || dialNumber.value,
 );
 
-const crmMatch = ref<{ id: number; display_name: string | null; primary_phone: string | null; url: string } | null>(null);
-async function refreshCrmMatch(phone = callerNumber.value, navigate = false) {
+const crmMatch = ref<{ id: number; display_name: string | null; primary_phone: string | null; primary_email?: string | null; object_name?: string | null; url: string; fields?: { label: string; value: unknown }[] } | null>(null);
+const contactDialogOpen = ref(false);
+async function refreshCrmMatch(phone = callerNumber.value) {
     const slug = page.props.currentTeam?.slug;
     if (!slug || !phone || phone.length < 3 || phone === '—') {
         crmMatch.value = null;
@@ -844,13 +952,6 @@ async function refreshCrmMatch(phone = callerNumber.value, navigate = false) {
         if (!res.ok) return;
         const data = await res.json();
         crmMatch.value = data.record ?? null;
-        if (navigate && (callState.incomingCall || callState.inCall)) {
-            if (crmMatch.value?.url) {
-                router.visit(crmMatch.value.url, { preserveState: true, preserveScroll: true });
-            } else {
-                router.visit(`/${slug}/crm/contacts`, { preserveState: true, preserveScroll: true });
-            }
-        }
     } catch {
         // Keep previous match on transient errors.
     }
@@ -858,13 +959,14 @@ async function refreshCrmMatch(phone = callerNumber.value, navigate = false) {
 
 watch(callerNumber, async (phone) => {
     crmMatch.value = null;
-    await refreshCrmMatch(phone, true);
+    contactDialogOpen.value = false;
+    await refreshCrmMatch(phone);
 }, { immediate: true });
 
 // When user comes back after creating the contact in CRM, refresh the match.
 watch(() => page.url, () => {
     if (callerNumber.value && !crmMatch.value) {
-        refreshCrmMatch(callerNumber.value, false);
+        refreshCrmMatch(callerNumber.value);
     }
 });
 
@@ -902,10 +1004,8 @@ const shownContext = computed(() =>
         : callContext.value,
 );
 
-/** Campaign details belong to the ended call being qualified only. */
-const shownCampaign = computed(() =>
-    isEnded.value ? campaignCall.value : null,
-);
+/** Campaign details for the current/ended campaign call. */
+const shownCampaign = computed(() => campaignCall.value);
 
 const callerName = computed(() => {
     const ended = isEnded.value;
@@ -996,6 +1096,46 @@ function saveWrapUp(): void {
         <div
             class="pointer-events-none fixed inset-x-0 bottom-0 z-2 flex flex-col items-end gap-3 p-4 sm:p-6"
         >
+            <Transition name="toast">
+                <section
+                    v-if="orphanCall && phase === 'idle'"
+                    class="pointer-events-auto w-full max-w-sm overflow-hidden rounded-2xl border border-amber-300 bg-popover text-foreground shadow-[var(--dialog-shadow)]"
+                    aria-label="Appel en cours"
+                >
+                    <div class="space-y-3 p-4">
+                        <div class="flex items-start gap-3">
+                            <div class="mt-0.5 rounded-full bg-amber-100 p-2 text-amber-700 dark:bg-amber-950/40 dark:text-amber-400">
+                                <PhoneIncoming class="size-4" />
+                            </div>
+                            <div class="min-w-0 flex-1">
+                                <p class="text-sm font-semibold">{{ t('Appel en cours détecté') }}</p>
+                                <p class="mt-1 text-xs text-muted-foreground">
+                                    {{ t('Un appel semble toujours actif après une déconnexion.') }}
+                                    <span v-if="orphanCall.caller" class="font-medium text-foreground">{{ orphanCall.caller }}</span>
+                                </p>
+                            </div>
+                        </div>
+                        <div class="flex gap-2">
+                            <button
+                                type="button"
+                                class="inline-flex h-9 flex-1 items-center justify-center rounded-md bg-primary px-3 text-sm font-medium text-primary-foreground hover:bg-primary/90 disabled:opacity-50"
+                                :disabled="reconnecting"
+                                @click="reconnectActiveCall"
+                            >
+                                {{ reconnecting ? t('Reconnexion...') : t('Reprendre l’appel') }}
+                            </button>
+                            <button
+                                type="button"
+                                class="inline-flex h-9 items-center justify-center rounded-md border px-3 text-sm font-medium hover:bg-accent"
+                                @click="dismissOrphanCall"
+                            >
+                                {{ t('Ignorer') }}
+                            </button>
+                        </div>
+                    </div>
+                </section>
+            </Transition>
+
             <!-- Softphone card: one card that follows the call -->
             <Transition name="toast">
                 <section
@@ -1376,13 +1516,14 @@ function saveWrapUp(): void {
                                 >
                                     {{ callerNumber }}
                                 </p>
-                                <Link
+                                <button
                                     v-if="crmMatch"
-                                    :href="crmMatch.url"
-                                    class="mt-0.5 block truncate text-[11px] font-medium text-primary hover:underline"
+                                    type="button"
+                                    class="mt-0.5 block truncate text-left text-[11px] font-medium text-primary hover:underline"
+                                    @click="contactDialogOpen = true"
                                 >
                                     CRM: {{ crmMatch.display_name || crmMatch.primary_phone || t('Voir fiche') }}
-                                </Link>
+                                </button>
                                 <Link
                                     v-else-if="callerNumber && callerNumber !== '—' && page.props.currentTeam?.slug"
                                     :href="`/${page.props.currentTeam.slug}/crm/records/create?object=contacts&phone=${encodeURIComponent(callerNumber)}`"
@@ -1397,6 +1538,36 @@ function saveWrapUp(): void {
                                 :aria-label="t('Durée de l\'appel')"
                                 >{{ clock }}</span
                             >
+                        </div>
+
+                        <div
+                            v-if="shownContext || shownCampaign"
+                            class="flex flex-wrap gap-1.5"
+                        >
+                            <span
+                                v-if="shownContext?.queue"
+                                class="inline-flex items-center rounded-full bg-muted px-2 py-0.5 text-[11px] font-medium text-muted-foreground"
+                            >
+                                {{ t('File') }}: {{ shownContext.queue }}
+                            </span>
+                            <span
+                                v-if="shownContext?.calledNumber"
+                                class="inline-flex items-center rounded-full bg-muted px-2 py-0.5 text-[11px] font-medium text-muted-foreground"
+                            >
+                                {{ t('Numéro appelé') }}: {{ shownContext.calledNumber }}
+                            </span>
+                            <span
+                                v-if="shownContext?.waitSeconds !== null && shownContext?.waitSeconds !== undefined"
+                                class="inline-flex items-center rounded-full bg-muted px-2 py-0.5 text-[11px] font-medium text-muted-foreground"
+                            >
+                                {{ t('Attente') }}: {{ formatClock(shownContext.waitSeconds) }}
+                            </span>
+                            <span
+                                v-if="shownCampaign?.campaign"
+                                class="inline-flex items-center rounded-full bg-muted px-2 py-0.5 text-[11px] font-medium text-muted-foreground"
+                            >
+                                {{ t('Campagne') }}: {{ shownCampaign.campaign }}
+                            </span>
                         </div>
 
                         <InboundCallContext
@@ -1770,6 +1941,38 @@ function saveWrapUp(): void {
                 <span class="sr-only">{{ t('Ouvrir le softphone') }}</span>
             </button>
         </div>
+
+        <Dialog :open="contactDialogOpen" @update:open="(v) => (contactDialogOpen = v)">
+            <DialogContent class="sm:max-w-md">
+                <DialogHeader>
+                    <DialogTitle>{{ crmMatch?.display_name || t('Contact') }}</DialogTitle>
+                    <DialogDescription>{{ crmMatch?.object_name || t('Fiche CRM') }}</DialogDescription>
+                </DialogHeader>
+
+                <div v-if="crmMatch" class="space-y-3 text-sm">
+                    <div class="grid grid-cols-[120px_1fr] gap-2">
+                        <span class="text-muted-foreground">{{ t('Nom') }}</span>
+                        <span class="font-medium">{{ crmMatch.display_name || '—' }}</span>
+                    </div>
+                    <div class="grid grid-cols-[120px_1fr] gap-2">
+                        <span class="text-muted-foreground">{{ t('Téléphone') }}</span>
+                        <span class="font-medium tabular-nums">{{ crmMatch.primary_phone || '—' }}</span>
+                    </div>
+                    <div v-if="crmMatch.primary_email" class="grid grid-cols-[120px_1fr] gap-2">
+                        <span class="text-muted-foreground">{{ t('Email') }}</span>
+                        <span class="font-medium break-all">{{ crmMatch.primary_email }}</span>
+                    </div>
+                    <div
+                        v-for="field in (crmMatch.fields ?? [])"
+                        :key="field.label"
+                        class="grid grid-cols-[120px_1fr] gap-2"
+                    >
+                        <span class="text-muted-foreground">{{ field.label }}</span>
+                        <span class="font-medium break-words">{{ Array.isArray(field.value) ? field.value.join(', ') : (field.value ?? '—') }}</span>
+                    </div>
+                </div>
+            </DialogContent>
+        </Dialog>
     </Teleport>
 </template>
 

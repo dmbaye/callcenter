@@ -85,7 +85,7 @@ function clear() { emit('update:modelValue', ''); open.value = false; }
             :id="id"
             type="button"
             :disabled="disabled"
-            class="border-input bg-background focus-visible:border-ring focus-visible:ring-ring/50 relative flex h-9 w-full items-center justify-between gap-2 rounded-md border px-3 py-2 text-sm shadow-xs outline-none focus-visible:ring-[3px] disabled:opacity-50"
+            class="border-input bg-background focus-visible:border-ring focus-visible:ring-ring/50 relative flex h-9 w-full items-center justify-between gap-2 rounded-full border px-3 py-2 text-sm shadow-xs outline-none focus-visible:ring-[3px] disabled:opacity-50"
             :class="[!modelValue ? 'text-muted-foreground' : 'text-foreground', open ? 'z-50' : '']"
             @click="open = !open"
         >

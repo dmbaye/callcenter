@@ -7,6 +7,7 @@ import Heading from '@/components/Heading.vue';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Label } from '@/components/ui/label';
 import type { Team } from '@/types';
 
@@ -45,16 +46,22 @@ function destroy(id: number) {
                 <form class="grid gap-3 md:grid-cols-5" @submit.prevent="submit">
                     <div class="grid gap-2"><Label>{{ t('Nom') }}</Label><Input v-model="form.name" required /></div>
                     <div class="grid gap-2"><Label>{{ t('Déclencheur') }}</Label>
-                        <select v-model="form.trigger" class="border-input bg-background h-9 rounded-md border px-3 text-sm">
-                            <option value="record_created">{{ t('Enregistrement créé') }}</option>
-                            <option value="call_outcome">{{ t('Résultat d’appel') }}</option>
-                        </select>
+                        <Select v-model="form.trigger">
+                            <SelectTrigger class="w-full"><SelectValue /></SelectTrigger>
+                            <SelectContent>
+                                <SelectItem value="record_created">{{ t('Enregistrement créé') }}</SelectItem>
+                                <SelectItem value="call_outcome">{{ t('Résultat d’appel') }}</SelectItem>
+                            </SelectContent>
+                        </Select>
                     </div>
                     <div class="grid gap-2"><Label>{{ t('Objet (optionnel)') }}</Label>
-                        <select v-model="form.crm_object_id" class="border-input bg-background h-9 rounded-md border px-3 text-sm">
-                            <option value="">{{ t('Tous') }}</option>
-                            <option v-for="o in objects" :key="o.id" :value="String(o.id)">{{ o.name }}</option>
-                        </select>
+                        <Select :model-value="form.crm_object_id || '__all__'" @update:model-value="(v) => { form.crm_object_id = v === '__all__' ? '' : String(v ?? ''); }">
+                            <SelectTrigger class="w-full"><SelectValue :placeholder="t('Tous')" /></SelectTrigger>
+                            <SelectContent>
+                                <SelectItem value="__all__">{{ t('Tous') }}</SelectItem>
+                                <SelectItem v-for="o in objects" :key="o.id" :value="String(o.id)">{{ o.name }}</SelectItem>
+                            </SelectContent>
+                        </Select>
                     </div>
                     <div class="grid gap-2"><Label>{{ t('Titre activité') }}</Label><Input v-model="form.title" :placeholder="t('À contacter')" /></div>
                     <div class="grid gap-2"><Label>{{ t('Condition outcome (optionnel)') }}</Label><Input v-model="form.outcome_equals" :placeholder="t('callback')" /></div>

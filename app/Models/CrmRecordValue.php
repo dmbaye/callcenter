@@ -45,4 +45,23 @@ class CrmRecordValue extends Model
     {
         return $this->belongsTo(CrmField::class, 'crm_field_id');
     }
+
+    public function getValueAttribute(): mixed
+    {
+        foreach (['value_string', 'value_text', 'value_number', 'value_decimal', 'value_boolean', 'value_date', 'value_datetime', 'value_json'] as $key) {
+            $value = $this->getAttribute($key);
+            if ($value !== null) {
+                if ($key === 'value_date') {
+                    return $value->format('Y-m-d');
+                }
+                if ($key === 'value_datetime') {
+                    return $value->toIso8601String();
+                }
+
+                return $value;
+            }
+        }
+
+        return null;
+    }
 }

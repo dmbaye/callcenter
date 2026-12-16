@@ -8,6 +8,7 @@ import InputError from '@/components/InputError.vue';
 import DestinationPicker from '@/components/routing/DestinationPicker.vue';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { formatDate } from '@/lib/format';
@@ -114,6 +115,8 @@ type TabKey = (typeof tabs)[number]['key'];
 
 const selectedId = ref<number | null>(props.queues[0]?.id ?? null);
 const tab = ref<TabKey>('general');
+const deleteDialogOpen = ref(false);
+const deletingQueue = ref(false);
 const selected = computed(
     () => props.queues.find((q) => q.id === selectedId.value) ?? null,
 );
@@ -229,20 +232,24 @@ function saveSettings(part: keyof typeof tabFields) {
 }
 
 function deleteQueue() {
-    const q = selected.value;
+    deleteDialogOpen.value = true;
+}
 
-    if (
-        q &&
-        confirm(
-            `Supprimer la file « ${q.name} » ? Ses agents, horaires et sa liste de rappels sont supprimés.`,
-        )
-    ) {
-        router.delete(destroy().url, {
-            data: { id: q.id },
-            preserveScroll: true,
-            onSuccess: () => (selectedId.value = props.queues[0]?.id ?? null),
-        });
-    }
+function confirmDeleteQueue() {
+    const q = selected.value;
+    if (!q) return;
+    deletingQueue.value = true;
+    router.delete(destroy().url, {
+        data: { id: q.id },
+        preserveScroll: true,
+        onSuccess: () => {
+            deleteDialogOpen.value = false;
+            selectedId.value = props.queues[0]?.id ?? null;
+        },
+        onFinish: () => {
+            deletingQueue.value = false;
+        },
+    });
 }
 
 /* ---------- Agents ---------- */
@@ -1361,5 +1368,22 @@ const selectClass = 'h-9 rounded-md border bg-background px-3 text-sm';
                 </div>
             </div>
         </template>
+
+        <Dialog :open="deleteDialogOpen" @update:open="(v) => { if (!deletingQueue) deleteDialogOpen = v; }">
+            <DialogContent class="sm:max-w-md">
+                <DialogHeader>
+                    <DialogTitle>{{ t('Supprimer la file') }}</DialogTitle>
+                    <DialogDescription>
+                        {{ t('Supprimer la file « :name » ? Ses agents, horaires et sa liste de rappels sont supprimés.', { name: selected?.name ?? '' }) }}
+                    </DialogDescription>
+                </DialogHeader>
+                <DialogFooter>
+                    <Button variant="outline" type="button" :disabled="deletingQueue" @click="deleteDialogOpen = false">{{ t('Annuler') }}</Button>
+                    <Button variant="destructive" type="button" :disabled="deletingQueue" @click="confirmDeleteQueue">
+                        {{ deletingQueue ? t('Suppression...') : t('Supprimer') }}
+                    </Button>
+                </DialogFooter>
+            </DialogContent>
+        </Dialog>
     </div>
 </template>
