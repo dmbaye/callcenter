@@ -103,9 +103,10 @@ const showsBars = (q: QuestionResult) =>
                     >
                 </Button>
                 <Button as-child variant="outline">
-                    <a :href="`${base}/survey/export`"
-                        ><Download /> {{ t('Export CSV') }}</a
-                    >
+                    <a :href="`${base}/survey/export`">
+                        <Download class="mr-2 size-4" />
+                        {{ t('Exporter CSV') }}
+                    </a>
                 </Button>
             </div>
         </header>

@@ -42,7 +42,16 @@ type TodayMeeting = {
     participants: number;
 };
 
-const props = defineProps<{
+type QueueCard = {
+    id: number;
+    name: string;
+    displayName?: string | null;
+    serviceLevel: { target: number; percent: number | null } | null;
+};
+
+type ServiceLevel = { target: number; percent: number | null } | null;
+
+const props = withDefaults(defineProps<{
     pendingInvitations?: DashboardInvitation[];
     totalCalls: number;
     answeredCalls: number;
@@ -55,7 +64,12 @@ const props = defineProps<{
     teamViewAvailable?: boolean;
     myDay?: DayState[];
     meetings?: TodayMeeting[];
-}>();
+    myQueues?: QueueCard[];
+    serviceLevel?: ServiceLevel;
+}>(), {
+    myQueues: () => [],
+    serviceLevel: null,
+});
 
 defineOptions({
     layout: (props: { currentTeam?: Team | null }) => ({
@@ -85,6 +99,13 @@ const answerRate = computed(() =>
         ? 0
         : Math.round((props.answeredCalls / props.totalCalls) * 100),
 );
+
+function serviceLevelTone(percent: number | null, target: number): string {
+    if (percent === null) return 'text-muted-foreground';
+    if (percent >= target) return 'text-positive-strong';
+    if (percent >= target - 10) return 'text-notice-strong';
+    return 'text-negative-strong';
+}
 
 const todayLabel = (() => {
     const label = formatDateWith(new Date(), {
@@ -214,7 +235,7 @@ const callerName = (call: DashboardCall) =>
         </div>
 
         <!-- Today -->
-        <div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+        <div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-4 xl:grid-cols-5">
             <StatCard
                 :label="t('Appels aujourd\'hui')"
                 :value="totalCalls"
@@ -251,6 +272,31 @@ const callerName = (call: DashboardCall) =>
                         : undefined
                 "
             />
+            <Card v-if="serviceLevel || myQueues.some((queue) => queue.serviceLevel)" class="relative gap-0 overflow-hidden py-0">
+                <CardContent class="flex h-full flex-col justify-between gap-3 p-5">
+                    <div class="space-y-2">
+                        <div class="text-sm text-muted-foreground">{{ t('Niveau de service') }}</div>
+                        <div v-if="serviceLevel" class="space-y-1">
+                            <div class="text-3xl leading-tight font-semibold tracking-tight whitespace-nowrap tabular-nums" :class="serviceLevelTone(serviceLevel.percent, serviceLevel.target)">
+                                {{ serviceLevel.percent !== null ? `${serviceLevel.percent}%` : '—' }}
+                            </div>
+                            <div class="text-xs font-medium text-muted-foreground">{{ t('Objectif : :n%', { n: serviceLevel.target }) }}</div>
+                        </div>
+                    </div>
+                    <div v-if="myQueues.some((queue) => queue.serviceLevel)" class="space-y-1.5 border-t pt-3">
+                        <div
+                            v-for="queue in myQueues.filter((queue) => queue.serviceLevel)"
+                            :key="queue.id"
+                            class="flex items-center justify-between gap-3 text-xs"
+                        >
+                            <span class="truncate text-muted-foreground">{{ queue.displayName || queue.name }}</span>
+                            <span class="font-medium tabular-nums" :class="serviceLevelTone(queue.serviceLevel?.percent ?? null, queue.serviceLevel?.target ?? 80)">
+                                {{ queue.serviceLevel?.percent !== null ? `${queue.serviceLevel?.percent}%` : '—' }}
+                            </span>
+                        </div>
+                    </div>
+                </CardContent>
+            </Card>
         </div>
 
         <div class="grid gap-6 lg:grid-cols-[minmax(0,1fr)_360px]">

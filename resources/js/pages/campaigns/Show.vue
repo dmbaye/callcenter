@@ -17,6 +17,7 @@ import {
 } from '@lucide/vue';
 import { computed, ref } from 'vue';
 import CampaignStatusBadge from '@/components/campaigns/CampaignStatusBadge.vue';
+import ConfirmDialog from '@/components/ConfirmDialog.vue';
 import InputError from '@/components/InputError.vue';
 import StatCard from '@/components/StatCard.vue';
 import StatusLight from '@/components/StatusLight.vue';
@@ -143,6 +144,8 @@ const contactForm = useForm({
 });
 const editingContact = ref<ContactCard | null>(null);
 const contactToDelete = ref<ContactCard | null>(null);
+const showBulkDeleteContacts = ref(false);
+const showDeleteCampaign = ref(false);
 const editContactForm = useForm({
     phone: '',
     first_name: '',
@@ -172,10 +175,14 @@ function toggleContact(id: number, checked: boolean) {
 }
 function bulkDeleteContacts() {
     if (selectedContactIds.value.length === 0) return;
-    if (!confirm(t('Supprimer :count contact(s) sélectionné(s) ?', { count: selectedContactIds.value.length }))) return;
+    showBulkDeleteContacts.value = true;
+}
+
+function confirmBulkDeleteContacts() {
     router.post(`/${slug.value}/campaigns/${props.campaign.id}/contacts/bulk-destroy`, { ids: selectedContactIds.value }, {
         preserveScroll: true,
-        onSuccess: () => { selectedContactIds.value = []; },
+        onSuccess: () => { selectedContactIds.value = []; showBulkDeleteContacts.value = false; },
+        onFinish: () => { showBulkDeleteContacts.value = false; },
     });
 }
 
@@ -303,13 +310,13 @@ function removeContact() {
 }
 
 function removeCampaign() {
-    if (
-        window.confirm(
-            `Supprimer la campagne « ${props.campaign.name} » et ses contacts ?`,
-        )
-    ) {
-        router.delete(destroy(args.value).url);
-    }
+    showDeleteCampaign.value = true;
+}
+
+function confirmRemoveCampaign() {
+    router.delete(destroy(args.value).url, {
+        onFinish: () => { showDeleteCampaign.value = false; },
+    });
 }
 
 function percent(count: number, total: number) {
@@ -380,9 +387,10 @@ const presenceVariant: Record<string, 'positive' | 'notice' | 'neutral'> = {
                     ><Play /> {{ t('Lancer') }}</Button
                 >
                 <Button as-child variant="outline">
-                    <a :href="exportMethod(args).url"
-                        ><Download /> {{ t('Export CSV') }}</a
-                    >
+                    <a :href="exportMethod(args).url">
+                        <Download class="mr-2 size-4" />
+                        {{ t('Exporter CSV') }}
+                    </a>
                 </Button>
                 <Button as-child variant="outline">
                     <Link
@@ -888,7 +896,7 @@ const presenceVariant: Record<string, 'positive' | 'notice' | 'neutral'> = {
         <div v-if="activeTab === 'contacts' && selectedContactIds.length > 0" class="pointer-events-none fixed inset-x-0 bottom-6 z-40 flex justify-center px-4">
             <div class="pointer-events-auto flex flex-wrap items-center gap-2 rounded-xl border bg-background/95 px-4 py-3 shadow-lg backdrop-blur">
                 <span class="mr-2 text-sm font-medium">{{ selectedContactIds.length }} {{ t('sélectionné(s)') }}</span>
-                <Button v-if="canManage" size="sm" variant="outline" class="text-negative-strong hover:text-negative-strong" @click="bulkDeleteContacts">
+                <Button v-if="canManage" size="sm" variant="destructive" @click="bulkDeleteContacts">
                     <Trash2 class="mr-2 size-4" />{{ t('Supprimer') }}
                 </Button>
                 <Button size="sm" variant="ghost" @click="selectedContactIds = []">{{ t('Annuler') }}</Button>
@@ -914,8 +922,7 @@ const presenceVariant: Record<string, 'positive' | 'notice' | 'neutral'> = {
 
         <div v-if="activeTab === 'config' && canManage && campaign.status !== 'running'">
             <Button
-                variant="ghost"
-                class="text-negative-strong"
+                variant="destructive"
                 @click="removeCampaign"
                 ><Trash2 /> {{ t('Supprimer la campagne') }}</Button
             >
@@ -935,6 +942,24 @@ const presenceVariant: Record<string, 'positive' | 'notice' | 'neutral'> = {
                 </DialogFooter>
             </DialogContent>
         </Dialog>
+
+        <ConfirmDialog
+            :open="showBulkDeleteContacts"
+            :title="t('Supprimer les contacts')"
+            :description="t('Supprimer :count contact(s) sélectionné(s) ?', { count: selectedContactIds.length })"
+            :confirm-label="t('Supprimer')"
+            @update:open="showBulkDeleteContacts = $event"
+            @confirm="confirmBulkDeleteContacts"
+        />
+
+        <ConfirmDialog
+            :open="showDeleteCampaign"
+            :title="t('Supprimer la campagne')"
+            :description="t('Supprimer la campagne « :name » et ses contacts ?', { name: props.campaign.name })"
+            :confirm-label="t('Supprimer')"
+            @update:open="showDeleteCampaign = $event"
+            @confirm="confirmRemoveCampaign"
+        />
 
         <Dialog :open="!!editingContact" @update:open="(v: boolean) => { if (!v) editingContact = null; }">
             <DialogContent>

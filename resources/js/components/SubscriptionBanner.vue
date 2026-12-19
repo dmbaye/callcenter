@@ -59,15 +59,15 @@ const message = computed(() => {
 
 const tone = computed(() =>
     summary.value?.state === 'expired'
-        ? 'bg-negative text-white'
-        : 'bg-notice text-foreground',
+        ? 'border border-negative-border bg-negative-subtle text-negative-strong'
+        : 'border border-notice-border bg-notice-subtle text-notice-strong',
 );
 </script>
 
 <template>
     <div
         v-if="message"
-        class="flex flex-wrap items-center gap-x-3 gap-y-1 px-4 py-2 text-sm"
+        class="mx-2 mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 rounded-xl px-4 py-2 text-sm md:mx-4 md:mt-3"
         :class="tone"
         role="status"
     >

@@ -23,14 +23,21 @@ class SendScheduledReports extends Command
                     if (! $schedule->team || ! $schedule->savedReport) {
                         continue;
                     }
+
                     if (! $this->isDue($schedule)) {
                         continue;
                     }
+
                     foreach ((array) ($schedule->recipients ?? []) as $email) {
                         if (is_string($email) && filter_var($email, FILTER_VALIDATE_EMAIL)) {
-                            Mail::to($email)->queue(new ScheduledReportMail($schedule->team, $schedule->savedReport));
+                            Mail::to($email)
+                                ->queue(new ScheduledReportMail(
+                                    $schedule->team,
+                                    $schedule->savedReport,
+                                ));
                         }
                     }
+
                     $schedule->forceFill(['last_sent_at' => now()])->save();
                 }
             });
@@ -41,6 +48,7 @@ class SendScheduledReports extends Command
     private function isDue(ReportSchedule $schedule): bool
     {
         $last = $schedule->last_sent_at;
+
         if (! $last) {
             return true;
         }

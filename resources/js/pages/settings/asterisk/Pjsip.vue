@@ -3,6 +3,7 @@ import { t } from '@/lib/i18n';
 import { Head, router, useForm } from '@inertiajs/vue3';
 import { computed, ref } from 'vue';
 
+import ConfirmDialog from '@/components/ConfirmDialog.vue';
 import Heading from '@/components/Heading.vue';
 import InputError from '@/components/InputError.vue';
 import SelectField from '@/components/SelectField.vue';
@@ -114,16 +115,18 @@ function submit(): void {
     });
 }
 
-function deleteRow(endpoint: PjsipEndpoint): void {
-    if (
-        !confirm(`Supprimer le poste ${endpoint.extension} (${endpoint.id}) ?`)
-    ) {
-        return;
-    }
+const endpointToDelete = ref<PjsipEndpoint | null>(null);
 
+function deleteRow(endpoint: PjsipEndpoint): void {
+    endpointToDelete.value = endpoint;
+}
+
+function confirmDeleteRow(): void {
+    if (!endpointToDelete.value) return;
     router.delete(destroy.url(), {
-        data: { extension: endpoint.extension },
+        data: { extension: endpointToDelete.value.extension },
         preserveScroll: true,
+        onFinish: () => { endpointToDelete.value = null; },
     });
 }
 </script>
@@ -325,5 +328,14 @@ function deleteRow(endpoint: PjsipEndpoint): void {
                 </TableBody>
             </Table>
         </div>
+
+        <ConfirmDialog
+            :open="endpointToDelete !== null"
+            :title="t('Supprimer le poste')"
+            :description="endpointToDelete ? t('Supprimer le poste :extension (:id) ?', { extension: endpointToDelete.extension, id: endpointToDelete.id }) : ''"
+            :confirm-label="t('Supprimer')"
+            @update:open="(v) => { if (!v) endpointToDelete = null; }"
+            @confirm="confirmDeleteRow"
+        />
     </div>
 </template>

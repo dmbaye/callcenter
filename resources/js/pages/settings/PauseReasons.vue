@@ -13,6 +13,7 @@ import {
 } from '@lucide/vue';
 import { ref } from 'vue';
 import Heading from '@/components/Heading.vue';
+import ConfirmDialog from '@/components/ConfirmDialog.vue';
 import InputError from '@/components/InputError.vue';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -66,17 +67,18 @@ const move = (from: number, to: number) => {
     router.put(reorder.url(), { ids }, { preserveScroll: true });
 };
 
+const reasonToDelete = ref<Reason | null>(null);
+
 const remove = (reason: Reason) => {
-    const warning =
-        reason.inUse > 0
-            ? `\n${reason.inUse} agent(s) l'utilisent en ce moment : ils resteront en « Non prêt – ${reason.name} » jusqu'à leur prochain changement.`
-            : '';
+    reasonToDelete.value = reason;
+};
 
-    if (!window.confirm(`Supprimer le motif « ${reason.name} » ?${warning}`)) {
-        return;
-    }
-
-    router.delete(destroy.url(reason.id), { preserveScroll: true });
+const confirmRemove = () => {
+    if (!reasonToDelete.value) return;
+    router.delete(destroy.url(reasonToDelete.value.id), {
+        preserveScroll: true,
+        onFinish: () => { reasonToDelete.value = null; },
+    });
 };
 </script>
 
@@ -213,7 +215,7 @@ const remove = (reason: Reason) => {
                             size="icon"
                             variant="ghost"
                             title="Supprimer"
-                            class="text-negative hover:text-negative"
+                            class="text-destructive hover:text-destructive"
                             @click="remove(reason)"
                         >
                             <Trash2 class="size-4" />
@@ -238,4 +240,17 @@ const remove = (reason: Reason) => {
             }}
         </p>
     </div>
+
+    <ConfirmDialog
+        :open="reasonToDelete !== null"
+        :title="t('Supprimer le motif')"
+        :description="reasonToDelete
+            ? (reasonToDelete.inUse > 0
+                ? t('Supprimer le motif « :name » ? :count agent(s) l\'utilisent en ce moment : ils resteront en pause jusqu\'à leur prochain changement.', { name: reasonToDelete.name, count: reasonToDelete.inUse })
+                : t('Supprimer le motif « :name » ?', { name: reasonToDelete.name }))
+            : ''"
+        :confirm-label="t('Supprimer')"
+        @update:open="(v) => { if (!v) reasonToDelete = null; }"
+        @confirm="confirmRemove"
+    />
 </template>

@@ -15,6 +15,7 @@ import {
     CardTitle,
 } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
+import TimePicker from '@/components/TimePicker.vue';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { index, show, store, update } from '@/routes/campaigns';
@@ -468,18 +469,16 @@ const cancelUrl = computed(() =>
                 <div class="grid gap-4 sm:grid-cols-3">
                     <div class="grid gap-2">
                         <Label for="start">{{ t('De') }}</Label>
-                        <Input
+                        <TimePicker
                             id="start"
                             v-model="form.schedule.start"
-                            type="time"
                         />
                     </div>
                     <div class="grid gap-2">
                         <Label for="end">À</Label>
-                        <Input
+                        <TimePicker
                             id="end"
                             v-model="form.schedule.end"
-                            type="time"
                         />
                         <InputError :message="errors['schedule.end']" />
                     </div>

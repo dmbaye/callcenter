@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { Ear, MessageSquareQuote, Users } from '@lucide/vue';
+import { ArrowRight, Ear, MessageSquareQuote, Users } from '@lucide/vue';
 import { computed, ref } from 'vue';
 import StatusLight from '@/components/StatusLight.vue';
 import { useStoryboard } from '@/composables/useStoryboard';
@@ -166,8 +166,10 @@ const tiles = [
                     <Users class="size-4" />
                 </span>
                 <div>
-                    <p class="text-xs font-bold text-heading">
-                        Superviseur → Awa
+                    <p class="inline-flex items-center gap-1 text-xs font-bold text-heading">
+                        <span>Superviseur</span>
+                        <ArrowRight class="size-3 shrink-0" />
+                        <span>Awa</span>
                     </p>
                     <p class="text-xs text-foreground">
                         « Propose-lui le paiement en deux fois. »

@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { t } from '@/lib/i18n';
 import { Head, Link, useForm, usePage } from '@inertiajs/vue3';
+import { ArrowRight } from '@lucide/vue';
 import { computed } from 'vue';
 import { formatDateTime } from '@/lib/format';
 import Heading from '@/components/Heading.vue';
@@ -76,9 +77,14 @@ function destroy(id: number) {
                 <div v-for="a in automations" :key="a.id" class="flex items-center justify-between rounded-md border p-3">
                     <div>
                         <div class="font-medium">{{ a.name }}</div>
-                        <div class="text-xs text-muted-foreground">{{ a.trigger }} → {{ a.action }} <span v-if="a.object">· {{ a.object }}</span></div>
+                        <div class="inline-flex items-center gap-1 text-xs text-muted-foreground">
+                            <span>{{ a.trigger }}</span>
+                            <ArrowRight class="size-3 shrink-0" />
+                            <span>{{ a.action }}</span>
+                            <span v-if="a.object">· {{ a.object }}</span>
+                        </div>
                     </div>
-                    <Button variant="ghost" size="sm" @click="destroy(a.id)">{{ t('Supprimer') }}</Button>
+                    <Button variant="destructive" size="sm" @click="destroy(a.id)">{{ t('Supprimer') }}</Button>
                 </div>
                 <div v-if="automations.length === 0" class="text-sm text-muted-foreground">{{ t('Aucune automatisation.') }}</div>
             </CardContent>

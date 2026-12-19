@@ -22,8 +22,10 @@ class SyncQueueHours extends Command
                             {--dry-run : Show the rows that would be written without touching the database}
                             {--reload : Run "dialplan reload" through AMI afterwards}';
 
-    public function handle(AsteriskDialplan $dialplan, AsteriskProvisioner $provisioner): int
-    {
+    public function handle(
+        AsteriskDialplan $dialplan,
+        AsteriskProvisioner $provisioner,
+    ): int {
         $teamOption = $this->option('team');
         $queueOption = $this->option('queue');
 

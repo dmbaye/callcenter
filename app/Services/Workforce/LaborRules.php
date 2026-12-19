@@ -27,8 +27,12 @@ class LaborRules
      *                                                               blocking: always refused (overlap, leave);
      *                                                               warnings: refused only when the team enforces its rules
      */
-    public function check(Team $team, User $user, array $adding, array $removing = []): array
-    {
+    public function check(
+        Team $team,
+        User $user,
+        array $adding,
+        array $removing = [],
+    ): array {
         if ($adding === []) {
             return ['blocking' => [], 'warnings' => []];
         }

@@ -63,6 +63,7 @@ function save() {
                         type="button"
                         variant="ghost"
                         size="icon"
+                        class="text-destructive hover:text-destructive"
                         :aria-label="t('Supprimer')"
                         :disabled="form.outcomes.length <= 1"
                         @click="removeOutcome(index)"

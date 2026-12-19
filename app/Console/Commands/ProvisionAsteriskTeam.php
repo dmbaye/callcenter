@@ -16,10 +16,15 @@ class ProvisionAsteriskTeam extends Command
 
     protected $description = 'Provision a team-scoped Asterisk dialplan, queue entries and PJSIP endpoints';
 
-    public function handle(AsteriskProvisioner $provisioner, AsteriskDialplan $dialplan): int
-    {
+    public function handle(
+        AsteriskProvisioner $provisioner,
+        AsteriskDialplan $dialplan,
+    ): int {
         $value = (string) $this->argument('team');
-        $team = Team::query()->where('slug', $value)->orWhere('id', is_numeric($value) ? (int) $value : 0)->first();
+        $team = Team::query()
+            ->where('slug', $value)
+            ->orWhere('id', is_numeric($value) ? (int) $value : 0)
+            ->first();
 
         if (! $team) {
             $this->error('Team not found.');

@@ -2,6 +2,7 @@
 import { Head, Link } from '@inertiajs/vue3';
 import { ArrowRight, Check, Sparkles } from '@lucide/vue';
 import CampaignIllustration from '@/components/marketing/CampaignIllustration.vue';
+import CrmIllustration from '@/components/marketing/CrmIllustration.vue';
 import FeatureGrid from '@/components/marketing/FeatureGrid.vue';
 import FeatureSpotlight from '@/components/marketing/FeatureSpotlight.vue';
 import HeroIllustration from '@/components/marketing/HeroIllustration.vue';
@@ -141,6 +142,22 @@ const promises = [
     </FeatureSpotlight>
 
     <FeatureSpotlight
+        id="crm"
+        eyebrow="CRM et rapports"
+        title="Gardez le contexte client et les chiffres."
+        description="Suivez vos contacts dans un CRM intégré et pilotez l’activité avec des rapports clairs sur les appels, les agents, les files et les campagnes."
+        :points="[
+            'Fiches contacts et entreprises liées aux appels',
+            'Rapports filtrables par période',
+            'Export CSV pour analyser et partager',
+        ]"
+        href="/features#crm"
+        reverse
+    >
+        <CrmIllustration />
+    </FeatureSpotlight>
+
+    <FeatureSpotlight
         id="video"
         eyebrow="Réunions vidéo"
         title="Réunissez l'équipe sans changer d'outil."
@@ -150,7 +167,6 @@ const promises = [
             'Invitations en direct aux membres de l\'équipe',
         ]"
         href="/features#video"
-        reverse
     >
         <MeetingIllustration />
     </FeatureSpotlight>

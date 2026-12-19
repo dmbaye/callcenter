@@ -3,6 +3,7 @@ import { Head, Link, router, useForm, usePage } from '@inertiajs/vue3';
 import { Camera, Trash2 } from '@lucide/vue';
 import { computed, ref } from 'vue';
 import DeleteUser from '@/components/DeleteUser.vue';
+import ConfirmDialog from '@/components/ConfirmDialog.vue';
 import Heading from '@/components/Heading.vue';
 import InputError from '@/components/InputError.vue';
 import SelectField from '@/components/SelectField.vue';
@@ -90,10 +91,17 @@ function uploadPhoto(event: Event): void {
     });
 }
 
+const confirmRemovePhoto = ref(false);
+
 function removePhoto(): void {
-    if (confirm(t('Retirer votre photo de profil ?'))) {
-        router.delete(destroyAvatar().url, { preserveScroll: true });
-    }
+    confirmRemovePhoto.value = true;
+}
+
+function confirmRemovePhotoAction(): void {
+    router.delete(destroyAvatar().url, {
+        preserveScroll: true,
+        onFinish: () => { confirmRemovePhoto.value = false; },
+    });
 }
 
 /* Language: applied right away, the whole page reloads in it. */
@@ -315,4 +323,13 @@ function changeLocale(value: string): void {
     </section>
 
     <DeleteUser />
+
+    <ConfirmDialog
+        :open="confirmRemovePhoto"
+        :title="t('Retirer la photo')"
+        :description="t('Retirer votre photo de profil ?')"
+        :confirm-label="t('Retirer')"
+        @update:open="confirmRemovePhoto = $event"
+        @confirm="confirmRemovePhotoAction"
+    />
 </template>

@@ -33,6 +33,7 @@ import {
 } from '@/components/ui/dropdown-menu';
 import { Label } from '@/components/ui/label';
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { Table, TableBody, TableCell, TableFooter, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import ShiftChip from '@/components/workforce/ShiftChip.vue';
 import WorkforceNav from '@/components/workforce/WorkforceNav.vue';
 import { t } from '@/lib/i18n';
@@ -322,7 +323,6 @@ const bulkHours = computed(() =>
                 </Button>
                 <Button
                     variant="outline"
-                    size="sm"
                     @click="go({ date: workforce.today })"
                 >
                     {{ t("Aujourd'hui") }}
@@ -370,17 +370,16 @@ const bulkHours = computed(() =>
                     </TabsList>
                 </Tabs>
                 <template v-if="!isMonth">
-                    <Button variant="outline" size="sm" @click="copyWeek">
+                    <Button variant="outline" @click="copyWeek">
                         <Copy class="size-4" />
                         {{ t('Copier la semaine précédente') }}
                     </Button>
-                    <Button variant="outline" size="sm" @click="notifyWeek">
+                    <Button variant="outline" @click="notifyWeek">
                         <BellRing class="size-4" />
                         {{ t("Prévenir l'équipe") }}
                     </Button>
                 </template>
                 <Button
-                    size="sm"
                     :disabled="agents.length === 0"
                     @click="openBulk()"
                 >
@@ -444,20 +443,20 @@ const bulkHours = computed(() =>
             {{ t("Aucun agent dans l'équipe pour le moment.") }}
         </div>
 
-        <div v-else class="overflow-x-auto rounded-lg border">
-            <table
+        <div v-else class="rounded-lg border">
+            <Table
                 class="w-full border-collapse text-sm"
                 :class="isMonth ? 'min-w-[1200px]' : 'min-w-[860px]'"
             >
-                <thead>
-                    <tr class="bg-muted/50">
-                        <th
+                <TableHeader>
+                    <TableRow class="bg-muted/50">
+                        <TableHead
                             scope="col"
                             class="sticky left-0 z-10 w-44 border-b bg-muted px-3 py-2 text-left font-medium"
                         >
                             {{ t('Agent') }}
-                        </th>
-                        <th
+                        </TableHead>
+                        <TableHead
                             v-for="day in days"
                             :key="day.date"
                             scope="col"
@@ -476,22 +475,22 @@ const bulkHours = computed(() =>
                             >
                                 {{ day.day }}
                             </div>
-                        </th>
-                        <th
+                        </TableHead>
+                        <TableHead
                             scope="col"
                             class="w-16 border-b border-l px-2 py-2 text-right font-medium"
                         >
                             {{ t('Heures') }}
-                        </th>
-                    </tr>
-                </thead>
-                <tbody>
-                    <tr
+                        </TableHead>
+                    </TableRow>
+                </TableHeader>
+                <TableBody>
+                    <TableRow
                         v-for="agent in agents"
                         :key="agent.id"
                         class="group/row"
                     >
-                        <th
+                        <TableHead
                             scope="row"
                             class="sticky left-0 z-10 border-b bg-background px-3 py-2 text-left font-normal group-hover/row:bg-muted/40"
                         >
@@ -528,8 +527,8 @@ const bulkHours = computed(() =>
                                         .join(' · ')
                                 }}
                             </div>
-                        </th>
-                        <td
+                        </TableHead>
+                        <TableCell
                             v-for="day in days"
                             :key="day.date"
                             class="h-14 border-b border-l p-1 align-top"
@@ -670,8 +669,8 @@ const bulkHours = computed(() =>
                                     </DropdownMenuContent>
                                 </DropdownMenu>
                             </div>
-                        </td>
-                        <td
+                        </TableCell>
+                        <TableCell
                             class="border-b border-l px-2 text-right text-xs tabular-nums"
                         >
                             <span
@@ -684,16 +683,16 @@ const bulkHours = computed(() =>
                             >
                                 {{ agentHours(agent.id) }} h
                             </span>
-                        </td>
-                    </tr>
-                </tbody>
-                <tfoot>
-                    <tr
+                        </TableCell>
+                    </TableRow>
+                </TableBody>
+                <TableFooter>
+                    <TableRow
                         v-for="tpl in activeTemplates"
                         :key="tpl.id"
                         class="bg-muted/30 text-xs"
                     >
-                        <th
+                        <TableHead
                             scope="row"
                             class="sticky left-0 z-10 border-t bg-muted px-3 py-1.5 text-left font-medium"
                         >
@@ -704,8 +703,8 @@ const bulkHours = computed(() =>
                                 />
                                 {{ t('Couverture :code', { code: tpl.code }) }}
                             </span>
-                        </th>
-                        <td
+                        </TableHead>
+                        <TableCell
                             v-for="day in days"
                             :key="day.date"
                             class="border-t border-l px-1 py-1.5 text-center tabular-nums"
@@ -719,11 +718,11 @@ const bulkHours = computed(() =>
                             }}<template v-if="tpl.minAgents"
                                 >/{{ tpl.minAgents }}</template
                             >
-                        </td>
-                        <td class="border-t border-l" />
-                    </tr>
-                </tfoot>
-            </table>
+                        </TableCell>
+                        <TableCell class="border-t border-l" />
+                    </TableRow>
+                </TableFooter>
+            </Table>
         </div>
     </div>
 

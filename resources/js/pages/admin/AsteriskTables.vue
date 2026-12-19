@@ -3,6 +3,7 @@ import { computed, ref, watch } from 'vue';
 import { t } from '@/lib/i18n';
 import { Head, router, useForm } from '@inertiajs/vue3';
 import { AlertTriangle, Download, Plus, Search, Trash2 } from '@lucide/vue';
+import ConfirmDialog from '@/components/ConfirmDialog.vue';
 import Heading from '@/components/Heading.vue';
 import InputError from '@/components/InputError.vue';
 import { Button } from '@/components/ui/button';
@@ -16,6 +17,7 @@ import {
 } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Stepper, StepperDescription, StepperIndicator, StepperItem, StepperSeparator, StepperTitle, StepperTrigger } from '@/components/ui/stepper';
 import { platform } from '@/routes/admin';
 import {
@@ -144,6 +146,7 @@ function startCreate(): void {
     form.values = Object.fromEntries(plainColumns.value.map((c) => [c.name, '']));
     form.row = {};
     currentStep.value = 1;
+    showAdvanced.value = false;
     open.value = true;
 }
 
@@ -156,28 +159,20 @@ function startEdit(row: Row): void {
     );
     form.row = identityOf(row);
     currentStep.value = 1;
+    showAdvanced.value = false;
     open.value = true;
 }
 
-function confirmLog(): boolean {
-    return (
-        !props.isLog ||
-        window.confirm(
-            t(
-                'Cette table est un journal écrit par Asterisk. La modifier change l’historique des appels et la facturation des appels sortants. Continuer ?',
-            ),
-        )
-    );
-}
+const logWarning = t('Cette table est un journal écrit par Asterisk. La modifier change l’historique des appels et la facturation des appels sortants. Continuer ?');
+const confirmSaveOpen = ref(false);
+const confirmDeleteOpen = ref(false);
 
-function save(): void {
-    if (!props.table || !confirmLog()) {
-        return;
-    }
+function performSave(): void {
+    if (!props.table) return;
 
     const options = {
         preserveScroll: true,
-        onSuccess: () => (open.value = false),
+        onSuccess: () => { open.value = false; confirmSaveOpen.value = false; },
     };
 
     if (creating.value) {
@@ -190,19 +185,28 @@ function save(): void {
     }
 }
 
-function remove(): void {
-    if (!props.table || !editing.value) {
+function save(): void {
+    if (!props.table) return;
+    if (props.isLog) {
+        confirmSaveOpen.value = true;
         return;
     }
+    performSave();
+}
 
-    if (!window.confirm(t('Supprimer cette ligne ?')) || !confirmLog()) {
-        return;
-    }
+function remove(): void {
+    if (!props.table || !editing.value) return;
+    confirmDeleteOpen.value = true;
+}
+
+function confirmRemove(): void {
+    if (!props.table || !editing.value) return;
 
     router.delete(destroy(props.table).url, {
         data: { row: identityOf(editing.value) },
         preserveScroll: true,
-        onSuccess: () => (open.value = false),
+        onSuccess: () => { open.value = false; confirmDeleteOpen.value = false; },
+        onFinish: () => { confirmDeleteOpen.value = false; },
     });
 }
 
@@ -224,6 +228,7 @@ const rowErrors = computed(
 
 const isPsEndpoints = computed(() => props.table === 'ps_endpoints');
 const currentStep = ref(1);
+const showAdvanced = ref(false);
 
 const psEndpointSteps = computed(() => {
     const cols = plainColumns.value;
@@ -234,7 +239,7 @@ const psEndpointSteps = computed(() => {
     const pick = (names: string[]) => names.map((n) => byName.get(n)).filter(Boolean) as Column[];
     const used = new Set<string>();
 
-    const identityNames = ['id', 'transport', 'aors', 'auth', 'context', 'accountcode', 'disallow', 'allow', 'language', 'callerid'];
+    const identityNames = ['id', 'transport', 'aors', 'auth', 'context', 'disallow', 'allow', 'language', 'callerid'];
     const mediaNames = ['webrtc', 'dtmf_mode', 'direct_media', 'use_avpf', 'media_encryption', 'ice_support', 'rtp_symmetric', 'force_rport', 'rewrite_contact', 'from_domain', 'media_use_received_transport'];
 
     const identity = pick(identityNames);
@@ -243,11 +248,17 @@ const psEndpointSteps = computed(() => {
     media.forEach((c) => used.add(c.name));
     const advanced = cols.filter((c) => !used.has(c.name));
 
-    return [
+    const steps = [
         { title: t('Identité'), description: t('Endpoint et auth'), columns: identity },
         { title: t('Média / WebRTC'), description: t('RTP et navigateur'), columns: media },
-        { title: t('Avancé'), description: t('Autres champs'), columns: advanced },
-    ].filter((s) => s.columns.length > 0);
+    ];
+
+    // Hide advanced fields by default, but allow opting in.
+    if (advanced.length > 0 && showAdvanced.value) {
+        steps.push({ title: t('Avancé'), description: t('Autres champs'), columns: advanced });
+    }
+
+    return steps.filter((s) => s.columns.length > 0);
 });
 
 const activeStepColumns = computed(() => psEndpointSteps.value[currentStep.value - 1]?.columns ?? plainColumns.value);
@@ -364,29 +375,29 @@ function prevStep() {
                     }}
                 </p>
 
-                <div class="overflow-x-auto rounded-lg border">
-                    <table class="w-full text-xs">
-                        <thead class="bg-muted/50 text-left">
-                            <tr>
-                                <th
+                <div class="rounded-lg border">
+                    <Table class="text-xs">
+                        <TableHeader class="bg-muted/50">
+                            <TableRow>
+                                <TableHead
                                     v-for="c in columns"
                                     :key="c.name"
-                                    class="px-2 py-2 font-mono font-medium whitespace-nowrap"
+                                    class="px-2 font-mono whitespace-nowrap"
                                     :title="c.type"
                                 >
                                     {{ c.name }}
                                     <span v-if="c.key" class="text-primary">*</span>
-                                </th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            <tr
+                                </TableHead>
+                            </TableRow>
+                        </TableHeader>
+                        <TableBody>
+                            <TableRow
                                 v-for="(row, i) in rows.data"
                                 :key="i"
                                 class="cursor-pointer border-t hover:bg-muted/40"
                                 @click="startEdit(row)"
                             >
-                                <td
+                                <TableCell
                                     v-for="c in columns"
                                     :key="c.name"
                                     class="max-w-56 truncate px-2 py-1.5 font-mono"
@@ -410,18 +421,18 @@ function prevStep() {
                                         >NULL</span
                                     >
                                     <template v-else>{{ display(row[c.name]) }}</template>
-                                </td>
-                            </tr>
-                            <tr v-if="rows.data.length === 0">
-                                <td
+                                </TableCell>
+                            </TableRow>
+                            <TableRow v-if="rows.data.length === 0">
+                                <TableCell
                                     :colspan="columns?.length ?? 1"
                                     class="px-2 py-6 text-center text-sm text-muted-foreground"
                                 >
                                     {{ t('Aucune ligne.') }}
-                                </td>
-                            </tr>
-                        </tbody>
-                    </table>
+                                </TableCell>
+                            </TableRow>
+                        </TableBody>
+                    </Table>
                 </div>
 
                 <div
@@ -478,6 +489,21 @@ function prevStep() {
                     }}
                 </DialogDescription>
             </DialogHeader>
+
+            <div v-if="isPsEndpoints" class="flex items-center justify-between gap-3 rounded-md border p-3">
+                <div class="space-y-0.5">
+                    <p class="text-sm font-medium">{{ t('Options avancées') }}</p>
+                    <p class="text-xs text-muted-foreground">{{ t('Afficher tous les champs Asterisk de l’endpoint.') }}</p>
+                </div>
+                <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    @click="showAdvanced = !showAdvanced; currentStep = 1"
+                >
+                    {{ showAdvanced ? t('Masquer') : t('Afficher') }}
+                </Button>
+            </div>
 
             <div v-if="isPsEndpoints && psEndpointSteps.length > 1" class="space-y-4">
                 <Stepper class="w-full items-start">
@@ -563,4 +589,23 @@ function prevStep() {
             </form>
         </DialogContent>
     </Dialog>
+
+    <ConfirmDialog
+        :open="confirmSaveOpen"
+        :title="t('Confirmer la modification')"
+        :description="logWarning"
+        :confirm-label="t('Continuer')"
+        :destructive="false"
+        @update:open="confirmSaveOpen = $event"
+        @confirm="performSave"
+    />
+
+    <ConfirmDialog
+        :open="confirmDeleteOpen"
+        :title="t('Supprimer cette ligne ?')"
+        :description="isLog ? logWarning : t('Cette action est irréversible.')"
+        :confirm-label="t('Supprimer')"
+        @update:open="confirmDeleteOpen = $event"
+        @confirm="confirmRemove"
+    />
 </template>

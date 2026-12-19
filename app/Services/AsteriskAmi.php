@@ -100,8 +100,10 @@ class AsteriskAmi
     /**
      * @return array{channel: string, bridged_channel: string}|null
      */
-    public function activeChannelForExtension(string $extension, ?string $asteriskKey = null): ?array
-    {
+    public function activeChannelForExtension(
+        string $extension,
+        ?string $asteriskKey = null,
+    ): ?array {
         return $this->findActiveChannel($this->coreShowChannels(), $extension, $asteriskKey);
     }
 
@@ -109,8 +111,11 @@ class AsteriskAmi
      * @param  array<int, array<string, string>>  $channels
      * @return array{channel: string, bridged_channel: string}|null
      */
-    public function findActiveChannel(array $channels, string $extension, ?string $asteriskKey = null): ?array
-    {
+    public function findActiveChannel(
+        array $channels,
+        string $extension,
+        ?string $asteriskKey = null,
+    ): ?array {
         $endpoint = $asteriskKey !== null
             ? self::safeAsteriskKey($asteriskKey).'_'.self::safeExtension($extension)
             : self::safeExtension($extension);
@@ -150,8 +155,11 @@ class AsteriskAmi
         return ['channel' => $channel['Channel'], 'bridged_channel' => $peer];
     }
 
-    public function blindTransfer(string $channel, string $exten, string $context): void
-    {
+    public function blindTransfer(
+        string $channel,
+        string $exten,
+        string $context,
+    ): void {
         $this->request('blind_transfer', [
             'channel' => $channel,
             'exten' => $exten,
@@ -170,8 +178,11 @@ class AsteriskAmi
      *
      * @return array{channel: string}
      */
-    public function reconnectAgent(string $extension, string $asteriskKey, string $callerId = 'Reconnect'): array
-    {
+    public function reconnectAgent(
+        string $extension,
+        string $asteriskKey,
+        string $callerId = 'Reconnect',
+    ): array {
         $response = $this->request('reconnect_agent', [
             'extension' => self::safeExtension($extension),
             'asterisk_key' => self::safeAsteriskKey($asteriskKey),

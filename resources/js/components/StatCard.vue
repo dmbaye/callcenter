@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { TrendingDown, TrendingUp } from '@lucide/vue';
 import { computed } from 'vue';
 import { Card, CardContent } from '@/components/ui/card';
 
@@ -27,9 +28,27 @@ const trendClass = computed(() => {
     return 'text-muted-foreground';
 });
 
+function numericValue(): number {
+    if (typeof props.value === 'number') {
+        return props.value;
+    }
+
+    const value = String(props.value).trim();
+    const duration = value.match(/^(\d+):(\d{2})(?::(\d{2}))?$/);
+
+    if (duration) {
+        if (duration[3] !== undefined) {
+            return Number(duration[1]) * 3600 + Number(duration[2]) * 60 + Number(duration[3]);
+        }
+
+        return Number(duration[1]) * 60 + Number(duration[2]);
+    }
+
+    return Number(value.replace(/[^0-9.-]/g, '')) || 1;
+}
+
 function sparkPoints() {
-    const raw = typeof props.value === 'number' ? props.value : Number(String(props.value).replace(/[^0-9.-]/g, '')) || 1;
-    const base = Math.max(2, raw);
+    const base = Math.max(2, numericValue());
     const points = [base * 0.6, base * 0.75, base * 0.7, base * 0.9, base * 0.85, base];
     const max = Math.max(...points, 1);
     return points.map((p, i) => `${(i / (points.length - 1)) * 100},${28 - (p / max) * 22}`).join(' ');
@@ -39,19 +58,19 @@ function sparkPoints() {
 <template>
     <Card class="relative gap-0 overflow-hidden py-0">
         <CardContent class="flex items-start justify-between gap-4 p-5">
-            <div class="space-y-2">
+            <div class="min-w-0 space-y-2">
                 <div class="text-sm text-muted-foreground">{{ label }}</div>
-                <div class="flex items-end gap-2">
+                <div class="space-y-1">
                     <div
-                        class="text-3xl leading-tight font-semibold tracking-tight tabular-nums"
+                        class="text-3xl leading-tight font-semibold tracking-tight whitespace-nowrap tabular-nums"
                         :class="tones[tone ?? 'default']"
                     >
                         {{ value }}
                     </div>
-                    <div v-if="delta || hint" class="mb-1 inline-flex items-center gap-1 text-xs font-medium" :class="trendClass">
-                        <span v-if="trend === 'up'">↗</span>
-                        <span v-else-if="trend === 'down'">↘</span>
-                        <span>{{ delta ?? hint }}</span>
+                    <div v-if="delta || hint" class="inline-flex items-center gap-1 text-xs font-medium" :class="trendClass">
+                        <TrendingUp v-if="trend === 'up'" class="size-3.5 shrink-0" />
+                        <TrendingDown v-else-if="trend === 'down'" class="size-3.5 shrink-0" />
+                        <span class="leading-snug">{{ delta ?? hint }}</span>
                     </div>
                 </div>
             </div>

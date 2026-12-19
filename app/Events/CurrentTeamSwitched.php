@@ -10,5 +10,9 @@ class CurrentTeamSwitched
 {
     use Dispatchable;
 
-    public function __construct(public User $user, public ?Team $previous, public ?Team $current) {}
+    public function __construct(
+        public User $user,
+        public ?Team $previous,
+        public ?Team $current,
+    ) {}
 }

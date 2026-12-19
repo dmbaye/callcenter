@@ -4,6 +4,7 @@ import { Bell, Mail } from '@lucide/vue';
 import Heading from '@/components/Heading.vue';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { t } from '@/lib/i18n';
 import { edit, update } from '@/routes/notification-preferences';
 
@@ -52,17 +53,17 @@ function save(): void {
         />
 
         <form class="space-y-6" @submit.prevent="save">
-            <div class="overflow-x-auto rounded-lg border">
-                <table class="w-full text-sm">
-                    <thead class="bg-muted/40 text-left">
-                        <tr>
-                            <th class="px-4 py-3 font-medium">
+            <div class="rounded-lg border">
+                <Table>
+                    <TableHeader class="bg-muted/40">
+                        <TableRow>
+                            <TableHead class="px-4">
                                 {{ t('Catégorie') }}
-                            </th>
-                            <th
+                            </TableHead>
+                            <TableHead
                                 v-for="channel in channels"
                                 :key="channel.key"
-                                class="w-36 px-4 py-3 text-center font-medium"
+                                class="w-36 px-4 text-center"
                             >
                                 <span class="inline-flex items-center gap-1.5"
                                     ><component
@@ -70,23 +71,23 @@ function save(): void {
                                         class="size-4"
                                     />{{ t(channel.label) }}</span
                                 >
-                            </th>
-                        </tr>
-                    </thead>
-                    <tbody class="divide-y">
-                        <tr v-for="category in categories" :key="category.key">
-                            <td class="px-4 py-3">
+                            </TableHead>
+                        </TableRow>
+                    </TableHeader>
+                    <TableBody>
+                        <TableRow v-for="category in categories" :key="category.key">
+                            <TableCell class="px-4">
                                 <div class="font-medium">
                                     {{ category.label }}
                                 </div>
                                 <div class="text-xs text-muted-foreground">
                                     {{ category.description }}
                                 </div>
-                            </td>
-                            <td
+                            </TableCell>
+                            <TableCell
                                 v-for="channel in channels"
                                 :key="channel.key"
-                                class="px-4 py-3 text-center"
+                                class="px-4 text-center"
                             >
                                 <Checkbox
                                     v-model="
@@ -96,10 +97,10 @@ function save(): void {
                                     "
                                     :aria-label="`${category.label} — ${t(channel.label)}`"
                                 />
-                            </td>
-                        </tr>
-                    </tbody>
-                </table>
+                            </TableCell>
+                        </TableRow>
+                    </TableBody>
+                </Table>
             </div>
 
             <p class="text-xs text-muted-foreground">

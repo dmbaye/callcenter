@@ -61,8 +61,13 @@ class AsteriskAmiListener
      * @param  callable(list<string>): void|null  $onChange  called with the tenant keys whose live state changed
      * @param  callable(array<string,string>): void|null  $onCampaignEvent  called with call-center events (originate results, dialplan UserEvents, AgentCalled/AgentConnect)
      */
-    public function run(int $intervalSeconds = 2, ?string $socketPath = null, ?callable $log = null, ?callable $onChange = null, ?callable $onCampaignEvent = null): void
-    {
+    public function run(
+        int $intervalSeconds = 2,
+        ?string $socketPath = null,
+        ?callable $log = null,
+        ?callable $onChange = null,
+        ?callable $onCampaignEvent = null,
+    ): void {
         $this->onChange = $onChange;
         $this->onCampaignEvent = $onCampaignEvent;
         $this->detector = new MonitoringChangeDetector;

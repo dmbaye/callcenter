@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { router, usePage } from '@inertiajs/vue3';
+import { X } from '@lucide/vue';
 import { computed, ref } from 'vue';
 import { t } from '@/lib/i18n';
 import { Button } from '@/components/ui/button';
@@ -46,7 +47,9 @@ function remove(id: number) {
         <div class="flex flex-wrap gap-2">
           <div v-for="r in (savedReports ?? [])" :key="r.id" class="inline-flex items-center gap-1 rounded-full border bg-muted/30 pl-3 pr-1 py-1">
             <button type="button" class="text-sm hover:underline" @click="load(r)">{{ r.name }}</button>
-            <button type="button" class="rounded-full px-2 text-xs text-muted-foreground hover:text-foreground" @click="remove(r.id)">×</button>
+            <button type="button" class="inline-flex items-center rounded-full p-1 text-muted-foreground hover:text-foreground" @click="remove(r.id)" :aria-label="t('Supprimer')">
+              <X class="size-3.5" />
+            </button>
           </div>
           <span v-if="!(savedReports ?? []).length" class="text-sm text-muted-foreground">{{ t('Aucun rapport sauvegardé.') }}</span>
         </div>

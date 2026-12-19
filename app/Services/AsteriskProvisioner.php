@@ -31,8 +31,11 @@ class AsteriskProvisioner
      *
      * @param  array{user_id?: int|null, label?: string|null, secret?: string|null, transport?: string|null, allow?: string|null, max_contacts?: int|null}  $data
      */
-    public function saveExtension(Team $team, string $extension, array $data = []): PhoneExtension
-    {
+    public function saveExtension(
+        Team $team,
+        string $extension,
+        array $data = [],
+    ): PhoneExtension {
         $endpointId = $this->pjsip->endpointId($team, $extension);
 
         $phone = $team->phoneExtensions()->firstOrNew(['extension' => $extension]);
@@ -63,7 +66,9 @@ class AsteriskProvisioner
             $phone->secret = Str::password(24, symbols: false);
         }
 
-        $phone->label ??= $phone->user_id ? User::query()->whereKey($phone->user_id)->value('name') : $extension;
+        $phone->label ??= $phone->user_id
+            ? User::query()->whereKey($phone->user_id)->value('name')
+            : $extension;
 
         DB::transaction(function () use ($team, $phone, $endpointId, $data): void {
             $phone->save();

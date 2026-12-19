@@ -15,8 +15,11 @@ class PruneAgentPresence extends Command
 
     protected $description = 'Remove agents from Asterisk queues when their softphone heartbeat stopped';
 
-    public function handle(AsteriskQueueMembers $members, MonitoringNotifier $notifier, AgentStates $states): int
-    {
+    public function handle(
+        AsteriskQueueMembers $members,
+        MonitoringNotifier $notifier,
+        AgentStates $states,
+    ): int {
         $staleAfter = (int) ($this->option('stale') ?: config('asterisk.presence.stale_after', 180));
         $cutoff = now()->getTimestamp() - $staleAfter;
         $interfaces = $members->connection()->table('queue_members')->distinct()->pluck('interface');

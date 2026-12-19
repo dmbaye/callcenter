@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { t } from '@/lib/i18n';
 import { Head, router, usePage } from '@inertiajs/vue3';
-import { Download, Ellipsis, Search, SlidersHorizontal, X } from '@lucide/vue';
+import { Download, Ellipsis, Search, SlidersHorizontal, TrendingDown, TrendingUp, X } from '@lucide/vue';
 import { computed, reactive, ref, watch } from 'vue';
 import Heading from '@/components/Heading.vue';
 import PaginationBar from '@/components/PaginationBar.vue';
@@ -16,6 +16,7 @@ import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { formatDateTime, formatDuration } from '@/lib/format';
+import ConfirmDialog from '@/components/ConfirmDialog.vue';
 
 type Outcome = {
     id: number;
@@ -145,9 +146,16 @@ function saveEdit() {
     if (!editing.value) return;
     router.put(`/${teamSlug.value}/call-outcomes/${editing.value.id}`, { outcome: editForm.outcome, notes: editForm.notes || null }, { preserveScroll: true, onSuccess: () => { editing.value = null; } });
 }
+const outcomeToDelete = ref<number | null>(null);
 function destroyOutcome(id: number) {
-    if (!confirm(t('Supprimer ce résultat ?'))) return;
-    router.delete(`/${teamSlug.value}/call-outcomes/${id}`, { preserveScroll: true });
+    outcomeToDelete.value = id;
+}
+function confirmDestroyOutcome() {
+    if (outcomeToDelete.value === null) return;
+    router.delete(`/${teamSlug.value}/call-outcomes/${outcomeToDelete.value}`, {
+        preserveScroll: true,
+        onFinish: () => { outcomeToDelete.value = null; },
+    });
 }
 function initials(value: string | null | undefined) {
     const source = (value || '').trim();
@@ -169,9 +177,13 @@ function initials(value: string | null | undefined) {
                 <div class="flex items-start justify-between gap-4">
                     <div class="space-y-2">
                         <p class="text-sm text-muted-foreground">{{ card.label }}</p>
-                        <div class="flex items-end gap-2">
+                        <div class="space-y-1">
                             <p class="text-3xl font-semibold tracking-tight text-foreground">{{ card.value }}</p>
-                            <span class="mb-1 inline-flex items-center gap-1 text-xs font-medium" :class="card.tone"><span>{{ card.up ? '↗' : '↘' }}</span>{{ card.delta }}</span>
+                            <span class="inline-flex items-center gap-1 text-xs font-medium" :class="card.tone">
+                                <TrendingUp v-if="card.up" class="size-3.5 shrink-0" />
+                                <TrendingDown v-else class="size-3.5 shrink-0" />
+                                <span class="leading-snug">{{ card.delta }}</span>
+                            </span>
                         </div>
                     </div>
                     <svg viewBox="0 0 100 30" class="h-10 w-24 shrink-0" preserveAspectRatio="none" aria-hidden="true">
@@ -342,5 +354,14 @@ function initials(value: string | null | undefined) {
                 </DialogFooter>
             </DialogContent>
         </Dialog>
+
+        <ConfirmDialog
+            :open="outcomeToDelete !== null"
+            :title="t('Supprimer ce résultat ?')"
+            :description="t('Cette action est irréversible.')"
+            :confirm-label="t('Supprimer')"
+            @update:open="(v) => { if (!v) outcomeToDelete = null; }"
+            @confirm="confirmDestroyOutcome"
+        />
     </div>
 </template>

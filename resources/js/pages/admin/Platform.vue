@@ -16,6 +16,7 @@ import {
     CardHeader,
     CardTitle,
 } from '@/components/ui/card';
+import { Table, TableBody, TableCell, TableFooter, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { platform } from '@/routes/admin';
 import { index as asteriskTables } from '@/routes/admin/asterisk-tables';
 import { Link } from '@inertiajs/vue3';
@@ -309,62 +310,62 @@ const totals = computed(() => ({
                 >
                     {{ t('Aucun appel sortant ce mois-ci.') }}
                 </p>
-                <div v-else class="overflow-x-auto">
-                    <table class="w-full text-sm">
-                        <thead class="text-left text-muted-foreground">
-                            <tr class="border-b">
-                                <th class="py-2 pr-3 font-medium">
+                <div v-else class="rounded-md border">
+                    <Table>
+                        <TableHeader>
+                            <TableRow class="border-b">
+                                <TableHead class="pr-3">
                                     {{ t('Organisation') }}
-                                </th>
-                                <th class="py-2 pr-3 text-right font-medium">
+                                </TableHead>
+                                <TableHead class="pr-3 text-right">
                                     {{ t('Appels') }}
-                                </th>
-                                <th class="py-2 pr-3 text-right font-medium">
+                                </TableHead>
+                                <TableHead class="pr-3 text-right">
                                     {{ t('Minutes') }}
-                                </th>
-                                <th class="py-2 pr-3 text-right font-medium">
+                                </TableHead>
+                                <TableHead class="pr-3 text-right">
                                     {{ t('Facturables') }}
-                                </th>
-                                <th class="py-2 text-right font-medium">
+                                </TableHead>
+                                <TableHead class="text-right">
                                     {{ t('Montant') }}
-                                </th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            <tr
+                                </TableHead>
+                            </TableRow>
+                        </TableHeader>
+                        <TableBody>
+                            <TableRow
                                 v-for="row in usage"
                                 :key="row.team_id"
                                 class="border-b last:border-0"
                             >
-                                <td class="py-2 pr-3">{{ row.team }}</td>
-                                <td class="py-2 pr-3 text-right tabular-nums">
+                                <TableCell class="pr-3">{{ row.team }}</TableCell>
+                                <TableCell class="pr-3 text-right tabular-nums">
                                     {{ row.calls }}
-                                </td>
-                                <td class="py-2 pr-3 text-right tabular-nums">
+                                </TableCell>
+                                <TableCell class="pr-3 text-right tabular-nums">
                                     {{ row.minutes }}
-                                </td>
-                                <td class="py-2 pr-3 text-right tabular-nums">
+                                </TableCell>
+                                <TableCell class="pr-3 text-right tabular-nums">
                                     {{ row.billable_minutes }}
-                                </td>
-                                <td class="py-2 text-right tabular-nums">
+                                </TableCell>
+                                <TableCell class="text-right tabular-nums">
                                     {{ formatMoney(row.amount, currency) }}
-                                </td>
-                            </tr>
-                        </tbody>
-                        <tfoot>
-                            <tr class="font-medium">
-                                <td class="pt-3 pr-3">{{ t('Total') }}</td>
-                                <td></td>
-                                <td class="pt-3 pr-3 text-right tabular-nums">
+                                </TableCell>
+                            </TableRow>
+                        </TableBody>
+                        <TableFooter>
+                            <TableRow class="font-medium">
+                                <TableCell class="pr-3">{{ t('Total') }}</TableCell>
+                                <TableCell></TableCell>
+                                <TableCell class="pr-3 text-right tabular-nums">
                                     {{ totals.minutes }}
-                                </td>
-                                <td></td>
-                                <td class="pt-3 text-right tabular-nums">
+                                </TableCell>
+                                <TableCell></TableCell>
+                                <TableCell class="text-right tabular-nums">
                                     {{ formatMoney(totals.amount, currency) }}
-                                </td>
-                            </tr>
-                        </tfoot>
-                    </table>
+                                </TableCell>
+                            </TableRow>
+                        </TableFooter>
+                    </Table>
                 </div>
             </CardContent>
         </Card>

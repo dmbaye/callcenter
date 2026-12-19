@@ -13,6 +13,7 @@ import type { Component } from 'vue';
 import Fill from '@/components/legal/Fill.vue';
 import LegalDocument from '@/components/legal/LegalDocument.vue';
 import type { LegalInfo, LegalPlan } from '@/components/legal/types';
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 
 /**
  * Centre de confiance — only states what the application does today
@@ -183,34 +184,34 @@ const highlights: { icon: Component; title: string; text: string }[] = [
             automatiquement chaque nuit une fois la durée de l'offre écoulée :
         </p>
         <div class="table-wrap">
-            <table>
-                <thead>
-                    <tr>
-                        <th>Offre</th>
-                        <th>Enregistrements d'appels</th>
-                        <th>Historique consultable</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    <tr v-for="plan in plans" :key="plan.name">
-                        <td>{{ plan.name }}</td>
-                        <td>
+            <Table>
+                <TableHeader>
+                    <TableRow>
+                        <TableHead>Offre</TableHead>
+                        <TableHead>Enregistrements d'appels</TableHead>
+                        <TableHead>Historique consultable</TableHead>
+                    </TableRow>
+                </TableHeader>
+                <TableBody>
+                    <TableRow v-for="plan in plans" :key="plan.name">
+                        <TableCell>{{ plan.name }}</TableCell>
+                        <TableCell>
                             {{
                                 plan.recordingDays
                                     ? `${plan.recordingDays} jours`
                                     : 'Non inclus'
                             }}
-                        </td>
-                        <td>
+                        </TableCell>
+                        <TableCell>
                             {{
                                 plan.historyMonths === null
                                     ? 'Illimité'
                                     : `${plan.historyMonths} mois`
                             }}
-                        </td>
-                    </tr>
-                </tbody>
-            </table>
+                        </TableCell>
+                    </TableRow>
+                </TableBody>
+            </Table>
         </div>
         <p>
             <Video class="mr-1 inline size-4 text-primary" />Les réunions vidéo
@@ -243,22 +244,22 @@ const highlights: { icon: Component; title: string; text: string }[] = [
 
         <h2 id="sous-traitants">Sous-traitants</h2>
         <div class="table-wrap">
-            <table>
-                <thead>
-                    <tr>
-                        <th>Prestataire</th>
-                        <th>Mission</th>
-                        <th>Pays</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    <tr v-for="(s, i) in legal.subprocessors" :key="i">
-                        <td><Fill :value="s.name" /></td>
-                        <td>{{ s.role }}</td>
-                        <td><Fill :value="s.country" /></td>
-                    </tr>
-                </tbody>
-            </table>
+            <Table>
+                <TableHeader>
+                    <TableRow>
+                        <TableHead>Prestataire</TableHead>
+                        <TableHead>Mission</TableHead>
+                        <TableHead>Pays</TableHead>
+                    </TableRow>
+                </TableHeader>
+                <TableBody>
+                    <TableRow v-for="(s, i) in legal.subprocessors" :key="i">
+                        <TableCell><Fill :value="s.name" /></TableCell>
+                        <TableCell>{{ s.role }}</TableCell>
+                        <TableCell><Fill :value="s.country" /></TableCell>
+                    </TableRow>
+                </TableBody>
+            </Table>
         </div>
 
         <h2 id="conformite">Conformité</h2>

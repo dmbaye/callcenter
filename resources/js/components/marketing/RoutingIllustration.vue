@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import {
+    ArrowRight,
     CalendarClock,
     Check,
     Hash,
@@ -45,8 +46,10 @@ const queues = [
                 </span>
                 <div>
                     <p class="text-xs font-bold text-heading">Appel entrant</p>
-                    <p class="text-[11px] text-muted-foreground tabular-nums">
-                        +223 76 12 34 56 → 20 22 45 00
+                    <p class="inline-flex items-center gap-1 text-[11px] text-muted-foreground tabular-nums">
+                        <span>+223 76 12 34 56</span>
+                        <ArrowRight class="size-3 shrink-0" />
+                        <span>20 22 45 00</span>
                     </p>
                 </div>
             </div>

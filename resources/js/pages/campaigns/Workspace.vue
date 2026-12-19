@@ -392,7 +392,10 @@ onUnmounted(() => {
                             </template>
                             <ul v-else-if="c.blockers.length > 0" class="mt-3 space-y-1 rounded-lg bg-notice/10 p-3 text-xs text-notice-strong" role="status">
                                 <li class="font-medium">{{ t('Aucun appel ne partira tant que :') }}</li>
-                                <li v-for="(reason, i) in c.blockers" :key="i">• {{ reason }}</li>
+                                <li v-for="(reason, i) in c.blockers" :key="i" class="flex items-start gap-2">
+                                    <span class="mt-1.5 size-1 shrink-0 rounded-full bg-current" />
+                                    <span>{{ reason }}</span>
+                                </li>
                             </ul>
                         </div>
                         <div v-if="campaigns.length === 0" class="rounded-lg border border-dashed p-6 text-center text-sm text-muted-foreground">

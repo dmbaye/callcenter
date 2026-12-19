@@ -217,6 +217,13 @@ class DashboardController extends Controller
         $summary = $stats->summary($legs);
         $inbound = $legs;
 
+        $outboundQueueIds = Campaign::query()
+            ->where('team_id', $team->id)
+            ->where('kind', Campaign::KIND_OUTBOUND)
+            ->whereNotNull('call_queue_id')
+            ->pluck('call_queue_id')
+            ->all();
+
         return Inertia::render('dashboard/Agent', $shared + [
             'totalCalls' => $summary['total'],
             'answeredCalls' => $summary['answered'],
@@ -229,6 +236,8 @@ class DashboardController extends Controller
             'hasExtension' => $extension !== null,
             'myDay' => $this->stateTotals($user, $team),
             'meetings' => $this->todaysMeetings($user, $team),
+            'myQueues' => $this->agentQueues($user, $team, $outboundQueueIds),
+            'serviceLevel' => $this->serviceLevel($team, $outboundQueueIds),
         ]);
     }
 
@@ -373,6 +382,52 @@ class DashboardController extends Controller
     /**
      * @return list<array{id:int,name:string,total:int,answered:int,missed:int,answer_rate:int}>
      */
+    /**
+     * Inbound queues the agent is a member of, with today's service level when available.
+     *
+     * @param  list<int>  $excludeQueueIds
+     * @return list<array{id:int,name:string,serviceLevel:array{target:int,percent:float|null}|null}>
+     */
+    private function agentQueues(User $user, Team $team, array $excludeQueueIds = []): array
+    {
+        $queues = $team->callQueues()
+            ->whereHas('members', fn ($query) => $query->where('users.id', $user->id))
+            ->when($excludeQueueIds !== [], fn ($query) => $query->whereNotIn('id', $excludeQueueIds))
+            ->orderBy('name')
+            ->get(['id', 'name', 'asterisk_name']);
+
+        if ($queues->isEmpty()) {
+            return [];
+        }
+
+        $queueState = [];
+        try {
+            $queueState = app(AsteriskAmi::class)->snapshot()['queues']['queues'] ?? [];
+        } catch (\Throwable) {
+            $queueState = [];
+        }
+
+        $target = (int) $team->service_level_target;
+        $enabled = (bool) $team->service_level_enabled;
+
+        return $queues->map(function ($queue) use ($queueState, $target, $enabled): array {
+            $params = $queueState[$queue->asterisk_name] ?? [];
+            $completed = (int) ($params['Completed'] ?? 0);
+            $abandoned = (int) ($params['Abandoned'] ?? 0);
+            $total = $completed + $abandoned;
+            $within = isset($params['ServicelevelPerf']) ? $completed * ((float) $params['ServicelevelPerf']) / 100 : null;
+
+            return [
+                'id' => $queue->id,
+                'name' => $queue->name,
+                'serviceLevel' => $enabled ? [
+                    'target' => $target,
+                    'percent' => $within !== null && $total > 0 ? round($within / $total * 100, 1) : null,
+                ] : null,
+            ];
+        })->values()->all();
+    }
+
     /**
      * @return array{target:int,percent:float|null}|null
      */

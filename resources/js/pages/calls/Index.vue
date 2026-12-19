@@ -1,8 +1,9 @@
 <script setup lang="ts">
 import { intlLocale, t } from '@/lib/i18n';
 import { Head, Link, router, usePage } from '@inertiajs/vue3';
-import { ArrowDownUp, Download, PhoneCall, Search, SlidersHorizontal, X } from '@lucide/vue';
+import { ArrowDownUp, Copy, Download, PhoneCall, Search, SlidersHorizontal, TrendingDown, TrendingUp, X } from '@lucide/vue';
 import { computed, reactive, ref, watch } from 'vue';
+
 import type { Agent, Call, Filters, Paginated } from '@/types';
 import Heading from '@/components/Heading.vue';
 import RecordingPlayer from '@/components/calls/RecordingPlayer.vue';
@@ -11,8 +12,20 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { Checkbox } from '@/components/ui/checkbox';
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
+import {
+    Dialog,
+    DialogContent,
+    DialogDescription,
+    DialogFooter,
+    DialogHeader,
+    DialogTitle,
+} from '@/components/ui/dialog';
+import {
+    DropdownMenu,
+    DropdownMenuContent,
+    DropdownMenuItem,
+    DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
@@ -128,28 +141,82 @@ function sparkPoints(seed: number) {
     return points.map((p, i) => `${(i / (points.length - 1)) * 100},${28 - (p / max) * 22}`).join(' ');
 }
 const cards = computed(() => [
-    { label: t('Total appels'), value: stats.value.total, delta: t('Historique'), tone: 'text-emerald-600', up: true },
-    { label: t('Répondus (page)'), value: stats.value.answered, delta: t('Sur cette page'), tone: 'text-emerald-600', up: true },
-    { label: t('Manqués (page)'), value: stats.value.missed, delta: t('Sur cette page'), tone: 'text-amber-600', up: false },
-    { label: t('Système (page)'), value: stats.value.system, delta: t('IVR / hors horaires'), tone: 'text-sky-600', up: true },
+    {
+        label: t('Total appels'),
+        value: stats.value.total,
+        delta: t('Historique'),
+        tone: 'text-emerald-600',
+        up: true,
+    },
+    {
+        label: t('Répondus'),
+        value: stats.value.answered,
+        delta: t('Sur cette page'),
+        tone: 'text-emerald-600',
+        up: true,
+    },
+    {
+        label: t('Manqués'),
+        value: stats.value.missed,
+        delta: t('Sur cette page'),
+        tone: 'text-amber-600',
+        up: false,
+    },
+    {
+        label: t('Système'),
+        value: stats.value.system,
+        delta: t('IVR / hors horaires'),
+        tone: 'text-sky-600',
+        up: true,
+    },
 ]);
 
-function rowKey(call: any) { return String(call.uniqueid ?? `${call.start}-${call.src}-${call.dst}`); }
-function toggleRow(id: string, checked: boolean | 'indeterminate') {
-    if (checked === true) selectedIds.value = [...new Set([...selectedIds.value, id])];
-    else selectedIds.value = selectedIds.value.filter((x) => x !== id);
+function rowKey(call: any) {
+    return String(call.uniqueid ?? `${call.start}-${call.src}-${call.dst}`);
 }
+
+function toggleRow(id: string, checked: boolean | 'indeterminate') {
+    if (checked === true) {
+        selectedIds.value = [...new Set([...selectedIds.value, id])];
+    } else {
+        selectedIds.value = selectedIds.value.filter((x) => x !== id);
+    }
+}
+
 const allSelected = computed(() => props.calls.data.length > 0 && props.calls.data.every((c: any) => selectedIds.value.includes(rowKey(c))));
 const someSelected = computed(() => selectedIds.value.length > 0 && !allSelected.value);
-function toggleAll(checked: boolean | 'indeterminate') { selectedIds.value = checked === true ? props.calls.data.map((c: any) => rowKey(c)) : []; }
+
+function toggleAll(checked: boolean | 'indeterminate') {
+    selectedIds.value = checked === true ? props.calls.data.map((c: any) => rowKey(c)) : [];
+}
 
 function initials(name: string | null | undefined) {
     const source = (name || '').trim();
+
     if (!source) return '?';
+    
     return source.split(/\s+/).slice(0, 2).map((p) => p[0]?.toUpperCase() ?? '').join('');
 }
 
-const playing = ref<string | null>(null);
+
+const copied = ref(false);
+
+async function copySelectedNumbers() {
+    const numbers = props.calls.data
+        .filter((call: any) => selectedIds.value.includes(rowKey(call)))
+        .map((call: any) => (call as any).number || call.src || '')
+        .filter(Boolean);
+
+    if (!numbers.length) {
+        return;
+    }
+
+    await navigator.clipboard.writeText([...new Set(numbers)].join('\n'));
+    copied.value = true;
+    window.setTimeout(() => {
+        copied.value = false;
+    }, 1500);
+}
 </script>
 
 <template>
@@ -158,25 +225,65 @@ const playing = ref<string | null>(null);
     <div class="flex h-full flex-1 flex-col gap-5 overflow-x-auto p-4">
         <div class="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
             <div>
-                <Heading :title="t('Historique des appels')" :description="t('Consultez, filtrez et exportez les appels de votre équipe.')" />
+                <Heading
+                    :title="t('Historique des appels')"
+                    :description="t('Consultez, filtrez et exportez les appels de votre équipe.')"
+                />
             </div>
             <Button variant="outline" as-child>
-                <Link :href="`/${teamSlug}/outcomes`">{{ t('Voir les résultats') }}</Link>
+                <Link :href="`/${teamSlug}/outcomes`">
+                    {{ t('Voir les résultats') }}
+                </Link>
             </Button>
         </div>
 
-        <div class="grid gap-0 overflow-hidden rounded-xl border bg-card md:grid-cols-2 xl:grid-cols-4">
-            <div v-for="(card, idx) in cards" :key="card.label" class="p-5" :class="idx < cards.length - 1 ? 'border-b xl:border-b-0 xl:border-r' : ''">
+        <div
+            class="grid gap-0 overflow-hidden rounded-xl border bg-card md:grid-cols-2 xl:grid-cols-4"
+        >
+            <div
+                v-for="(card, idx) in cards"
+                :key="card.label" class="p-5"
+                :class="idx < cards.length - 1 ? 'border-b xl:border-b-0 xl:border-r' : ''"
+            >
                 <div class="flex items-start justify-between gap-4">
                     <div class="space-y-2">
-                        <p class="text-sm text-muted-foreground">{{ card.label }}</p>
+                        <p class="text-sm text-muted-foreground">
+                            {{ card.label }}
+                        </p>
+
                         <div class="flex items-end gap-2">
-                            <p class="text-3xl font-semibold tracking-tight text-foreground">{{ card.value }}</p>
-                            <span class="mb-1 inline-flex items-center gap-1 text-xs font-medium" :class="card.tone"><span>{{ card.up ? '↗' : '↘' }}</span>{{ card.delta }}</span>
+                            <p class="text-3xl font-semibold tracking-tight text-foreground">
+                                {{ card.value }}
+                            </p>
+                            
+                            <span
+                                class="mb-1 inline-flex items-center gap-1 text-xs font-medium"
+                                :class="card.tone"
+                            >
+                                <TrendingUp v-if="card.up" class="size-3.5" />
+                                <TrendingDown v-else class="size-3.5" />
+
+                                {{ card.delta }}
+                            </span>
                         </div>
                     </div>
-                    <svg viewBox="0 0 100 30" class="h-10 w-24 shrink-0" preserveAspectRatio="none" aria-hidden="true">
-                        <polyline :points="sparkPoints(Number(card.value) || 1)" fill="none" stroke="currentColor" stroke-width="1.5" vector-effect="non-scaling-stroke" class="text-primary/60" stroke-linecap="round" stroke-linejoin="round" />
+
+                    <svg
+                        viewBox="0 0 100 30"
+                        class="h-10 w-24 shrink-0"
+                        preserveAspectRatio="none"
+                        aria-hidden="true"
+                    >
+                        <polyline
+                            :points="sparkPoints(Number(card.value) || 1)"
+                            fill="none"
+                            stroke="currentColor"
+                            stroke-width="1.5"
+                            vector-effect="non-scaling-stroke"
+                            class="text-primary/60"
+                            stroke-linecap="round"
+                            stroke-linejoin="round"
+                        />
                     </svg>
                 </div>
             </div>
@@ -200,29 +307,73 @@ const playing = ref<string | null>(null);
 
         <div class="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
             <div class="flex flex-1 flex-wrap items-center gap-2">
-                <form class="relative w-full max-w-sm" @submit.prevent="apply()">
-                    <Search class="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
-                    <Input v-model="form.search" :placeholder="t('Rechercher un numéro...')" class="pl-9 pr-9" />
-                    <button v-if="form.search" type="button" class="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground" @click="clearSearch"><X class="size-4" /></button>
+                <form
+                    class="relative w-full max-w-sm"
+                    @submit.prevent="apply()"
+                >
+                    <Search
+                        class="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground"
+                    />
+
+                    <Input
+                        v-model="form.search"
+                        :placeholder="t('Rechercher un numéro...')" class="pl-9 pr-9"
+                    />
+
+                    <button
+                        v-if="form.search"
+                        type="button"
+                        class="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
+                        @click="clearSearch"
+                    >
+                        <X class="size-4" />
+                    </button>
                 </form>
 
-                <Button variant="outline" @click="showFilters = true"><SlidersHorizontal class="mr-2 size-4" />{{ t('Filtres avancés') }}</Button>
+                <Button
+                    variant="outline"
+                    @click="showFilters = true"
+                >
+                    <SlidersHorizontal class="mr-2 size-4" />
+
+                    {{ t('Filtres avancés') }}
+                </Button>
 
                 <DropdownMenu>
                     <DropdownMenuTrigger as-child>
-                        <Button variant="outline"><ArrowDownUp class="mr-2 size-4" />{{ t('Trier / Taille') }}</Button>
+                        <Button
+                            variant="outline"
+                        >
+                            <ArrowDownUp class="mr-2 size-4" />
+
+                            {{ t('Trier / Taille') }}
+                        </Button>
                     </DropdownMenuTrigger>
                     <DropdownMenuContent align="start">
-                        <DropdownMenuItem @click="form.per_page='10'">{{ t('10 par page') }}</DropdownMenuItem>
-                        <DropdownMenuItem @click="form.per_page='25'">{{ t('25 par page') }}</DropdownMenuItem>
-                        <DropdownMenuItem @click="form.per_page='50'">{{ t('50 par page') }}</DropdownMenuItem>
+                        <DropdownMenuItem @click="form.per_page='10'">
+                            {{ t('10 par page') }}
+                        </DropdownMenuItem>
+                        <DropdownMenuItem @click="form.per_page='25'">
+                            {{ t('25 par page') }}
+                        </DropdownMenuItem>
+                        <DropdownMenuItem @click="form.per_page='50'">
+                            {{ t('50 par page') }}
+                        </DropdownMenuItem>
                     </DropdownMenuContent>
                 </DropdownMenu>
             </div>
 
             <div class="flex flex-wrap items-center gap-2">
                 <Button variant="outline" as-child>
-                    <a :href="exportCalls(teamSlug ? { current_team: teamSlug } : undefined, { query: buildQuery() }).url"><Download class="mr-2 size-4" />{{ t('Exporter CSV') }}</a>
+                    <a
+                        :href="exportCalls(teamSlug
+                            ? { current_team: teamSlug }
+                            : undefined, { query: buildQuery() }).url"
+                    >
+                        <Download class="mr-2 size-4" />
+
+                        {{ t('Exporter CSV') }}
+                    </a>
                 </Button>
             </div>
         </div>
@@ -233,7 +384,12 @@ const playing = ref<string | null>(null);
                     <Table>
                         <TableHeader>
                             <TableRow class="bg-muted/30 hover:bg-muted/30">
-                                <TableHead class="w-10 pl-4"><Checkbox :model-value="allSelected ? true : (someSelected ? 'indeterminate' : false)" @update:model-value="toggleAll" /></TableHead>
+                                <TableHead class="w-10 pl-4">
+                                    <Checkbox
+                                        :model-value="allSelected ? true : (someSelected ? 'indeterminate' : false)"
+                                        @update:model-value="toggleAll"
+                                    />
+                                </TableHead>
                                 <TableHead>{{ t('Date') }}</TableHead>
                                 <TableHead>{{ t('Direction') }}</TableHead>
                                 <TableHead>{{ t('Numéro') }}</TableHead>
@@ -244,33 +400,59 @@ const playing = ref<string | null>(null);
                             </TableRow>
                         </TableHeader>
                         <TableBody>
-                            <TableRow v-for="call in calls.data" :key="rowKey(call)" :class="selectedIds.includes(rowKey(call)) ? 'bg-muted/20' : ''">
-                                <TableCell class="pl-4"><Checkbox :model-value="selectedIds.includes(rowKey(call))" @update:model-value="(v) => toggleRow(rowKey(call), v)" /></TableCell>
-                                <TableCell class="whitespace-nowrap text-muted-foreground">{{ formatDateTime(call.start) }}</TableCell>
-                                <TableCell><Badge variant="outline">{{ directionLabel((call as any).direction) }}</Badge></TableCell>
+                            <TableRow
+                                v-for="call in calls.data"
+                                :key="rowKey(call)"
+                                :class="selectedIds.includes(rowKey(call)) ? 'bg-muted/20' : ''"
+                            >
+                                <TableCell class="pl-4">
+                                    <Checkbox
+                                        :model-value="selectedIds.includes(rowKey(call))"
+                                        @update:model-value="(v) => toggleRow(rowKey(call), v)"
+                                    />
+                                </TableCell>
+                                <TableCell class="whitespace-nowrap text-muted-foreground">
+                                    {{ formatDateTime(call.start) }}
+                                </TableCell>
+                                <TableCell>
+                                    <Badge variant="outline">
+                                        {{ directionLabel((call as any).direction) }}
+                                    </Badge>
+                                </TableCell>
                                 <TableCell class="font-medium">
                                     <div class="flex items-center gap-3">
-                                        <div class="flex size-9 shrink-0 items-center justify-center rounded-full bg-primary/10 text-primary"><PhoneCall class="size-4" /></div>
+                                        <div class="flex size-9 shrink-0 items-center justify-center rounded-full bg-primary/10 text-primary">
+                                            <PhoneCall class="size-4" />
+                                        </div>
                                         <div>
                                             <div>{{ (call as any).number || call.src || '—' }}</div>
-                                            <div v-if="(call as any).campaign_result_label" class="text-xs text-muted-foreground">{{ (call as any).campaign_result_label }}</div>
+                                            <div
+                                                v-if="(call as any).campaign_result_label"
+                                                class="text-xs text-muted-foreground"
+                                            >
+                                                {{ (call as any).campaign_result_label }}
+                                            </div>
                                         </div>
                                     </div>
                                 </TableCell>
-                                <TableCell v-if="canViewTeam" class="text-muted-foreground">
+                                <TableCell
+                                    v-if="canViewTeam" class="text-muted-foreground"
+                                >
                                     {{ (call as any).agent_name || (call as any).agent || '—' }}
                                 </TableCell>
-                                <TableCell class="text-muted-foreground">{{ formatDuration(call.billsec) }}</TableCell>
+                                <TableCell class="text-muted-foreground">
+                                    {{ formatDuration(call.billsec) }}
+                                </TableCell>
                                 <TableCell>
-                                    <Badge :variant="statusVariant(call.disposition)">{{ statusLabels[call.disposition] ?? call.disposition }}</Badge>
+                                    <Badge :variant="statusVariant(call.disposition)">
+                                        {{ statusLabels[call.disposition] ?? call.disposition }}
+                                    </Badge>
                                 </TableCell>
                                 <TableCell>
                                     <RecordingPlayer
                                         v-if="(call as any).recording"
                                         :url="(call as any).recording.url"
                                         :duration="(call as any).recording.duration"
-                                        :open="playing === rowKey(call)"
-                                        @play="playing = rowKey(call)"
                                     />
                                     <span v-else class="text-muted-foreground">—</span>
                                 </TableCell>
@@ -278,8 +460,12 @@ const playing = ref<string | null>(null);
                             <TableRow v-if="calls.data.length === 0">
                                 <TableCell :colspan="canViewTeam ? 8 : 7" class="py-14 text-center">
                                     <div class="mx-auto max-w-sm space-y-2">
-                                        <p class="font-medium text-foreground">{{ t('Aucun appel') }}</p>
-                                        <p class="text-sm text-muted-foreground">{{ t('Ajustez la recherche ou les filtres.') }}</p>
+                                        <p class="font-medium text-foreground">
+                                            {{ t('Aucun appel') }}
+                                        </p>
+                                        <p class="text-sm text-muted-foreground">
+                                            {{ t('Ajustez la recherche ou les filtres.') }}
+                                        </p>
                                     </div>
                                 </TableCell>
                             </TableRow>
@@ -287,15 +473,31 @@ const playing = ref<string | null>(null);
                     </Table>
                 </div>
                 <div class="border-t p-4">
-                    <PaginationBar :pagination="calls" :item-label="t('appels')" @update:page="(p: number) => apply({ page: p })" @update:per-page="(n: number) => { form.per_page = String(n); }" />
+                    <PaginationBar
+                        :pagination="calls"
+                        :item-label="t('appels')"
+                        @update:page="(p: number) => apply({ page: p })"
+                        @update:per-page="(n: number) => { form.per_page = String(n); }"
+                    />
                 </div>
             </CardContent>
         </Card>
 
-        <div v-if="selectedIds.length > 0" class="pointer-events-none fixed inset-x-0 bottom-6 z-40 flex justify-center px-4">
+        <div
+            v-if="selectedIds.length > 0"
+            class="pointer-events-none fixed inset-x-0 bottom-6 z-40 flex justify-center px-4"
+        >
             <div class="pointer-events-auto flex flex-wrap items-center gap-2 rounded-xl border bg-background/95 px-4 py-3 shadow-lg backdrop-blur">
-                <span class="mr-2 text-sm font-medium">{{ selectedIds.length }} {{ t('sélectionné(s)') }}</span>
-                <Button size="sm" variant="ghost" @click="selectedIds = []">{{ t('Annuler') }}</Button>
+                <span class="mr-2 text-sm font-medium">
+                    {{ selectedIds.length }} {{ t('sélectionné(s)') }}
+                </span>
+                <Button size="sm" variant="outline" @click="copySelectedNumbers">
+                    <Copy class="mr-2 size-4" />
+                    {{ copied ? t('Copié') : t('Copier les numéros') }}
+                </Button>
+                <Button size="sm" variant="ghost" @click="selectedIds = []">
+                    {{ t('Annuler') }}
+                </Button>
             </div>
         </div>
 
@@ -303,7 +505,9 @@ const playing = ref<string | null>(null);
             <DialogContent class="max-w-2xl">
                 <DialogHeader>
                     <DialogTitle>{{ t('Filtres avancés') }}</DialogTitle>
-                    <DialogDescription>{{ t('Affinez l’historique des appels.') }}</DialogDescription>
+                    <DialogDescription>
+                        {{ t('Affinez l’historique des appels.') }}
+                    </DialogDescription>
                 </DialogHeader>
                 <div class="grid gap-4 sm:grid-cols-2">
                     <div class="space-y-2">
@@ -324,7 +528,9 @@ const playing = ref<string | null>(null);
                     <div class="space-y-2">
                         <Label>{{ t('Direction') }}</Label>
                         <Select v-model="form.direction">
-                            <SelectTrigger><SelectValue :placeholder="t('Toutes')" /></SelectTrigger>
+                            <SelectTrigger>
+                                <SelectValue :placeholder="t('Toutes')" />
+                            </SelectTrigger>
                             <SelectContent>
                                 <SelectItem value="all">{{ t('Toutes') }}</SelectItem>
                                 <SelectItem value="incoming">{{ t('Entrant') }}</SelectItem>
@@ -336,7 +542,9 @@ const playing = ref<string | null>(null);
                     <div class="space-y-2">
                         <Label>{{ t('Heures') }}</Label>
                         <Select v-model="form.hours">
-                            <SelectTrigger><SelectValue :placeholder="t('Toutes')" /></SelectTrigger>
+                            <SelectTrigger>
+                                <SelectValue :placeholder="t('Toutes')" />
+                            </SelectTrigger>
                             <SelectContent>
                                 <SelectItem value="all">{{ t('Toutes') }}</SelectItem>
                                 <SelectItem value="open">{{ t('Heures ouvrées') }}</SelectItem>
@@ -347,10 +555,18 @@ const playing = ref<string | null>(null);
                     <div v-if="canViewTeam" class="space-y-2">
                         <Label>{{ t('Agent') }}</Label>
                         <Select v-model="form.agent">
-                            <SelectTrigger><SelectValue :placeholder="t('Tous')" /></SelectTrigger>
+                            <SelectTrigger>
+                                <SelectValue :placeholder="t('Tous')" />
+                            </SelectTrigger>
                             <SelectContent>
                                 <SelectItem value="all">{{ t('Tous') }}</SelectItem>
-                                <SelectItem v-for="agent in agents" :key="agent.extension" :value="agent.extension">{{ agent.name }} ({{ agent.extension }})</SelectItem>
+                                <SelectItem
+                                    v-for="agent in agents"
+                                    :key="agent.extension"
+                                    :value="agent.extension"
+                                >
+                                    {{ agent.name }} ({{ agent.extension }})
+                                </SelectItem>
                             </SelectContent>
                         </Select>
                     </div>
@@ -364,8 +580,12 @@ const playing = ref<string | null>(null);
                     </div>
                 </div>
                 <DialogFooter>
-                    <Button variant="outline" @click="resetFilters">{{ t('Réinitialiser') }}</Button>
-                    <Button @click="showFilters = false; apply()">{{ t('Appliquer') }}</Button>
+                    <Button variant="outline" @click="resetFilters">
+                        {{ t('Réinitialiser') }}
+                    </Button>
+                    <Button @click="showFilters = false; apply()">
+                        {{ t('Appliquer') }}
+                    </Button>
                 </DialogFooter>
             </DialogContent>
         </Dialog>

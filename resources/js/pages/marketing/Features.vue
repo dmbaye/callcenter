@@ -1,9 +1,11 @@
 <script setup lang="ts">
 import { Head } from '@inertiajs/vue3';
 import CampaignIllustration from '@/components/marketing/CampaignIllustration.vue';
+import CrmIllustration from '@/components/marketing/CrmIllustration.vue';
 import FeatureGrid from '@/components/marketing/FeatureGrid.vue';
 import FeatureSpotlight from '@/components/marketing/FeatureSpotlight.vue';
 import MeetingIllustration from '@/components/marketing/MeetingIllustration.vue';
+import ReportsIllustration from '@/components/marketing/ReportsIllustration.vue';
 import RoutingIllustration from '@/components/marketing/RoutingIllustration.vue';
 import SoftphoneIllustration from '@/components/marketing/SoftphoneIllustration.vue';
 import StatsIllustration from '@/components/marketing/StatsIllustration.vue';
@@ -15,6 +17,8 @@ const sections = [
     { id: 'campagnes', label: 'Campagnes' },
     { id: 'supervision', label: 'Supervision' },
     { id: 'statistiques', label: 'Statistiques' },
+    { id: 'rapports', label: 'Rapports' },
+    { id: 'crm', label: 'CRM' },
     { id: 'video', label: 'Réunions vidéo' },
     { id: 'tout', label: 'Tout le reste' },
 ];
@@ -137,6 +141,37 @@ const sections = [
         ]"
     >
         <StatsIllustration />
+    </FeatureSpotlight>
+
+    <FeatureSpotlight
+        id="rapports"
+        eyebrow="Rapports"
+        title="Des rapports clairs pour piloter l'activité."
+        description="Suivez les appels, les agents, les files et les campagnes avec des rapports filtrables par période. Exportez les données quand vous en avez besoin."
+        :points="[
+            'Rapports appels, agents, files et campagnes',
+            'Résultats CRM et suivi de l’activité',
+            'Filtres par période et par équipe',
+            'Export CSV pour le partage et l’analyse',
+        ]"
+        reverse
+    >
+        <ReportsIllustration />
+    </FeatureSpotlight>
+
+    <FeatureSpotlight
+        id="crm"
+        eyebrow="CRM intégré"
+        title="Le contexte client, juste à côté des appels."
+        description="Gardez vos contacts et entreprises dans la même plateforme. Chaque fiche rassemble les informations utiles, l’historique et les liens avec les appels."
+        :points="[
+            'Fiches contacts et objets personnalisés',
+            'Champs adaptés à votre activité',
+            'Détection des doublons et fusion des fiches',
+            'Historique lié aux appels et aux campagnes',
+        ]"
+    >
+        <CrmIllustration />
     </FeatureSpotlight>
 
     <FeatureSpotlight

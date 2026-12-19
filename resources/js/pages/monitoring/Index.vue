@@ -12,6 +12,7 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { useLiveMonitoring } from '@/composables/useLiveMonitoring';
 import { listen, whisper } from '@/routes/monitoring';
 import { formatDateWith, formatDuration } from '@/lib/format';
@@ -116,6 +117,42 @@ const actionError = ref('');
 const notice = ref('');
 const error = computed(() => actionError.value || liveError.value);
 
+const monitoringTabs = ['queues', 'active', 'agents', 'performance'] as const;
+type MonitoringTab = (typeof monitoringTabs)[number];
+const tabStorageKey = `monitoring.tab.${teamSlug.value}`;
+
+function isMonitoringTab(value: string | null): value is MonitoringTab {
+    return (monitoringTabs as readonly string[]).includes(value ?? '');
+}
+
+function initialTab(): MonitoringTab {
+    if (typeof window === 'undefined') return 'queues';
+
+    const requested = new URLSearchParams(window.location.search).get('tab');
+    if (isMonitoringTab(requested)) return requested;
+
+    try {
+        const stored = window.sessionStorage.getItem(tabStorageKey);
+        return isMonitoringTab(stored) ? stored : 'queues';
+    } catch {
+        return 'queues';
+    }
+}
+
+const tab = ref<MonitoringTab>(initialTab());
+
+watch(tab, (value) => {
+    try {
+        window.sessionStorage.setItem(tabStorageKey, value);
+    } catch {
+        // Private mode: the selected tab is simply not remembered.
+    }
+
+    const url = new URL(window.location.href);
+    url.searchParams.set('tab', value);
+    window.history.replaceState(window.history.state, '', url);
+});
+
 const runMonitor = async (agent: SupervisorAgent, mode: 'listen' | 'whisper') => {
     actionAgent.value = agent.id;
     actionError.value = '';
@@ -201,6 +238,26 @@ const queueStats = computed(() => {
         <div v-if="notice" class="rounded-md border border-primary/30 bg-primary/5 p-3 text-sm">{{ notice }}</div>
         <div v-if="error" class="rounded-md border border-destructive/30 bg-destructive/5 p-3 text-sm text-destructive">{{ error }}</div>
 
+        <Tabs v-model="tab" class="gap-4">
+            <TabsList class="w-full justify-start overflow-x-auto sm:w-fit">
+                <TabsTrigger value="queues">
+                    <PhoneIncoming class="size-4" />{{ t('Files d\'attente') }}
+                    <Badge variant="secondary" class="ml-1 rounded-full px-1.5 tabular-nums">{{ snapshot.summary.waiting }}</Badge>
+                </TabsTrigger>
+                <TabsTrigger value="active">
+                    <Phone class="size-4" />{{ t('Appels en cours') }}
+                    <Badge variant="secondary" class="ml-1 rounded-full px-1.5 tabular-nums">{{ inCall.length }}</Badge>
+                </TabsTrigger>
+                <TabsTrigger value="agents">
+                    <UserRound class="size-4" />{{ t('Agents') }}
+                    <Badge variant="secondary" class="ml-1 rounded-full px-1.5 tabular-nums">{{ snapshot.summary.agents }}</Badge>
+                </TabsTrigger>
+                <TabsTrigger value="performance">
+                    <Activity class="size-4" />{{ t('Performance') }}
+                </TabsTrigger>
+            </TabsList>
+
+            <TabsContent value="queues" class="space-y-4">
         <!-- Waiting calls -->
         <Card class="overflow-hidden">
             <CardHeader class="border-b bg-muted/20">
@@ -302,7 +359,9 @@ const queueStats = computed(() => {
                 </div>
             </CardContent>
         </Card>
+            </TabsContent>
 
+            <TabsContent value="active" class="space-y-4">
         <!-- Active calls -->
         <Card class="overflow-hidden">
             <CardHeader class="border-b bg-muted/20">
@@ -365,7 +424,9 @@ const queueStats = computed(() => {
                 </div>
             </CardContent>
         </Card>
+            </TabsContent>
 
+            <TabsContent value="agents" class="space-y-4">
         <!-- Agent availability -->
         <div class="grid gap-4 xl:grid-cols-2">
             <Card class="overflow-hidden">
@@ -434,7 +495,9 @@ const queueStats = computed(() => {
                 </CardContent>
             </Card>
         </div>
+            </TabsContent>
 
+            <TabsContent value="performance" class="space-y-4">
         <!-- Performance -->
         <Card class="overflow-hidden">
             <CardHeader class="border-b bg-muted/20">
@@ -486,5 +549,7 @@ const queueStats = computed(() => {
                 </div>
             </CardContent>
         </Card>
+            </TabsContent>
+        </Tabs>
     </div>
 </template>

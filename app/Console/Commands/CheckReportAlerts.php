@@ -32,8 +32,11 @@ class CheckReportAlerts extends Command
         return self::SUCCESS;
     }
 
-    private function checkTeam(Team $team, CallReportService $calls, QueueReportService $queues): void
-    {
+    private function checkTeam(
+        Team $team,
+        CallReportService $calls,
+        QueueReportService $queues,
+    ): void {
         $alerts = ReportingSettings::alerts($team);
         $filters = ['from' => now()->toDateString(), 'to' => now()->toDateString(), 'interval' => 'day', 'direction' => 'all', 'status' => 'all', 'agent' => 'all'];
 
@@ -62,6 +65,7 @@ class CheckReportAlerts extends Command
         }
 
         $recipients = $team->allUsers()->filter(fn (User $u) => in_array($u->teamRole($team)?->value, ReportingSettings::accessRoles($team, 'view_reports'), true));
+
         foreach ($recipients as $user) {
             $user->notify(new ReportThresholdAlert($team, $messages));
         }

@@ -2,7 +2,8 @@
 import { t } from '@/lib/i18n';
 import { Head, router, useForm } from '@inertiajs/vue3';
 import { computed, ref } from 'vue';
-import { Trash2, Voicemail as VoicemailIcon } from '@lucide/vue';
+import { ArrowRight, Trash2, Voicemail as VoicemailIcon } from '@lucide/vue';
+import ConfirmDialog from '@/components/ConfirmDialog.vue';
 import Heading from '@/components/Heading.vue';
 import InputError from '@/components/InputError.vue';
 import { Alert, AlertDescription } from '@/components/ui/alert';
@@ -75,19 +76,19 @@ function submitBox(row: ExtensionRow): void {
     });
 }
 
-function removeBox(row: ExtensionRow): void {
-    if (
-        !window.confirm(
-            t(
-                'Supprimer la messagerie du poste :p0 et tous ses messages ?',
-                { p0: row.extension },
-            ),
-        )
-    ) {
-        return;
-    }
+const boxToRemove = ref<ExtensionRow | null>(null);
+const messageToDelete = ref<Message | null>(null);
 
-    router.delete(destroyBox(row.extension).url, { preserveScroll: true });
+function removeBox(row: ExtensionRow): void {
+    boxToRemove.value = row;
+}
+
+function confirmRemoveBox(): void {
+    if (!boxToRemove.value) return;
+    router.delete(destroyBox(boxToRemove.value.extension).url, {
+        preserveScroll: true,
+        onFinish: () => { boxToRemove.value = null; },
+    });
 }
 
 /* --- Messages -------------------------------------------------------- */
@@ -106,13 +107,15 @@ const folderLabels: Record<string, string> = {
 };
 
 function removeMessage(message: Message): void {
-    if (!window.confirm(t('Supprimer ce message ?'))) {
-        return;
-    }
+    messageToDelete.value = message;
+}
 
+function confirmRemoveMessage(): void {
+    if (!messageToDelete.value) return;
     router.delete(destroyMessage().url, {
-        data: { id: message.id },
+        data: { id: messageToDelete.value.id },
         preserveScroll: true,
+        onFinish: () => { messageToDelete.value = null; },
     });
 }
 
@@ -171,9 +174,11 @@ const extensionsWithBox = computed(() =>
                             }}</Badge>
                             <span
                                 v-if="row.box?.email"
-                                class="truncate text-xs text-muted-foreground"
-                                >→ {{ row.box.email }}</span
+                                class="inline-flex min-w-0 items-center gap-1 truncate text-xs text-muted-foreground"
                             >
+                                <ArrowRight class="size-3 shrink-0" />
+                                <span class="truncate">{{ row.box.email }}</span>
+                            </span>
                             <div class="ml-auto flex gap-2">
                                 <Button
                                     v-if="editing !== row.extension"
@@ -187,6 +192,7 @@ const extensionsWithBox = computed(() =>
                                     v-if="row.box"
                                     size="sm"
                                     variant="ghost"
+                                    class="text-destructive hover:text-destructive"
                                     :aria-label="t('Supprimer la messagerie')"
                                     @click="removeBox(row)"
                                 >
@@ -334,6 +340,7 @@ const extensionsWithBox = computed(() =>
                         <Button
                             size="sm"
                             variant="ghost"
+                            class="text-destructive hover:text-destructive"
                             :aria-label="t('Supprimer ce message')"
                             @click="removeMessage(m)"
                         >
@@ -343,5 +350,23 @@ const extensionsWithBox = computed(() =>
                 </ul>
             </section>
         </template>
+
+        <ConfirmDialog
+            :open="boxToRemove !== null"
+            :title="t('Supprimer la messagerie')"
+            :description="boxToRemove ? t('Supprimer la messagerie du poste :p0 et tous ses messages ?', { p0: boxToRemove.extension }) : ''"
+            :confirm-label="t('Supprimer')"
+            @update:open="(v) => { if (!v) boxToRemove = null; }"
+            @confirm="confirmRemoveBox"
+        />
+
+        <ConfirmDialog
+            :open="messageToDelete !== null"
+            :title="t('Supprimer ce message ?')"
+            :description="t('Cette action est irréversible.')"
+            :confirm-label="t('Supprimer')"
+            @update:open="(v) => { if (!v) messageToDelete = null; }"
+            @confirm="confirmRemoveMessage"
+        />
     </div>
 </template>

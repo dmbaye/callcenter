@@ -738,8 +738,8 @@ const selectClass = 'h-9 rounded-md border bg-background px-3 text-sm';
                             >
                             <Button
                                 type="button"
-                                variant="ghost"
-                                class="ml-auto text-negative-strong"
+                                variant="destructive"
+                                class="ml-auto"
                                 @click="deleteQueue"
                                 ><Trash2 /> {{ t('Supprimer la file') }}</Button
                             >
@@ -861,14 +861,12 @@ const selectClass = 'h-9 rounded-md border bg-background px-3 text-sm';
                                         {{ d.open ? 'Ouvert' : t('Fermé') }}
                                     </label>
                                     <template v-if="d.open">
-                                        <Input
+                                        <TimePicker
                                             v-model="d.opens_at"
-                                            type="time"
                                             :aria-label="`${days[d.weekday]} ouverture`"
                                         />
-                                        <Input
+                                        <TimePicker
                                             v-model="d.closes_at"
-                                            type="time"
                                             :aria-label="`${days[d.weekday]} fermeture`"
                                         />
                                     </template>
@@ -957,6 +955,7 @@ const selectClass = 'h-9 rounded-md border bg-background px-3 text-sm';
                                     <Button
                                         variant="ghost"
                                         size="icon"
+                                        class="text-destructive hover:text-destructive"
                                         :aria-label="`Supprimer ${c.date}`"
                                         @click="removeClosure(c.id)"
                                         ><Trash2

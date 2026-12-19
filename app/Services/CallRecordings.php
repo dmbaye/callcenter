@@ -20,7 +20,9 @@ class CallRecordings
     {
         $disk = (string) config('asterisk.recordings.disk', 'local');
         $directory = 'recordings/'.$team->id.'/'.now()->format('Y/m');
-        $name = str_replace('.', '-', $uniqueid).'.wav';
+        $extension = strtolower((string) $file->getClientOriginalExtension());
+        $extension = in_array($extension, ['wav', 'mp3', 'ogg', 'm4a'], true) ? $extension : 'wav';
+        $name = str_replace('.', '-', $uniqueid).'.'.$extension;
         $path = $file->storeAs($directory, $name, $disk);
 
         $existing = $team->callRecordings()->where('uniqueid', $uniqueid)->first();

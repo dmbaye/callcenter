@@ -230,10 +230,12 @@ function unlink(relationId: number) {
             <div class="space-y-6">
                 <Card>
                     <CardHeader class="pb-3">
-                        <div class="flex flex-wrap gap-2">
-                            <Button size="sm" :variant="tab === 'overview' ? 'default' : 'outline'" @click="tab = 'overview'">{{ t('Aperçu') }}</Button>
-                            <Button size="sm" :variant="tab === 'timeline' ? 'default' : 'outline'" @click="tab = 'timeline'">{{ t('Historique') }}</Button>
-                            <Button size="sm" :variant="tab === 'links' ? 'default' : 'outline'" @click="tab = 'links'">{{ t('Liens') }}</Button>
+                        <div class="flex flex-wrap">
+                            <div class="inline-flex items-center gap-1 rounded-full border bg-muted/40 p-1">
+                                <button type="button" class="inline-flex items-center gap-2 rounded-full px-4 py-1.5 text-sm font-medium transition-colors" :class="tab === 'overview' ? 'bg-primary text-primary-foreground shadow-sm' : 'text-muted-foreground hover:text-foreground'" @click="tab = 'overview'">{{ t('Aperçu') }}</button>
+                                <button type="button" class="inline-flex items-center gap-2 rounded-full px-4 py-1.5 text-sm font-medium transition-colors" :class="tab === 'timeline' ? 'bg-primary text-primary-foreground shadow-sm' : 'text-muted-foreground hover:text-foreground'" @click="tab = 'timeline'">{{ t('Historique') }}</button>
+                                <button type="button" class="inline-flex items-center gap-2 rounded-full px-4 py-1.5 text-sm font-medium transition-colors" :class="tab === 'links' ? 'bg-primary text-primary-foreground shadow-sm' : 'text-muted-foreground hover:text-foreground'" @click="tab = 'links'">{{ t('Liens') }}</button>
+                            </div>
                         </div>
                     </CardHeader>
                     <CardContent>

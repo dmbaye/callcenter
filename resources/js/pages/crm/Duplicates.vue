@@ -4,6 +4,7 @@ import { Head, Link, useForm, usePage } from '@inertiajs/vue3';
 import { computed, ref } from 'vue';
 import { formatDateTime } from '@/lib/format';
 import Heading from '@/components/Heading.vue';
+import ConfirmDialog from '@/components/ConfirmDialog.vue';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import type { Team } from '@/types';
@@ -22,9 +23,18 @@ defineOptions({
 const page = usePage();
 const slug = computed(() => page.props.currentTeam?.slug ?? '');
 const targets = ref<Record<string, number>>({});
+const pendingMerge = ref<{ sourceId: number; targetId: number } | null>(null);
 function mergeInto(sourceId: number, targetId: number) {
-  if (!targetId || !confirm(t('Fusionner ce/cette :name ?', { name: props.object.singular_name.toLowerCase() }))) return;
-  useForm({ target_id: targetId }).post(`/${slug.value}/crm/records/${sourceId}/merge`, { preserveScroll: true });
+  if (!targetId) return;
+  pendingMerge.value = { sourceId, targetId };
+}
+function confirmMerge() {
+  if (!pendingMerge.value) return;
+  const { sourceId, targetId } = pendingMerge.value;
+  useForm({ target_id: targetId }).post(`/${slug.value}/crm/records/${sourceId}/merge`, {
+      preserveScroll: true,
+      onFinish: () => { pendingMerge.value = null; },
+  });
 }
 </script>
 
@@ -66,5 +76,14 @@ function mergeInto(sourceId: number, targetId: number) {
         <Card v-if="groups.length === 0">
             <CardContent class="py-10 text-center text-sm text-muted-foreground">{{ t('Aucun doublon détecté.') }}</CardContent>
         </Card>
+
+        <ConfirmDialog
+            :open="pendingMerge !== null"
+            :title="t('Fusionner la fiche')"
+            :description="t('Fusionner ce/cette :name ?', { name: props.object.singular_name.toLowerCase() })"
+            :confirm-label="t('Fusionner')"
+            @update:open="(v) => { if (!v) pendingMerge = null; }"
+            @confirm="confirmMerge"
+        />
     </div>
 </template>

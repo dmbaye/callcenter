@@ -1,8 +1,9 @@
 <script setup lang="ts">
 import { t } from '@/lib/i18n';
 import { Head, router, useForm } from '@inertiajs/vue3';
-import { Phone, Pencil, Plus, Replace, Trash2 } from '@lucide/vue';
+import { ArrowRight, Phone, Pencil, Plus, Replace, Trash2 } from '@lucide/vue';
 import { computed, ref } from 'vue';
+import ConfirmDialog from '@/components/ConfirmDialog.vue';
 import Heading from '@/components/Heading.vue';
 import InputError from '@/components/InputError.vue';
 import DestinationPicker from '@/components/routing/DestinationPicker.vue';
@@ -180,15 +181,19 @@ function saveNumber() {
     }
 }
 
-function removeNumber(n: InboundNumber) {
-    const message =
-        n.source === 'pool'
-            ? `Rendre le numéro ${n.number} ? Il retourne au stock de la plateforme et pourra être attribué à un autre client.`
-            : `Retirer le numéro ${n.number} ? Ses appels ne seront plus routés.`;
+const numberToDelete = ref<InboundNumber | null>(null);
+const menuToDelete = ref<Menu | null>(null);
 
-    if (confirm(message)) {
-        router.delete(destroyNumber(n.id).url, { preserveScroll: true });
-    }
+function removeNumber(n: InboundNumber) {
+    numberToDelete.value = n;
+}
+
+function confirmRemoveNumber() {
+    if (!numberToDelete.value) return;
+    router.delete(destroyNumber(numberToDelete.value.id).url, {
+        preserveScroll: true,
+        onFinish: () => { numberToDelete.value = null; },
+    });
 }
 
 /* Menus */
@@ -248,13 +253,15 @@ function saveMenu() {
 }
 
 function removeMenu(m: Menu) {
-    if (
-        confirm(
-            `Supprimer le menu « ${m.name} » ? Ce qui y renvoyait raccrochera.`,
-        )
-    ) {
-        router.delete(destroyMenu(m.id).url, { preserveScroll: true });
-    }
+    menuToDelete.value = m;
+}
+
+function confirmRemoveMenu() {
+    if (!menuToDelete.value) return;
+    router.delete(destroyMenu(menuToDelete.value.id).url, {
+        preserveScroll: true,
+        onFinish: () => { menuToDelete.value = null; },
+    });
 }
 </script>
 
@@ -497,12 +504,12 @@ function removeMenu(m: Menu) {
                             <span
                                 v-for="o in m.options"
                                 :key="o.digit"
-                                class="mr-3"
-                                >{{ o.digit }} →
-                                {{
-                                    o.label || describe(o.type, o.target)
-                                }}</span
+                                class="mr-3 inline-flex items-center gap-1"
                             >
+                                <span>{{ o.digit }}</span>
+                                <ArrowRight class="size-3 shrink-0" />
+                                <span>{{ o.label || describe(o.type, o.target) }}</span>
+                            </span>
                             {{
                                 t('· défaut : :p0 ·', {
                                     p0: describe(
@@ -692,5 +699,27 @@ function removeMenu(m: Menu) {
                 </div>
             </form>
         </section>
+
+        <ConfirmDialog
+            :open="numberToDelete !== null"
+            :title="t('Supprimer le numéro')"
+            :description="numberToDelete
+                ? (numberToDelete.source === 'pool'
+                    ? t('Rendre le numéro :number ? Il retourne au stock de la plateforme et pourra être attribué à un autre client.', { number: numberToDelete.number })
+                    : t('Retirer le numéro :number ? Ses appels ne seront plus routés.', { number: numberToDelete.number }))
+                : ''"
+            :confirm-label="t('Supprimer')"
+            @update:open="(v) => { if (!v) numberToDelete = null; }"
+            @confirm="confirmRemoveNumber"
+        />
+
+        <ConfirmDialog
+            :open="menuToDelete !== null"
+            :title="t('Supprimer le menu')"
+            :description="menuToDelete ? t('Supprimer le menu « :name » ? Ce qui y renvoyait raccrochera.', { name: menuToDelete.name }) : ''"
+            :confirm-label="t('Supprimer')"
+            @update:open="(v) => { if (!v) menuToDelete = null; }"
+            @confirm="confirmRemoveMenu"
+        />
     </div>
 </template>

@@ -157,7 +157,9 @@ function formatMoment(value: string | null): string {
                 <Button variant="outline" class="rounded-full" @click="filtersOpen = true">
                     <SlidersHorizontal class="mr-2 size-4" />
                     {{ t('Filtres') }}
-                    <Badge v-if="hasFilters" variant="secondary" class="ml-2 rounded-full px-1.5 py-0 text-[10px]">•</Badge>
+                    <Badge v-if="hasFilters" variant="secondary" class="ml-2 rounded-full px-1.5 py-0">
+                        <span class="size-1.5 rounded-full bg-current" />
+                    </Badge>
                 </Button>
             </div>
         </div>

@@ -27,8 +27,11 @@ class ProcessSubscriptions extends Command
 
     protected $description = 'Send renewal reminders, expire unpaid subscriptions and reconcile pending payments';
 
-    public function handle(Billing $billing, PaymentGateways $gateways, AsteriskQueueMembers $queueMembers): int
-    {
+    public function handle(
+        Billing $billing,
+        PaymentGateways $gateways,
+        AsteriskQueueMembers $queueMembers,
+    ): int {
         $reminded = $this->sendReminders($billing);
         $expired = $this->expire($billing, $queueMembers);
         $reconciled = $gateways->anyConfigured() ? $this->reconcile($billing, $gateways) : 0;

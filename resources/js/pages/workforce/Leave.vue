@@ -18,6 +18,7 @@ import {
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
+import TimePicker from '@/components/TimePicker.vue';
 import StatusPill from '@/components/workforce/StatusPill.vue';
 import WorkforceNav from '@/components/workforce/WorkforceNav.vue';
 import { t } from '@/lib/i18n';
@@ -404,18 +405,16 @@ function gauge(balance: LeaveBalance) {
                     <template v-else>
                         <div class="grid gap-2">
                             <Label for="leave-from">{{ t('De') }}</Label>
-                            <Input
+                            <TimePicker
                                 id="leave-from"
                                 v-model="form.start_time"
-                                type="time"
                             />
                         </div>
                         <div class="grid gap-2">
                             <Label for="leave-to">{{ t('À') }}</Label>
-                            <Input
+                            <TimePicker
                                 id="leave-to"
                                 v-model="form.end_time"
-                                type="time"
                             />
                         </div>
                     </template>

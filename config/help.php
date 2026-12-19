@@ -123,6 +123,18 @@ return [
             'title' => 'Créer et piloter une campagne',
             'summary' => 'Modes de numérotation, import des contacts, codes de qualification et liste « Ne pas appeler ».',
         ],
+        'crm' => [
+            'section' => 'supervision',
+            'audience' => 'all',
+            'title' => 'Le CRM',
+            'summary' => 'Contacts, entreprises, champs personnalisés, doublons et lien avec les appels.',
+        ],
+        'rapports' => [
+            'section' => 'supervision',
+            'audience' => 'supervisor',
+            'title' => 'Les rapports',
+            'summary' => 'Analyser les appels, les agents, les files et les campagnes, puis exporter.',
+        ],
 
         'membres-et-roles' => [
             'section' => 'admin',

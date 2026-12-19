@@ -76,6 +76,7 @@ class MigrateAsteriskTenancy extends Command
                 $row['id'] = $new;
                 $row['aors'] = $new;
                 $row['auth'] = $new;
+
                 if (in_array('accountcode', $columns, true)) {
                     $row['accountcode'] = substr($accountcode, 0, 20);
                 }
@@ -116,8 +117,14 @@ class MigrateAsteriskTenancy extends Command
         });
     }
 
-    private function migrateQueue(ConnectionInterface $db, string $legacyName, string $newName, string $accountcode, array $extensions, bool $dryRun): void
-    {
+    private function migrateQueue(
+        ConnectionInterface $db,
+        string $legacyName,
+        string $newName,
+        string $accountcode,
+        array $extensions,
+        bool $dryRun,
+    ): void {
         $column = $this->queueIdentifierColumn($db);
         $source = $db->table('queues')->where($column, $legacyName)->first();
 
@@ -160,6 +167,7 @@ class MigrateAsteriskTenancy extends Command
         if (in_array('name', $columns, true)) {
             return 'name';
         }
+
         if (in_array('queue_name', $columns, true)) {
             return 'queue_name';
         }

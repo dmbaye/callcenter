@@ -5,6 +5,7 @@ import { computed } from 'vue';
 import Heading from '@/components/Heading.vue';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import type { Team } from '@/types';
 
 const props = defineProps<{ permissions: Record<string, any>; roles: string[] }>();
@@ -32,16 +33,21 @@ function submit() { form.post(`/${slug.value}/crm/permissions`); }
     <Card>
       <CardHeader><CardTitle>{{ t('Matrice') }}</CardTitle><CardDescription>{{ t('Rôles et actions CRM.') }}</CardDescription></CardHeader>
       <CardContent class="space-y-4">
-        <div class="overflow-x-auto rounded-md border">
-          <table class="w-full text-sm">
-            <thead class="bg-muted/50"><tr><th class="px-3 py-2 text-left">{{ t('Rôle') }}</th><th v-for="a in actions" :key="a" class="px-3 py-2 text-left">{{ a }}</th></tr></thead>
-            <tbody>
-              <tr v-for="role in roles" :key="role" class="border-t">
-                <td class="px-3 py-2 font-medium">{{ role }}</td>
-                <td v-for="a in actions" :key="a" class="px-3 py-2"><input type="checkbox" :checked="value(role,a)" @change="toggle(role,a)" /></td>
-              </tr>
-            </tbody>
-          </table>
+        <div class="rounded-md border">
+          <Table>
+            <TableHeader class="bg-muted/50">
+              <TableRow>
+                <TableHead>{{ t('Rôle') }}</TableHead>
+                <TableHead v-for="a in actions" :key="a">{{ a }}</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              <TableRow v-for="role in roles" :key="role">
+                <TableCell class="font-medium">{{ role }}</TableCell>
+                <TableCell v-for="a in actions" :key="a"><input type="checkbox" :checked="value(role,a)" @change="toggle(role,a)" /></TableCell>
+              </TableRow>
+            </TableBody>
+          </Table>
         </div>
         <Button @click="submit" :disabled="form.processing">{{ t('Enregistrer') }}</Button>
       </CardContent>

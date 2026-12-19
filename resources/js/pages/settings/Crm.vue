@@ -1,7 +1,8 @@
 <script setup lang="ts">
 import { Head, Link, router, useForm, usePage } from '@inertiajs/vue3';
-import { computed } from 'vue';
+import { computed, ref } from 'vue';
 import { Ellipsis } from '@lucide/vue';
+import ConfirmDialog from '@/components/ConfirmDialog.vue';
 import Heading from '@/components/Heading.vue';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -38,10 +39,17 @@ function toggleObject(objectId: number) {
     router.post(`/${slug.value}/crm/objects/${objectId}/toggle`, {}, { preserveScroll: true });
 }
 
+const objectToDelete = ref<CrmObjectRow | null>(null);
 function deleteObject(object: CrmObjectRow) {
     if (object.records_count > 0) return;
-    if (!confirm(t('Supprimer cet objet CRM ?'))) return;
-    router.delete(`/${slug.value}/crm/objects/${object.id}`, { preserveScroll: true });
+    objectToDelete.value = object;
+}
+function confirmDeleteObject() {
+    if (!objectToDelete.value) return;
+    router.delete(`/${slug.value}/crm/objects/${objectToDelete.value.id}`, {
+        preserveScroll: true,
+        onFinish: () => { objectToDelete.value = null; },
+    });
 }
 </script>
 
@@ -144,5 +152,14 @@ function deleteObject(object: CrmObjectRow) {
                 <Button variant="outline" as-child><Link :href="`/${slug}/crm/audit`">{{ t('Audit') }}</Link></Button>
             </CardContent>
         </Card>
+
+        <ConfirmDialog
+            :open="objectToDelete !== null"
+            :title="t('Supprimer cet objet CRM ?')"
+            :description="t('Cette action est irréversible.')"
+            :confirm-label="t('Supprimer')"
+            @update:open="(v) => { if (!v) objectToDelete = null; }"
+            @confirm="confirmDeleteObject"
+        />
     </div>
 </template>

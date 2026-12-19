@@ -407,7 +407,6 @@ function cancelSwap(swap: SwapCard) {
                 </Button>
                 <Button
                     variant="outline"
-                    size="sm"
                     @click="go(workforce.today)"
                     >{{ t("Aujourd'hui") }}</Button
                 >

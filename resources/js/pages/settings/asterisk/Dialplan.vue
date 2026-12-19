@@ -2,6 +2,7 @@
 import { t } from '@/lib/i18n';
 import { Head, Link, router, useForm } from '@inertiajs/vue3';
 import { ref } from 'vue';
+import ConfirmDialog from '@/components/ConfirmDialog.vue';
 import Heading from '@/components/Heading.vue';
 import InputError from '@/components/InputError.vue';
 import { Button } from '@/components/ui/button';
@@ -91,15 +92,15 @@ function submit(): void {
     form.post(store.url(), { preserveScroll: true, onSuccess: cancelEdit });
 }
 
-function deleteRow(row: DialplanRow): void {
-    if (
-        !confirm(
-            `Supprimer la ligne ${row.context} / ${row.exten} priorité ${row.priority} ?`,
-        )
-    ) {
-        return;
-    }
+const rowToDelete = ref<DialplanRow | null>(null);
 
+function deleteRow(row: DialplanRow): void {
+    rowToDelete.value = row;
+}
+
+function confirmDeleteRow(): void {
+    if (!rowToDelete.value) return;
+    const row = rowToDelete.value;
     router.delete(destroy.url(), {
         data: {
             context: row.context,
@@ -107,6 +108,7 @@ function deleteRow(row: DialplanRow): void {
             priority: row.priority,
         },
         preserveScroll: true,
+        onFinish: () => { rowToDelete.value = null; },
     });
 }
 </script>
@@ -313,5 +315,14 @@ function deleteRow(row: DialplanRow): void {
                 </Table>
             </div>
         </details>
+
+        <ConfirmDialog
+            :open="rowToDelete !== null"
+            :title="t('Supprimer la ligne')"
+            :description="rowToDelete ? t('Supprimer la ligne :context / :exten priorité :priority ?', { context: rowToDelete.context, exten: rowToDelete.exten, priority: rowToDelete.priority }) : ''"
+            :confirm-label="t('Supprimer')"
+            @update:open="(v) => { if (!v) rowToDelete = null; }"
+            @confirm="confirmDeleteRow"
+        />
     </div>
 </template>

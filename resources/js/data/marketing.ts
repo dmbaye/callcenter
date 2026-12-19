@@ -1,6 +1,8 @@
 import {
     BarChart3,
     CalendarClock,
+    ChartColumnBig,
+    ContactRound,
     FileSpreadsheet,
     Hash,
     Headphones,
@@ -84,6 +86,20 @@ export const features: Feature[] = [
         description:
             "Taux de réponse, attente, durée moyenne, enquête de satisfaction en fin d'appel.",
         tone: 'seafoam',
+    },
+    {
+        icon: ChartColumnBig,
+        title: 'Rapports détaillés',
+        description:
+            "Rapports appels, agents, files, campagnes et activité : filtrez par période et exportez en CSV.",
+        tone: 'orange',
+    },
+    {
+        icon: ContactRound,
+        title: 'CRM intégré',
+        description:
+            "Fiches contacts et entreprises, champs personnalisés, doublons et historique liés aux appels et campagnes.",
+        tone: 'blue',
     },
     {
         icon: History,

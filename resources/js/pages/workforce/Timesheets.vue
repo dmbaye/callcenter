@@ -6,15 +6,19 @@ import {
     ChevronLeft,
     ChevronRight,
     Download,
-    FileSpreadsheet,
     Pencil,
-    Printer,
     Undo2,
 } from '@lucide/vue';
 import { computed, ref } from 'vue';
 import { toast } from 'vue-sonner';
 import InputError from '@/components/InputError.vue';
 import { Button } from '@/components/ui/button';
+import {
+    DropdownMenu,
+    DropdownMenuContent,
+    DropdownMenuItem,
+    DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu';
 import {
     Dialog,
     DialogContent,
@@ -26,7 +30,9 @@ import {
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import StatusPill from '@/components/workforce/StatusPill.vue';
+import TimePicker from '@/components/TimePicker.vue';
 import WorkforceNav from '@/components/workforce/WorkforceNav.vue';
 import { t } from '@/lib/i18n';
 import { formatDay, formatTime, hours, planningUrl } from '@/lib/workforce';
@@ -229,7 +235,7 @@ const canRequestFix = computed(
             >
                 <ChevronLeft class="size-4" />
             </Button>
-            <Button variant="outline" size="sm" @click="go(workforce.today)">{{
+            <Button variant="outline" @click="go(workforce.today)">{{
                 t('Cette semaine')
             }}</Button>
             <Button
@@ -255,94 +261,84 @@ const canRequestFix = computed(
                 }}
             </h1>
             <div class="ml-auto flex flex-wrap gap-2">
-                <Button
-                    variant="outline"
-                    size="sm"
-                    as="a"
-                    :href="exportUrl('csv')"
-                >
-                    <Download class="size-4" />
-                    CSV
-                </Button>
-                <Button
-                    variant="outline"
-                    size="sm"
-                    as="a"
-                    :href="exportUrl('xlsx')"
-                >
-                    <FileSpreadsheet class="size-4" />
-                    Excel
-                </Button>
-                <Button
-                    variant="outline"
-                    size="sm"
-                    as="a"
-                    :href="exportUrl('print')"
-                    target="_blank"
-                    rel="noopener"
-                >
-                    <Printer class="size-4" />
-                    PDF
-                </Button>
+                <DropdownMenu>
+                    <DropdownMenuTrigger as-child>
+                        <Button variant="outline">
+                            <Download class="size-4" />
+                            {{ t('Exporter') }}
+                        </Button>
+                    </DropdownMenuTrigger>
+                    <DropdownMenuContent align="end">
+                        <DropdownMenuItem as-child>
+                            <a :href="exportUrl('csv')">CSV</a>
+                        </DropdownMenuItem>
+                        <DropdownMenuItem as-child>
+                            <a :href="exportUrl('xlsx')">Excel</a>
+                        </DropdownMenuItem>
+                        <DropdownMenuItem as-child>
+                            <a :href="exportUrl('print')" target="_blank" rel="noopener">PDF</a>
+                        </DropdownMenuItem>
+                    </DropdownMenuContent>
+                </DropdownMenu>
             </div>
         </header>
 
         <!-- Team overview (supervisors) -->
-        <div v-if="team" class="overflow-x-auto rounded-lg border">
-            <table class="w-full min-w-[760px] text-sm">
-                <thead class="bg-muted/50 text-left">
-                    <tr>
-                        <th scope="col" class="px-4 py-2 font-medium">
+        <div v-if="team" class="rounded-lg border">
+            <Table class="min-w-[760px]">
+                <TableHeader class="bg-muted/50">
+                    <TableRow>
+                        <TableHead class="px-4">
                             {{ t('Agent') }}
-                        </th>
-                        <th
+                        </TableHead>
+                        <TableHead
                             scope="col"
                             class="px-3 py-2 text-right font-medium"
                         >
                             {{ t('Planifié') }}
-                        </th>
-                        <th
+                        </TableHead>
+                        <TableHead
                             scope="col"
                             class="px-3 py-2 text-right font-medium"
                         >
                             {{ t('Travaillé') }}
-                        </th>
-                        <th
+                        </TableHead>
+                        <TableHead
                             scope="col"
                             class="px-3 py-2 text-right font-medium"
                         >
                             {{ t('Congés') }}
-                        </th>
-                        <th
+                        </TableHead>
+                        <TableHead
                             scope="col"
                             class="px-3 py-2 text-right font-medium"
                         >
                             {{ t('Écart') }}
-                        </th>
-                        <th
+                        </TableHead>
+                        <TableHead
                             scope="col"
                             class="px-3 py-2 text-right font-medium"
                         >
                             {{ t('Retards') }}
-                        </th>
-                        <th
+                        </TableHead>
+                        <TableHead
                             scope="col"
                             class="px-3 py-2 text-right font-medium"
                         >
                             {{ t('Absences') }}
-                        </th>
-                        <th scope="col" class="px-4 py-2 font-medium">
+                        </TableHead>
+                        <TableHead class="px-4">
                             {{ t('Validation') }}
-                        </th>
-                    </tr>
-                </thead>
-                <tbody class="divide-y">
-                    <tr
+                        </TableHead>
+                    </TableRow>
+                </TableHeader>
+                <TableBody>
+                    <TableRow
                         v-for="row in team"
                         :key="row.user.id"
                         class="hover:bg-muted/30"
                     >
-                        <td class="px-4 py-2">
+                        <TableCell class="px-4">
                             <Link
                                 :href="
                                     planningUrl(slug, 'timesheets', {
@@ -354,38 +350,34 @@ const canRequestFix = computed(
                             >
                                 {{ row.user.name }}
                             </Link>
-                        </td>
-                        <td class="px-3 py-2 text-right tabular-nums">
+                        </TableCell>
+                        <TableCell class="px-3 text-right tabular-nums">
                             {{ hours(row.totals.scheduled) }}
-                        </td>
-                        <td class="px-3 py-2 text-right tabular-nums">
+                        </TableCell>
+                        <TableCell class="px-3 text-right tabular-nums">
                             {{ hours(row.totals.worked) }}
-                        </td>
-                        <td class="px-3 py-2 text-right tabular-nums">
+                        </TableCell>
+                        <TableCell class="px-3 text-right tabular-nums">
                             {{
                                 row.totals.leave ? hours(row.totals.leave) : '—'
                             }}
-                        </td>
-                        <td
-                            class="px-3 py-2 text-right tabular-nums"
+                        </TableCell>
+                        <TableCell
+                            class="px-3 text-right tabular-nums"
                             :class="varianceClass(row.totals.variance)"
                         >
                             {{ signed(row.totals.variance) }}
-                        </td>
-                        <td class="px-3 py-2 text-right tabular-nums">
+                        </TableCell>
+                        <TableCell class="px-3 text-right tabular-nums">
                             {{ row.totals.late || '—' }}
-                        </td>
-                        <td
-                            class="px-3 py-2 text-right tabular-nums"
-                            :class="
-                                row.totals.absences
-                                    ? 'text-negative-strong'
-                                    : ''
-                            "
+                        </TableCell>
+                        <TableCell
+                            class="px-3 text-right tabular-nums"
+                            :class="row.totals.absences ? 'text-negative-strong' : ''"
                         >
                             {{ row.totals.absences || '—' }}
-                        </td>
-                        <td class="px-4 py-2">
+                        </TableCell>
+                        <TableCell class="px-4">
                             <span
                                 v-if="row.approval"
                                 class="inline-flex items-center gap-1 text-positive-strong"
@@ -396,10 +388,10 @@ const canRequestFix = computed(
                             <span v-else class="text-muted-foreground">{{
                                 t('À valider')
                             }}</span>
-                        </td>
-                    </tr>
-                    <tr v-if="team.length === 0">
-                        <td
+                        </TableCell>
+                    </TableRow>
+                    <TableRow v-if="team.length === 0">
+                        <TableCell
                             colspan="8"
                             class="px-4 py-8 text-center text-muted-foreground"
                         >
@@ -408,10 +400,10 @@ const canRequestFix = computed(
                                     'Personne de planifié ni de pointé cette semaine.',
                                 )
                             }}
-                        </td>
-                    </tr>
-                </tbody>
-            </table>
+                        </TableCell>
+                    </TableRow>
+                </TableBody>
+            </Table>
         </div>
 
         <!-- One sheet -->
@@ -496,51 +488,47 @@ const canRequestFix = computed(
                 </div>
             </div>
 
-            <div class="overflow-x-auto rounded-lg border">
-                <table class="w-full min-w-[820px] text-sm">
-                    <thead class="bg-muted/50 text-left">
-                        <tr>
-                            <th scope="col" class="px-4 py-2 font-medium">
+            <div class="rounded-lg border">
+                <Table class="min-w-[820px]">
+                    <TableHeader class="bg-muted/50">
+                        <TableRow>
+                            <TableHead class="px-4">
                                 {{ t('Jour') }}
-                            </th>
-                            <th scope="col" class="px-3 py-2 font-medium">
+                            </TableHead>
+                            <TableHead class="px-3">
                                 {{ t('Planifié') }}
-                            </th>
-                            <th scope="col" class="px-3 py-2 font-medium">
+                            </TableHead>
+                            <TableHead class="px-3">
                                 {{ t('Pointages') }}
-                            </th>
-                            <th
-                                scope="col"
+                            </TableHead>
+                            <TableHead
                                 class="px-3 py-2 text-right font-medium"
                             >
                                 {{ t('Pause') }}
-                            </th>
-                            <th
-                                scope="col"
+                            </TableHead>
+                            <TableHead
                                 class="px-3 py-2 text-right font-medium"
                             >
                                 {{ t('Travaillé') }}
-                            </th>
-                            <th
-                                scope="col"
+                            </TableHead>
+                            <TableHead
                                 class="px-3 py-2 text-right font-medium"
                             >
                                 {{ t('Écart') }}
-                            </th>
-                            <th scope="col" class="px-3 py-2 font-medium">
+                            </TableHead>
+                            <TableHead class="px-3">
                                 {{ t('Remarques') }}
-                            </th>
-                            <th
+                            </TableHead>
+                            <TableHead
                                 v-if="canRequestFix"
-                                scope="col"
                                 class="w-10 px-2 py-2"
                             >
                                 <span class="sr-only">{{ t('Actions') }}</span>
-                            </th>
-                        </tr>
-                    </thead>
-                    <tbody class="divide-y">
-                        <tr
+                            </TableHead>
+                        </TableRow>
+                    </TableHeader>
+                    <TableBody>
+                        <TableRow
                             v-for="day in sheet.days"
                             :key="day.date"
                             :class="
@@ -549,8 +537,8 @@ const canRequestFix = computed(
                                     : ''
                             "
                         >
-                            <td
-                                class="px-4 py-2 font-medium whitespace-nowrap capitalize"
+                            <TableCell
+                                class="px-4 font-medium whitespace-nowrap capitalize"
                             >
                                 {{
                                     formatDay(day.date, {
@@ -559,8 +547,8 @@ const canRequestFix = computed(
                                         month: 'short',
                                     })
                                 }}
-                            </td>
-                            <td class="px-3 py-2 tabular-nums">
+                            </TableCell>
+                            <TableCell class="px-3 tabular-nums">
                                 <template v-if="day.shifts.length">
                                     <div
                                         v-for="shift in day.shifts"
@@ -585,8 +573,8 @@ const canRequestFix = computed(
                                         })
                                     }}
                                 </div>
-                            </td>
-                            <td class="px-3 py-2 tabular-nums">
+                            </TableCell>
+                            <TableCell class="px-3 tabular-nums">
                                 <div
                                     v-for="entry in day.entries"
                                     :key="entry.id"
@@ -619,23 +607,23 @@ const canRequestFix = computed(
                                     class="text-muted-foreground"
                                     >—</span
                                 >
-                            </td>
-                            <td class="px-3 py-2 text-right tabular-nums">
+                            </TableCell>
+                            <TableCell class="px-3 text-right tabular-nums">
                                 {{
                                     day.breakMinutes
                                         ? hours(day.breakMinutes)
                                         : '—'
                                 }}
-                            </td>
-                            <td class="px-3 py-2 text-right tabular-nums">
+                            </TableCell>
+                            <TableCell class="px-3 text-right tabular-nums">
                                 {{
                                     day.workedMinutes
                                         ? hours(day.workedMinutes)
                                         : '—'
                                 }}
-                            </td>
-                            <td
-                                class="px-3 py-2 text-right tabular-nums"
+                            </TableCell>
+                            <TableCell
+                                class="px-3 text-right tabular-nums"
                                 :class="varianceClass(day.varianceMinutes)"
                             >
                                 {{
@@ -643,8 +631,8 @@ const canRequestFix = computed(
                                         ? signed(day.varianceMinutes)
                                         : '—'
                                 }}
-                            </td>
-                            <td class="px-3 py-2">
+                            </TableCell>
+                            <TableCell class="px-3">
                                 <div class="flex flex-wrap gap-1">
                                     <span
                                         v-for="flag in day.flags"
@@ -663,8 +651,8 @@ const canRequestFix = computed(
                                         {{ t('Correction en attente') }}
                                     </span>
                                 </div>
-                            </td>
-                            <td v-if="canRequestFix" class="px-2 py-2">
+                            </TableCell>
+                            <TableCell v-if="canRequestFix" class="px-2">
                                 <Button
                                     v-if="day.date <= workforce.today"
                                     variant="ghost"
@@ -681,10 +669,10 @@ const canRequestFix = computed(
                                 >
                                     <Pencil class="size-3.5" />
                                 </Button>
-                            </td>
-                        </tr>
-                    </tbody>
-                </table>
+                            </TableCell>
+                        </TableRow>
+                    </TableBody>
+                </Table>
             </div>
 
             <section v-if="adjustments.length" class="grid gap-3">
@@ -756,21 +744,17 @@ const canRequestFix = computed(
                 <div class="grid grid-cols-3 gap-3">
                     <div class="grid gap-2">
                         <Label for="fix-in">{{ t('Arrivée') }}</Label>
-                        <Input
+                        <TimePicker
                             id="fix-in"
                             v-model="fix.clock_in"
-                            type="time"
-                            required
                         />
                         <InputError :message="errors.clock_in" />
                     </div>
                     <div class="grid gap-2">
                         <Label for="fix-out">{{ t('Départ') }}</Label>
-                        <Input
+                        <TimePicker
                             id="fix-out"
                             v-model="fix.clock_out"
-                            type="time"
-                            required
                         />
                         <InputError :message="errors.clock_out" />
                     </div>

@@ -1,10 +1,12 @@
 <script setup lang="ts">
 import { t } from '@/lib/i18n';
 import { Head, Link, useForm, usePage } from '@inertiajs/vue3';
+import { ArrowRight } from '@lucide/vue';
 import { computed } from 'vue';
 import Heading from '@/components/Heading.vue';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import type { Team } from '@/types';
 
 const props = defineProps<{
@@ -35,35 +37,37 @@ function submit() {
     <Card>
       <CardHeader>
         <CardTitle>{{ t('Fusion') }}</CardTitle>
-        <CardDescription>
-          {{ t('Source') }}: #{{ source.id }} {{ source.display_name || '' }} → {{ t('Cible') }}: #{{ target.id }} {{ target.display_name || '' }}
+        <CardDescription class="flex flex-wrap items-center gap-1.5">
+          <span>{{ t('Source') }}: #{{ source.id }} {{ source.display_name || '' }}</span>
+          <ArrowRight class="size-3.5 shrink-0" />
+          <span>{{ t('Cible') }}: #{{ target.id }} {{ target.display_name || '' }}</span>
         </CardDescription>
       </CardHeader>
       <CardContent class="space-y-4">
-        <div class="overflow-x-auto rounded-md border">
-          <table class="w-full text-sm">
-            <thead class="bg-muted/50">
-              <tr>
-                <th class="px-3 py-2 text-left">{{ t('Champ') }}</th>
-                <th class="px-3 py-2 text-left">{{ t('Valeur source') }}</th>
-                <th class="px-3 py-2 text-left">{{ t('Valeur cible') }}</th>
-                <th class="px-3 py-2 text-left">{{ t('Garder') }}</th>
-              </tr>
-            </thead>
-            <tbody>
-              <tr v-for="field in fields" :key="field.id" class="border-t align-top">
-                <td class="px-3 py-2 font-medium">{{ field.name }}</td>
-                <td class="px-3 py-2 text-muted-foreground">{{ field.source ?? '—' }}</td>
-                <td class="px-3 py-2 text-muted-foreground">{{ field.target ?? '—' }}</td>
-                <td class="px-3 py-2">
+        <div class="rounded-md border">
+          <Table>
+            <TableHeader class="bg-muted/50">
+              <TableRow>
+                <TableHead>{{ t('Champ') }}</TableHead>
+                <TableHead>{{ t('Valeur source') }}</TableHead>
+                <TableHead>{{ t('Valeur cible') }}</TableHead>
+                <TableHead>{{ t('Garder') }}</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              <TableRow v-for="field in fields" :key="field.id" class="align-top">
+                <TableCell class="font-medium whitespace-normal">{{ field.name }}</TableCell>
+                <TableCell class="text-muted-foreground whitespace-normal">{{ field.source ?? '—' }}</TableCell>
+                <TableCell class="text-muted-foreground whitespace-normal">{{ field.target ?? '—' }}</TableCell>
+                <TableCell>
                   <select v-model="form.fields[String(field.id)]" class="border-input bg-background h-8 rounded-full border px-2 text-sm">
                     <option value="target">{{ t('Cible') }}</option>
                     <option value="source">{{ t('Source') }}</option>
                   </select>
-                </td>
-              </tr>
-            </tbody>
-          </table>
+                </TableCell>
+              </TableRow>
+            </TableBody>
+          </Table>
         </div>
 
         <div class="flex gap-2">

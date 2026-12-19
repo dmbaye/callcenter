@@ -3,6 +3,7 @@ import { Link } from '@inertiajs/vue3';
 import Fill from '@/components/legal/Fill.vue';
 import LegalDocument from '@/components/legal/LegalDocument.vue';
 import type { LegalInfo, LegalPlan } from '@/components/legal/types';
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 
 /**
  * Politique de confidentialité — DRAFT to be reviewed by a lawyer before
@@ -137,48 +138,48 @@ const sections = [
 
         <h2 id="finalites">Pourquoi et sur quelle base</h2>
         <div class="table-wrap">
-            <table>
-                <thead>
-                    <tr>
-                        <th>Finalité</th>
-                        <th>Base</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    <tr>
-                        <td>
+            <Table>
+                <TableHeader>
+                    <TableRow>
+                        <TableHead>Finalité</TableHead>
+                        <TableHead>Base</TableHead>
+                    </TableRow>
+                </TableHeader>
+                <TableBody>
+                    <TableRow>
+                        <TableCell>
                             Fournir le service : comptes, appels, files,
                             campagnes, réunions, assistance
-                        </td>
-                        <td>Exécution du contrat</td>
-                    </tr>
-                    <tr>
-                        <td>Facturation, comptabilité</td>
-                        <td>Contrat et obligations légales</td>
-                    </tr>
-                    <tr>
-                        <td>Sécurité, prévention des abus et de la fraude</td>
-                        <td>Intérêt légitime</td>
-                    </tr>
-                    <tr>
-                        <td>
+                        </TableCell>
+                        <TableCell>Exécution du contrat</TableCell>
+                    </TableRow>
+                    <TableRow>
+                        <TableCell>Facturation, comptabilité</TableCell>
+                        <TableCell>Contrat et obligations légales</TableCell>
+                    </TableRow>
+                    <TableRow>
+                        <TableCell>Sécurité, prévention des abus et de la fraude</TableCell>
+                        <TableCell>Intérêt légitime</TableCell>
+                    </TableRow>
+                    <TableRow>
+                        <TableCell>
                             Améliorer le service et adapter l'accompagnement
                             (secteur, taille de l'organisation)
-                        </td>
-                        <td>Intérêt légitime</td>
-                    </tr>
-                    <tr>
-                        <td>
+                        </TableCell>
+                        <TableCell>Intérêt légitime</TableCell>
+                    </TableRow>
+                    <TableRow>
+                        <TableCell>
                             Envoyer nos nouveautés et offres par e-mail, SMS ou
                             WhatsApp
-                        </td>
-                        <td>
+                        </TableCell>
+                        <TableCell>
                             Consentement (case du profil de l'organisation,
                             retirable à tout moment)
-                        </td>
-                    </tr>
-                </tbody>
-            </table>
+                        </TableCell>
+                    </TableRow>
+                </TableBody>
+            </Table>
         </div>
         <p>
             Nous ne vendons pas les données et ne les utilisons pas à des fins
@@ -203,22 +204,22 @@ const sections = [
             </li>
         </ul>
         <div class="table-wrap">
-            <table>
-                <thead>
-                    <tr>
-                        <th>Prestataire</th>
-                        <th>Mission</th>
-                        <th>Pays</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    <tr v-for="(s, i) in legal.subprocessors" :key="i">
-                        <td><Fill :value="s.name" /></td>
-                        <td>{{ s.role }}</td>
-                        <td><Fill :value="s.country" /></td>
-                    </tr>
-                </tbody>
-            </table>
+            <Table>
+                <TableHeader>
+                    <TableRow>
+                        <TableHead>Prestataire</TableHead>
+                        <TableHead>Mission</TableHead>
+                        <TableHead>Pays</TableHead>
+                    </TableRow>
+                </TableHeader>
+                <TableBody>
+                    <TableRow v-for="(s, i) in legal.subprocessors" :key="i">
+                        <TableCell><Fill :value="s.name" /></TableCell>
+                        <TableCell>{{ s.role }}</TableCell>
+                        <TableCell><Fill :value="s.country" /></TableCell>
+                    </TableRow>
+                </TableBody>
+            </Table>
         </div>
         <p>
             Les autorités peuvent obtenir des données dans les cas prévus par la
@@ -274,34 +275,34 @@ const sections = [
             </li>
         </ul>
         <div class="table-wrap">
-            <table>
-                <thead>
-                    <tr>
-                        <th>Offre</th>
-                        <th>Historique consultable</th>
-                        <th>Enregistrements d'appels</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    <tr v-for="plan in plans" :key="plan.name">
-                        <td>{{ plan.name }}</td>
-                        <td>
+            <Table>
+                <TableHeader>
+                    <TableRow>
+                        <TableHead>Offre</TableHead>
+                        <TableHead>Historique consultable</TableHead>
+                        <TableHead>Enregistrements d'appels</TableHead>
+                    </TableRow>
+                </TableHeader>
+                <TableBody>
+                    <TableRow v-for="plan in plans" :key="plan.name">
+                        <TableCell>{{ plan.name }}</TableCell>
+                        <TableCell>
                             {{
                                 plan.historyMonths === null
                                     ? 'Illimité'
                                     : `${plan.historyMonths} mois`
                             }}
-                        </td>
-                        <td>
+                        </TableCell>
+                        <TableCell>
                             {{
                                 plan.recordingDays
                                     ? `${plan.recordingDays} jours`
                                     : 'Non inclus'
                             }}
-                        </td>
-                    </tr>
-                </tbody>
-            </table>
+                        </TableCell>
+                    </TableRow>
+                </TableBody>
+            </Table>
         </div>
 
         <h2 id="securite">Sécurité</h2>

@@ -1,13 +1,23 @@
 <script setup lang="ts">
 import { Head, router, usePage } from '@inertiajs/vue3';
-import { Plus } from '@lucide/vue';
+import { Info, Plus } from '@lucide/vue';
 import { computed, ref } from 'vue';
 import { toast } from 'vue-sonner';
 import SelectField from '@/components/SelectField.vue';
+import TimePicker from '@/components/TimePicker.vue';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import {
+    NumberField,
+    NumberFieldContent,
+    NumberFieldDecrement,
+    NumberFieldIncrement,
+    NumberFieldInput,
+} from '@/components/ui/number-field';
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import WorkforceNav from '@/components/workforce/WorkforceNav.vue';
 import { t } from '@/lib/i18n';
 import { planningUrl, shiftColor } from '@/lib/workforce';
@@ -144,7 +154,7 @@ const types = ref(
         code: type.code,
         name: type.name,
         paid: type.paid,
-        annual_days: type.annualDays === null ? '' : String(type.annualDays),
+        annual_days: type.annualDays as number | null,
         active: type.active,
     })),
 );
@@ -155,7 +165,7 @@ function addType() {
         code: '',
         name: '',
         paid: true,
-        annual_days: '',
+        annual_days: null,
         active: true,
     });
 }
@@ -170,7 +180,9 @@ function saveTypes() {
             types: types.value.map((type) => ({
                 ...type,
                 annual_days:
-                    type.annual_days === '' ? null : Number(type.annual_days),
+                    type.annual_days === null || type.annual_days === undefined || (type.annual_days as unknown) === ''
+                        ? null
+                        : Number(type.annual_days),
             })),
         },
         {
@@ -195,73 +207,71 @@ function saveTypes() {
                 <p class="text-sm text-muted-foreground">
                     {{
                         t(
-                            'Un poste dont la fin précède le début se termine le lendemain. Les changements ne touchent que les nouvelles affectations.',
+                            'Un poste dont la fin précède le début se termine le lendemain. Définissez aussi le nombre minimum d’agents par poste pour suivre la couverture. Les changements ne touchent que les nouvelles affectations.',
                         )
                     }}
                 </p>
             </header>
-            <div class="overflow-x-auto rounded-lg border">
-                <table class="w-full min-w-[860px] text-sm">
-                    <thead class="bg-muted/50 text-left">
-                        <tr>
-                            <th scope="col" class="px-3 py-2 font-medium">
+            <div class="rounded-lg border">
+                <Table class="min-w-[860px]">
+                    <TableHeader class="bg-muted/50">
+                        <TableRow>
+                            <TableHead>
                                 {{ t('Code') }}
-                            </th>
-                            <th scope="col" class="px-3 py-2 font-medium">
+                            </TableHead>
+                            <TableHead>
                                 {{ t('Nom') }}
-                            </th>
-                            <th scope="col" class="px-3 py-2 font-medium">
+                            </TableHead>
+                            <TableHead>
                                 {{ t('Début') }}
-                            </th>
-                            <th scope="col" class="px-3 py-2 font-medium">
+                            </TableHead>
+                            <TableHead>
                                 {{ t('Fin') }}
-                            </th>
-                            <th scope="col" class="px-3 py-2 font-medium">
+                            </TableHead>
+                            <TableHead>
                                 {{ t('Pause (min)') }}
-                            </th>
-                            <th scope="col" class="px-3 py-2 font-medium">
-                                {{ t('Effectif min.') }}
-                            </th>
-                            <th scope="col" class="px-3 py-2 font-medium">
+                            </TableHead>
+                            <TableHead>
+                                {{ t('Agents min. / poste') }}
+                            </TableHead>
+                            <TableHead>
                                 {{ t('Couleur') }}
-                            </th>
-                            <th scope="col" class="px-3 py-2 font-medium">
+                            </TableHead>
+                            <TableHead>
                                 {{ t('Actif') }}
-                            </th>
-                        </tr>
-                    </thead>
-                    <tbody class="divide-y">
-                        <tr
+                            </TableHead>
+                        </TableRow>
+                    </TableHeader>
+                    <TableBody>
+                        <TableRow
                             v-for="(shift, index) in shifts"
                             :key="shift.id ?? `new-${index}`"
                         >
-                            <td class="px-3 py-2">
+                            <TableCell>
                                 <Input
                                     v-model="shift.code"
                                     class="w-16"
                                     maxlength="10"
                                     :aria-label="t('Code')"
                                 />
-                            </td>
-                            <td class="px-3 py-2">
+                            </TableCell>
+                            <TableCell>
                                 <Input
                                     v-model="shift.name"
                                     maxlength="60"
                                     :aria-label="t('Nom')"
                                 />
-                            </td>
-                            <td class="px-3 py-2">
-                                <Input
+                            </TableCell>
+                            <TableCell>
+                                <TimePicker
                                     v-model="shift.start_time"
-                                    type="time"
                                     :aria-label="t('Début')"
                                 />
-                            </td>
-                            <td class="px-3 py-2">
+                            </TableCell>
+                            <TableCell>
                                 <div class="flex items-center gap-2">
-                                    <Input
+                                    <TimePicker
                                         v-model="shift.end_time"
-                                        type="time"
                                         :aria-label="t('Fin')"
                                     />
                                     <span
@@ -275,28 +285,26 @@ function saveTypes() {
                                         h</span
                                     >
                                 </div>
-                            </td>
-                            <td class="px-3 py-2">
-                                <Input
-                                    v-model.number="shift.break_minutes"
-                                    type="number"
-                                    min="0"
-                                    max="240"
-                                    class="w-20"
-                                    :aria-label="t('Pause (min)')"
-                                />
-                            </td>
-                            <td class="px-3 py-2">
-                                <Input
-                                    v-model.number="shift.min_agents"
-                                    type="number"
-                                    min="0"
-                                    max="500"
-                                    class="w-20"
-                                    :aria-label="t('Effectif min.')"
-                                />
-                            </td>
-                            <td class="px-3 py-2">
+                            </TableCell>
+                            <TableCell>
+                                <NumberField v-model="shift.break_minutes" :min="0" :max="240" class="w-28">
+                                    <NumberFieldContent>
+                                        <NumberFieldDecrement />
+                                        <NumberFieldInput :aria-label="t('Pause (min)')" />
+                                        <NumberFieldIncrement />
+                                    </NumberFieldContent>
+                                </NumberField>
+                            </TableCell>
+                            <TableCell>
+                                <NumberField v-model="shift.min_agents" :min="0" :max="500" class="w-28">
+                                    <NumberFieldContent>
+                                        <NumberFieldDecrement />
+                                        <NumberFieldInput :aria-label="t('Agents min. / poste')" :title="t('Nombre minimum d’agents requis pour ce poste')" />
+                                        <NumberFieldIncrement />
+                                    </NumberFieldContent>
+                                </NumberField>
+                            </TableCell>
+                            <TableCell>
                                 <div
                                     class="flex gap-1"
                                     role="radiogroup"
@@ -319,21 +327,20 @@ function saveTypes() {
                                         @click="shift.color = color"
                                     />
                                 </div>
-                            </td>
-                            <td class="px-3 py-2">
+                            </TableCell>
+                            <TableCell>
                                 <Checkbox
                                     v-model="shift.active"
                                     :aria-label="t('Actif')"
                                 />
-                            </td>
-                        </tr>
-                    </tbody>
-                </table>
+                            </TableCell>
+                        </TableRow>
+                    </TableBody>
+                </Table>
             </div>
             <div class="flex gap-2">
                 <Button
                     variant="outline"
-                    size="sm"
                     :disabled="shifts.length >= 12"
                     @click="addShift"
                 >
@@ -341,7 +348,6 @@ function saveTypes() {
                     {{ t('Ajouter un poste') }}
                 </Button>
                 <Button
-                    size="sm"
                     class="ml-auto"
                     :disabled="savingShifts"
                     @click="saveShifts"
@@ -374,75 +380,106 @@ function saveTypes() {
                 class="grid gap-4 rounded-lg border p-4 sm:grid-cols-2 lg:grid-cols-3"
             >
                 <div class="grid gap-2">
-                    <Label for="r-max">{{ t('Heures d’affilée max.') }}</Label>
-                    <Input
-                        id="r-max"
-                        v-model.number="rules.max_consecutive_hours"
-                        type="number"
-                        min="1"
-                        max="24"
-                    />
-                    <p class="text-xs text-muted-foreground">
-                        {{
-                            t(
-                                'Deux postes enchaînés (A puis B) comptent comme un seul bloc.',
-                            )
-                        }}
-                    </p>
+                    <div class="flex items-center gap-1.5">
+                        <Label for="r-max">{{ t('Heures d’affilée max.') }}</Label>
+                        <TooltipProvider>
+                            <Tooltip>
+                                <TooltipTrigger as-child>
+                                    <button type="button" class="inline-flex text-muted-foreground hover:text-foreground">
+                                        <Info class="size-4" />
+                                        <span class="sr-only">{{ t('Aide') }}</span>
+                                    </button>
+                                </TooltipTrigger>
+                                <TooltipContent>
+                                    <p class="max-w-xs">{{ t('Deux postes enchaînés (A puis B) comptent comme un seul bloc.') }}</p>
+                                </TooltipContent>
+                            </Tooltip>
+                        </TooltipProvider>
+                    </div>
+                    <NumberField id="r-max" v-model="rules.max_consecutive_hours" :min="1" :max="24" :disabled="!canAdmin">
+                        <NumberFieldContent>
+                            <NumberFieldDecrement />
+                            <NumberFieldInput />
+                            <NumberFieldIncrement />
+                        </NumberFieldContent>
+                    </NumberField>
                 </div>
                 <div class="grid gap-2">
                     <Label for="r-rest">{{ t('Repos minimum (h)') }}</Label>
-                    <Input
-                        id="r-rest"
-                        v-model.number="rules.min_rest_hours"
-                        type="number"
-                        min="0"
-                        max="48"
-                    />
+                    <NumberField id="r-rest" v-model="rules.min_rest_hours" :min="0" :max="48" :disabled="!canAdmin">
+                        <NumberFieldContent>
+                            <NumberFieldDecrement />
+                            <NumberFieldInput />
+                            <NumberFieldIncrement />
+                        </NumberFieldContent>
+                    </NumberField>
                 </div>
                 <div class="grid gap-2">
-                    <Label for="r-rest-long">{{
-                        t('Repos après un bloc de plus de 8 h')
-                    }}</Label>
-                    <Input
-                        id="r-rest-long"
-                        v-model.number="rules.min_rest_after_long_hours"
-                        type="number"
-                        min="0"
-                        max="72"
-                    />
-                    <p class="text-xs text-muted-foreground">
-                        {{ t('Empêche deux journées de 16 h à la suite.') }}
-                    </p>
+                    <div class="flex items-center gap-1.5">
+                        <Label for="r-rest-long">{{ t('Repos après un bloc de plus de 8 h') }}</Label>
+                        <TooltipProvider>
+                            <Tooltip>
+                                <TooltipTrigger as-child>
+                                    <button type="button" class="inline-flex text-muted-foreground hover:text-foreground">
+                                        <Info class="size-4" />
+                                        <span class="sr-only">{{ t('Aide') }}</span>
+                                    </button>
+                                </TooltipTrigger>
+                                <TooltipContent>
+                                    <p class="max-w-xs">{{ t('Empêche deux journées de 16 h à la suite.') }}</p>
+                                </TooltipContent>
+                            </Tooltip>
+                        </TooltipProvider>
+                    </div>
+                    <NumberField id="r-rest-long" v-model="rules.min_rest_after_long_hours" :min="0" :max="72" :disabled="!canAdmin">
+                        <NumberFieldContent>
+                            <NumberFieldDecrement />
+                            <NumberFieldInput />
+                            <NumberFieldIncrement />
+                        </NumberFieldContent>
+                    </NumberField>
                 </div>
                 <div class="grid gap-2">
                     <Label for="r-week">{{
                         t('Heures max. par semaine')
                     }}</Label>
-                    <Input
-                        id="r-week"
-                        v-model.number="rules.max_weekly_hours"
-                        type="number"
-                        min="0"
-                        max="100"
-                    />
+                    <NumberField id="r-week" v-model="rules.max_weekly_hours" :min="0" :max="100" :disabled="!canAdmin">
+                        <NumberFieldContent>
+                            <NumberFieldDecrement />
+                            <NumberFieldInput />
+                            <NumberFieldIncrement />
+                        </NumberFieldContent>
+                    </NumberField>
                 </div>
                 <div class="grid gap-2">
                     <Label for="r-late">{{
                         t('Tolérance de retard (min)')
                     }}</Label>
-                    <Input
-                        id="r-late"
-                        v-model.number="rules.late_tolerance_minutes"
-                        type="number"
-                        min="0"
-                        max="120"
-                    />
+                    <NumberField id="r-late" v-model="rules.late_tolerance_minutes" :min="0" :max="120" :disabled="!canAdmin">
+                        <NumberFieldContent>
+                            <NumberFieldDecrement />
+                            <NumberFieldInput />
+                            <NumberFieldIncrement />
+                        </NumberFieldContent>
+                    </NumberField>
                 </div>
                 <div class="grid gap-2">
-                    <Label for="r-mode">{{
-                        t('Si une règle est dépassée')
-                    }}</Label>
+                    <div class="flex items-center gap-1.5">
+                        <Label for="r-mode">{{ t('Si une règle est dépassée') }}</Label>
+                        <TooltipProvider>
+                            <Tooltip>
+                                <TooltipTrigger as-child>
+                                    <button type="button" class="inline-flex text-muted-foreground hover:text-foreground">
+                                        <Info class="size-4" />
+                                        <span class="sr-only">{{ t('Aide') }}</span>
+                                    </button>
+                                </TooltipTrigger>
+                                <TooltipContent>
+                                    <p class="max-w-xs">{{ t('Les chevauchements et les congés approuvés bloquent toujours.') }}</p>
+                                </TooltipContent>
+                            </Tooltip>
+                        </TooltipProvider>
+                    </div>
                     <SelectField
                         id="r-mode"
                         v-model="rules.enforcement"
@@ -458,13 +495,6 @@ function saveTypes() {
                             },
                         ]"
                     />
-                    <p class="text-xs text-muted-foreground">
-                        {{
-                            t(
-                                'Les chevauchements et les congés approuvés bloquent toujours.',
-                            )
-                        }}
-                    </p>
                 </div>
                 <label
                     class="flex items-start gap-2 text-sm sm:col-span-2 lg:col-span-3"
@@ -488,7 +518,7 @@ function saveTypes() {
                 </label>
             </fieldset>
             <div v-if="canAdmin" class="flex justify-end">
-                <Button size="sm" :disabled="savingRules" @click="saveRules">{{
+                <Button :disabled="savingRules" @click="saveRules">{{
                     t('Enregistrer les règles')
                 }}</Button>
             </div>
@@ -508,33 +538,33 @@ function saveTypes() {
                     }}
                 </p>
             </header>
-            <div class="overflow-x-auto rounded-lg border">
-                <table class="w-full min-w-[640px] text-sm">
-                    <thead class="bg-muted/50 text-left">
-                        <tr>
-                            <th scope="col" class="px-3 py-2 font-medium">
+            <div class="rounded-lg border">
+                <Table class="min-w-[640px]">
+                    <TableHeader class="bg-muted/50">
+                        <TableRow>
+                            <TableHead>
                                 {{ t('Code') }}
-                            </th>
-                            <th scope="col" class="px-3 py-2 font-medium">
+                            </TableHead>
+                            <TableHead>
                                 {{ t('Nom') }}
-                            </th>
-                            <th scope="col" class="px-3 py-2 font-medium">
+                            </TableHead>
+                            <TableHead>
                                 {{ t('Jours par an') }}
-                            </th>
-                            <th scope="col" class="px-3 py-2 font-medium">
+                            </TableHead>
+                            <TableHead>
                                 {{ t('Payé') }}
-                            </th>
-                            <th scope="col" class="px-3 py-2 font-medium">
+                            </TableHead>
+                            <TableHead>
                                 {{ t('Actif') }}
-                            </th>
-                        </tr>
-                    </thead>
-                    <tbody class="divide-y">
-                        <tr
+                            </TableHead>
+                        </TableRow>
+                    </TableHeader>
+                    <TableBody>
+                        <TableRow
                             v-for="(type, index) in types"
                             :key="type.id ?? `new-${index}`"
                         >
-                            <td class="px-3 py-2">
+                            <TableCell>
                                 <Input
                                     v-model="type.code"
                                     class="w-28"
@@ -542,50 +572,53 @@ function saveTypes() {
                                     :disabled="!canAdmin"
                                     :aria-label="t('Code')"
                                 />
-                            </td>
-                            <td class="px-3 py-2">
+                            </TableCell>
+                            <TableCell>
                                 <Input
                                     v-model="type.name"
                                     maxlength="60"
                                     :disabled="!canAdmin"
                                     :aria-label="t('Nom')"
                                 />
-                            </td>
-                            <td class="px-3 py-2">
-                                <Input
-                                    v-model="type.annual_days"
-                                    type="number"
-                                    min="0"
-                                    max="366"
-                                    step="0.5"
-                                    class="w-24"
-                                    :placeholder="t('illimité')"
+                            </TableCell>
+                            <TableCell>
+                                <NumberField
+                                    :model-value="type.annual_days ?? undefined"
+                                    @update:model-value="(value) => (type.annual_days = value === undefined || value === null || Number.isNaN(Number(value)) ? null : Number(value))"
+                                    :min="0"
+                                    :max="366"
+                                    :step="0.5"
                                     :disabled="!canAdmin"
-                                    :aria-label="t('Jours par an')"
-                                />
-                            </td>
-                            <td class="px-3 py-2">
+                                    class="w-36"
+                                >
+                                    <NumberFieldContent>
+                                        <NumberFieldDecrement />
+                                        <NumberFieldInput :aria-label="t('Jours par an')" :placeholder="t('illimité')" />
+                                        <NumberFieldIncrement />
+                                    </NumberFieldContent>
+                                </NumberField>
+                            </TableCell>
+                            <TableCell>
                                 <Checkbox
                                     v-model="type.paid"
                                     :disabled="!canAdmin"
                                     :aria-label="t('Payé')"
                                 />
-                            </td>
-                            <td class="px-3 py-2">
+                            </TableCell>
+                            <TableCell>
                                 <Checkbox
                                     v-model="type.active"
                                     :disabled="!canAdmin"
                                     :aria-label="t('Actif')"
                                 />
-                            </td>
-                        </tr>
-                    </tbody>
-                </table>
+                            </TableCell>
+                        </TableRow>
+                    </TableBody>
+                </Table>
             </div>
             <div v-if="canAdmin" class="flex gap-2">
                 <Button
                     variant="outline"
-                    size="sm"
                     :disabled="types.length >= 20"
                     @click="addType"
                 >
@@ -593,7 +626,6 @@ function saveTypes() {
                     {{ t('Ajouter un type') }}
                 </Button>
                 <Button
-                    size="sm"
                     class="ml-auto"
                     :disabled="savingTypes"
                     @click="saveTypes"

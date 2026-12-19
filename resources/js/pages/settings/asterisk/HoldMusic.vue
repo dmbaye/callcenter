@@ -3,6 +3,7 @@ import { t } from '@/lib/i18n';
 import { Head, router, useForm } from '@inertiajs/vue3';
 import { ref } from 'vue';
 import { Music, Trash2, Upload } from '@lucide/vue';
+import ConfirmDialog from '@/components/ConfirmDialog.vue';
 import Heading from '@/components/Heading.vue';
 import InputError from '@/components/InputError.vue';
 import { Alert, AlertDescription } from '@/components/ui/alert';
@@ -56,16 +57,18 @@ function pick(event: Event): void {
     });
 }
 
-function remove(track: Track): void {
-    if (
-        !window.confirm(
-            t('Retirer « :p0 » de la musique d’attente ?', { p0: track.name }),
-        )
-    ) {
-        return;
-    }
+const trackToRemove = ref<Track | null>(null);
 
-    router.delete(destroy(track.id).url, { preserveScroll: true });
+function remove(track: Track): void {
+    trackToRemove.value = track;
+}
+
+function confirmRemove(): void {
+    if (!trackToRemove.value) return;
+    router.delete(destroy(trackToRemove.value.id).url, {
+        preserveScroll: true,
+        onFinish: () => { trackToRemove.value = null; },
+    });
 }
 
 const full = () => props.tracks.length >= props.maxTracks;
@@ -177,5 +180,14 @@ const full = () => props.tracks.length >= props.maxTracks;
                 }}
             </p>
         </template>
+
+        <ConfirmDialog
+            :open="trackToRemove !== null"
+            :title="t('Retirer le fichier')"
+            :description="trackToRemove ? t('Retirer « :p0 » de la musique d’attente ?', { p0: trackToRemove.name }) : ''"
+            :confirm-label="t('Retirer')"
+            @update:open="(v) => { if (!v) trackToRemove = null; }"
+            @confirm="confirmRemove"
+        />
     </div>
 </template>

@@ -12,6 +12,8 @@ import {
     Search,
     SlidersHorizontal,
     Trash2,
+    TrendingDown,
+    TrendingUp,
     Upload,
     X,
 } from '@lucide/vue';
@@ -290,7 +292,9 @@ const cards = computed(() => {
                         <div class="flex items-end gap-2">
                             <p class="text-3xl font-semibold tracking-tight text-foreground">{{ card.value }}</p>
                             <span class="mb-1 inline-flex items-center gap-1 text-xs font-medium" :class="card.tone">
-                                <span>{{ card.up ? '↗' : '↘' }}</span>{{ card.delta }}
+                                <TrendingUp v-if="card.up" class="size-3.5 shrink-0" />
+                                <TrendingDown v-else class="size-3.5 shrink-0" />
+                                <span>{{ card.delta }}</span>
                             </span>
                         </div>
                     </div>
@@ -302,18 +306,20 @@ const cards = computed(() => {
         </div>
 
         <!-- Tabs -->
-        <div class="flex flex-wrap items-center gap-2 border-b pb-1">
-            <button
-                v-for="tab in tabs"
-                :key="tab.key"
-                class="relative inline-flex items-center gap-2 rounded-md px-3 py-2 text-sm font-medium transition-colors"
-                :class="activeTab === tab.key ? 'text-foreground' : 'text-muted-foreground hover:text-foreground'"
-                @click="setTab(tab.key)"
-            >
-                <span>{{ tab.label }}</span>
-                <span class="rounded-full px-1.5 py-0.5 text-[11px]" :class="activeTab === tab.key ? 'bg-primary/10 text-primary' : 'bg-muted text-muted-foreground'">{{ tab.count }}</span>
-                <span v-if="activeTab === tab.key" class="absolute inset-x-2 -bottom-[5px] h-0.5 rounded-full bg-primary" />
-            </button>
+        <div class="flex flex-wrap items-center">
+            <div class="inline-flex items-center gap-1 rounded-full border bg-muted/40 p-1">
+                <button
+                    v-for="tab in tabs"
+                    :key="tab.key"
+                    type="button"
+                    class="inline-flex items-center gap-2 rounded-full px-4 py-1.5 text-sm font-medium transition-colors"
+                    :class="activeTab === tab.key ? 'bg-primary text-primary-foreground shadow-sm' : 'text-muted-foreground hover:text-foreground'"
+                    @click="setTab(tab.key)"
+                >
+                    <span>{{ tab.label }}</span>
+                    <span class="rounded-full px-1.5 py-0.5 text-[11px]" :class="activeTab === tab.key ? 'bg-primary-foreground/20 text-primary-foreground' : 'bg-muted text-muted-foreground'">{{ tab.count }}</span>
+                </button>
+            </div>
         </div>
 
         <div v-if="props.importReport" class="rounded-md border bg-muted/30 p-3 text-sm">
@@ -369,7 +375,7 @@ const cards = computed(() => {
                 </div>
                 <Button variant="outline" @click="showImport = true"><Upload class="mr-2 size-4" />{{ t('Importer') }}</Button>
                 <Button variant="outline" as-child>
-                    <a :href="`/${slug}/crm/export?object=${object.slug}&search=${encodeURIComponent(search || '')}`"><Download class="mr-2 size-4" />{{ t('Exporter') }}</a>
+                    <a :href="`/${slug}/crm/export?object=${object.slug}&search=${encodeURIComponent(search || '')}`"><Download class="mr-2 size-4" />{{ t('Exporter CSV') }}</a>
                 </Button>
                 <Button v-if="canManage" @click="openCreateSheet">
                     <Plus class="mr-2 size-4" />{{ t('Nouveau') }} {{ object.singular_name }}
@@ -501,7 +507,7 @@ const cards = computed(() => {
         <div v-if="selectedIds.length > 0" class="pointer-events-none fixed inset-x-0 bottom-6 z-40 flex justify-center px-4">
             <div class="pointer-events-auto flex flex-wrap items-center gap-2 rounded-xl border bg-background/95 px-4 py-3 shadow-lg backdrop-blur">
                 <span class="mr-2 text-sm font-medium">{{ selectedIds.length }} {{ t('sélectionné(s)') }}</span>
-                <Button v-if="canManage" size="sm" variant="outline" @click="bulkDelete">
+                <Button v-if="canManage" size="sm" variant="destructive" @click="bulkDelete">
                     <Trash2 class="mr-2 size-4" />{{ t('Supprimer') }}
                 </Button>
                 <Button size="sm" variant="ghost" @click="selectedIds = []">{{ t('Annuler') }}</Button>

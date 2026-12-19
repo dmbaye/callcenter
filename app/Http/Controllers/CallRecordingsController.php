@@ -23,12 +23,20 @@ class CallRecordingsController extends Controller
         $disk = Storage::disk($recording->disk);
         abort_unless($disk->exists($recording->path), 404);
 
-        $name = 'appel-'.str_replace('.', '-', $recording->uniqueid).'.wav';
+        $extension = strtolower(pathinfo($recording->path, PATHINFO_EXTENSION) ?: 'wav');
+        $contentType = match ($extension) {
+            'mp3' => 'audio/mpeg',
+            'ogg', 'oga' => 'audio/ogg',
+            'm4a' => 'audio/mp4',
+            default => 'audio/wav',
+        };
+
+        $name = 'appel-'.str_replace('.', '-', $recording->uniqueid).'.'.$extension;
 
         return $request->boolean('download')
-            ? $disk->download($recording->path, $name, ['Content-Type' => 'audio/wav'])
+            ? $disk->download($recording->path, $name, ['Content-Type' => $contentType])
             : $disk->response($recording->path, $name, [
-                'Content-Type' => 'audio/wav',
+                'Content-Type' => $contentType,
                 'Cache-Control' => 'private, max-age=600',
             ]);
     }

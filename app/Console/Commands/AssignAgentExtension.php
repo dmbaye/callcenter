@@ -39,7 +39,10 @@ class AssignAgentExtension extends Command
 
         $option = $this->option('team');
         $team = $option
-            ? Team::query()->where('slug', $option)->orWhere('id', is_numeric($option) ? (int) $option : 0)->first()
+            ? Team::query()
+                ->where('slug', $option)
+                ->orWhere('id', is_numeric($option) ? (int) $option : 0)
+                ->first()
             : $user->currentTeam;
 
         if (! $team || ! $user->belongsToTeam($team)) {

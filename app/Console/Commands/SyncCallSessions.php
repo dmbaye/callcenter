@@ -18,8 +18,12 @@ class SyncCallSessions extends Command
 
     public function handle(CallSessionSync $sync): int
     {
-        $from = $this->option('from') ? Carbon::parse((string) $this->option('from'))->startOfDay() : now()->subDays(7)->startOfDay();
-        $to = $this->option('to') ? Carbon::parse((string) $this->option('to'))->endOfDay() : now()->endOfDay();
+        $from = $this->option('from')
+            ? Carbon::parse((string) $this->option('from'))->startOfDay()
+            : now()->subDays(7)->startOfDay();
+        $to = $this->option('to')
+            ? Carbon::parse((string) $this->option('to'))->endOfDay()
+            : now()->endOfDay();
 
         $teamId = $this->option('team');
         if ($teamId) {
