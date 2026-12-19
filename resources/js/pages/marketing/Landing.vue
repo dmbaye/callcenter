@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { Head, Link } from '@inertiajs/vue3';
-import { ArrowRight, Check, Sparkles } from '@lucide/vue';
+import { ArrowRight, Building2, Check, Server, Sparkles } from '@lucide/vue';
 import CampaignIllustration from '@/components/marketing/CampaignIllustration.vue';
 import CrmIllustration from '@/components/marketing/CrmIllustration.vue';
 import FeatureGrid from '@/components/marketing/FeatureGrid.vue';
@@ -187,8 +187,55 @@ const promises = [
         </div>
     </section>
 
-    <!-- Getting started -->
+    <!-- Deployment -->
     <section class="px-4 py-20 sm:px-6 lg:py-24">
+        <div class="mx-auto max-w-7xl">
+            <div class="grid gap-6 lg:grid-cols-2">
+                <div v-reveal class="rounded-2xl border bg-card p-8 sm:p-10">
+                    <div class="flex size-12 items-center justify-center rounded-xl bg-primary/10 text-primary">
+                        <Sparkles class="size-6" />
+                    </div>
+                    <p class="mt-6 text-sm font-semibold tracking-[0.18em] text-primary uppercase">Cloud</p>
+                    <h2 class="mt-3 text-3xl font-extrabold sm:text-4xl">Prêt à l'emploi, sans infrastructure.</h2>
+                    <p class="mt-4 text-lg leading-relaxed text-muted-foreground">
+                        Lancez votre centre d'appels en quelques minutes. Nous hébergeons la plateforme, la téléphonie et les mises à jour pour vous.
+                    </p>
+                    <ul class="mt-6 space-y-3 text-muted-foreground">
+                        <li class="flex items-start gap-2"><Check class="mt-0.5 size-4 shrink-0 text-positive" /><span>Mise en service rapide</span></li>
+                        <li class="flex items-start gap-2"><Check class="mt-0.5 size-4 shrink-0 text-positive" /><span>Mises à jour et maintenance incluses</span></li>
+                        <li class="flex items-start gap-2"><Check class="mt-0.5 size-4 shrink-0 text-positive" /><span>Idéal pour démarrer vite</span></li>
+                    </ul>
+                </div>
+
+                <div v-reveal="120" class="rounded-2xl border bg-card p-8 sm:p-10">
+                    <div class="flex size-12 items-center justify-center rounded-xl bg-primary/10 text-primary">
+                        <Server class="size-6" />
+                    </div>
+                    <p class="mt-6 text-sm font-semibold tracking-[0.18em] text-primary uppercase">On-premise</p>
+                    <h2 class="mt-3 text-3xl font-extrabold sm:text-4xl">Sur vos serveurs, sous votre contrôle.</h2>
+                    <p class="mt-4 text-lg leading-relaxed text-muted-foreground">
+                        Pour les entreprises qui veulent gérer leur propre infrastructure, nous proposons aussi une version on-premise, déployée dans votre environnement.
+                    </p>
+                    <ul class="mt-6 space-y-3 text-muted-foreground">
+                        <li class="flex items-start gap-2"><Check class="mt-0.5 size-4 shrink-0 text-positive" /><span>Déploiement sur votre infrastructure</span></li>
+                        <li class="flex items-start gap-2"><Check class="mt-0.5 size-4 shrink-0 text-positive" /><span>Maîtrise de vos données et de votre réseau</span></li>
+                        <li class="flex items-start gap-2"><Check class="mt-0.5 size-4 shrink-0 text-positive" /><span>Accompagnement pour l'installation et l'exploitation</span></li>
+                    </ul>
+                    <div class="mt-8">
+                        <Button as-child variant="outline">
+                            <Link href="/contact">
+                                <Building2 class="size-4" />
+                                Parler à l'équipe
+                            </Link>
+                        </Button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- Getting started -->
+    <section class="bg-[var(--mk-layer)] px-4 py-20 sm:px-6 lg:py-24">
         <div class="mx-auto max-w-7xl">
             <h2
                 v-reveal

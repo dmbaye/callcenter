@@ -414,7 +414,7 @@ onUnmounted(() => {
                                 <div class="truncate font-medium">{{ cb.name }}</div>
                                 <div class="text-xs text-muted-foreground">{{ cb.campaignName }} · {{ cb.nextAttemptAt ? formatDateTime(cb.nextAttemptAt) : '—' }}</div>
                             </div>
-                            <Button size="sm" :variant="cb.due ? 'default' : 'outline'" class="shrink-0 rounded-full" :disabled="!!current" :aria-label="`Appeler ${cb.name}`" @click="dial(cb.campaignId, cb.id)">
+                            <Button size="sm" :variant="cb.due ? 'default' : 'outline'" class="shrink-0 rounded-full" :disabled="!!current" :aria-label="t('Appeler :name', { name: cb.name })" @click="dial(cb.campaignId, cb.id)">
                                 <Phone class="size-4" />
                             </Button>
                         </div>

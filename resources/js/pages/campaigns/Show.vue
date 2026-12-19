@@ -752,13 +752,13 @@ const presenceVariant: Record<string, 'positive' | 'notice' | 'neutral'> = {
                         type="search"
                         :placeholder="t('Nom, téléphone, entreprise')"
                         class="max-w-xs"
-                        aria-label="Rechercher"
+                        :aria-label="t('Rechercher')"
                         @keyup.enter="filter()"
                     />
                     <select
                         v-model="status"
                         class="h-9 rounded-md border bg-background px-3 text-sm"
-                        aria-label="Statut"
+                        :aria-label="t('Statut')"
                         @change="filter()"
                     >
                         <option value="">{{ t('Tous les statuts') }}</option>
@@ -800,7 +800,7 @@ const presenceVariant: Record<string, 'positive' | 'notice' | 'neutral'> = {
                         <TableHeader>
                             <TableRow>
                                 <TableHead v-if="canManage" class="w-10">
-                                    <Checkbox :model-value="allContactsSelected" @update:model-value="(v: boolean | 'indeterminate') => toggleAllContacts(v === true)" aria-label="Tout sélectionner" />
+                                    <Checkbox :model-value="allContactsSelected" @update:model-value="(v: boolean | 'indeterminate') => toggleAllContacts(v === true)" :aria-label="t('Tout sélectionner')" />
                                 </TableHead>
                                 <TableHead>{{ t('Contact') }}</TableHead>
                                 <TableHead>{{ t('Téléphone') }}</TableHead>

@@ -458,3 +458,69 @@
 [2026-12-19 18:53:11] local.INFO: [SIP] Remote tracks: 1 {"team_id":1,"team":"mbayelab","user_id":2,"extension":"1001"} 
 [2026-12-19 18:53:36] local.INFO: [SIP] Session state: Terminated {"team_id":1,"team":"mbayelab","user_id":2,"extension":"1001"} 
 [2026-12-19 18:53:36] local.INFO: [SIP] Session terminated {"team_id":1,"team":"mbayelab","user_id":2,"extension":"1001"} 
+[2026-12-19 19:15:04] local.INFO: [SIP] Connecting to: ws://192.168.122.201:8088/ws {"team_id":1,"team":"mbayelab","user_id":2,"extension":"1001"} 
+[2026-12-19 19:15:04] local.INFO: [SIP] SIP URI: sip:r8xi6urwlq_1001@192.168.122.201 {"team_id":1,"team":"mbayelab","user_id":2,"extension":"1001"} 
+[2026-12-19 19:15:05] local.INFO: [SIP] REGISTER sent for r8xi6urwlq_1001 {"team_id":1,"team":"mbayelab","user_id":2,"extension":"1001"} 
+[2026-12-19 19:28:35] local.INFO: [SIP] Connecting to: ws://192.168.122.201:8088/ws {"team_id":1,"team":"mbayelab","user_id":2,"extension":"1001"} 
+[2026-12-19 19:28:35] local.INFO: [SIP] SIP URI: sip:r8xi6urwlq_1001@192.168.122.201 {"team_id":1,"team":"mbayelab","user_id":2,"extension":"1001"} 
+[2026-12-19 19:28:35] local.INFO: [SIP] REGISTER sent for r8xi6urwlq_1001 {"team_id":1,"team":"mbayelab","user_id":2,"extension":"1001"} 
+[2026-12-19 19:31:32] local.INFO: [SIP] Connecting to: ws://192.168.122.201:8088/ws {"team_id":1,"team":"mbayelab","user_id":2,"extension":"1001"} 
+[2026-12-19 19:31:32] local.INFO: [SIP] SIP URI: sip:r8xi6urwlq_1001@192.168.122.201 {"team_id":1,"team":"mbayelab","user_id":2,"extension":"1001"} 
+[2026-12-19 19:31:33] local.INFO: [SIP] REGISTER sent for r8xi6urwlq_1001 {"team_id":1,"team":"mbayelab","user_id":2,"extension":"1001"} 
+[2026-12-19 19:47:24] local.INFO: [SIP] Connecting to: ws://192.168.122.201:8088/ws {"team_id":1,"team":"mbayelab","user_id":2,"extension":"1001"} 
+[2026-12-19 19:47:24] local.INFO: [SIP] SIP URI: sip:r8xi6urwlq_1001@192.168.122.201 {"team_id":1,"team":"mbayelab","user_id":2,"extension":"1001"} 
+[2026-12-19 19:47:24] local.INFO: [SIP] REGISTER sent for r8xi6urwlq_1001 {"team_id":1,"team":"mbayelab","user_id":2,"extension":"1001"} 
+[2026-12-19 19:55:50] local.INFO: [SIP] Connecting to: ws://192.168.122.201:8088/ws {"team_id":1,"team":"mbayelab","user_id":2,"extension":"1001"} 
+[2026-12-19 19:55:50] local.INFO: [SIP] SIP URI: sip:r8xi6urwlq_1001@192.168.122.201 {"team_id":1,"team":"mbayelab","user_id":2,"extension":"1001"} 
+[2026-12-19 19:55:50] local.INFO: [SIP] REGISTER sent for r8xi6urwlq_1001 {"team_id":1,"team":"mbayelab","user_id":2,"extension":"1001"} 
+[2026-12-19 20:06:09] local.INFO: [SIP] Connecting to: ws://192.168.122.201:8088/ws {"team_id":1,"team":"mbayelab","user_id":2,"extension":"1001"} 
+[2026-12-19 20:06:09] local.INFO: [SIP] SIP URI: sip:r8xi6urwlq_1001@192.168.122.201 {"team_id":1,"team":"mbayelab","user_id":2,"extension":"1001"} 
+[2026-12-19 20:06:10] local.INFO: [SIP] REGISTER sent for r8xi6urwlq_1001 {"team_id":1,"team":"mbayelab","user_id":2,"extension":"1001"} 
+[2026-12-19 20:06:58] local.INFO: [SIP] Connecting to: ws://192.168.122.201:8088/ws {"team_id":1,"team":"mbayelab","user_id":2,"extension":"1001"} 
+[2026-12-19 20:06:59] local.INFO: [SIP] SIP URI: sip:r8xi6urwlq_1001@192.168.122.201 {"team_id":1,"team":"mbayelab","user_id":2,"extension":"1001"} 
+[2026-12-19 20:07:00] local.INFO: [SIP] REGISTER sent for r8xi6urwlq_1001 {"team_id":1,"team":"mbayelab","user_id":2,"extension":"1001"} 
+[2026-12-19 20:07:35] local.INFO: [SIP] Connecting to: ws://192.168.122.201:8088/ws {"team_id":1,"team":"mbayelab","user_id":2,"extension":"1001"} 
+[2026-12-19 20:07:35] local.INFO: [SIP] SIP URI: sip:r8xi6urwlq_1001@192.168.122.201 {"team_id":1,"team":"mbayelab","user_id":2,"extension":"1001"} 
+[2026-12-19 20:07:37] local.INFO: [SIP] REGISTER sent for r8xi6urwlq_1001 {"team_id":1,"team":"mbayelab","user_id":2,"extension":"1001"} 
+[2026-12-19 20:08:10] local.INFO: [SIP] Connecting to: ws://192.168.122.201:8088/ws {"team_id":1,"team":"mbayelab","user_id":2,"extension":"1001"} 
+[2026-12-19 20:08:10] local.INFO: [SIP] SIP URI: sip:r8xi6urwlq_1001@192.168.122.201 {"team_id":1,"team":"mbayelab","user_id":2,"extension":"1001"} 
+[2026-12-19 20:08:11] local.INFO: [SIP] REGISTER sent for r8xi6urwlq_1001 {"team_id":1,"team":"mbayelab","user_id":2,"extension":"1001"} 
+[2026-12-19 20:16:13] local.INFO: [SIP] Connecting to: ws://192.168.122.201:8088/ws {"team_id":1,"team":"mbayelab","user_id":2,"extension":"1001"} 
+[2026-12-19 20:16:13] local.INFO: [SIP] SIP URI: sip:r8xi6urwlq_1001@192.168.122.201 {"team_id":1,"team":"mbayelab","user_id":2,"extension":"1001"} 
+[2026-12-19 20:16:14] local.INFO: [SIP] REGISTER sent for r8xi6urwlq_1001 {"team_id":1,"team":"mbayelab","user_id":2,"extension":"1001"} 
+[2026-12-19 20:17:26] local.INFO: [SIP] Connecting to: ws://192.168.122.201:8088/ws {"team_id":1,"team":"mbayelab","user_id":2,"extension":"1001"} 
+[2026-12-19 20:17:26] local.INFO: [SIP] SIP URI: sip:r8xi6urwlq_1001@192.168.122.201 {"team_id":1,"team":"mbayelab","user_id":2,"extension":"1001"} 
+[2026-12-19 20:17:27] local.INFO: [SIP] REGISTER sent for r8xi6urwlq_1001 {"team_id":1,"team":"mbayelab","user_id":2,"extension":"1001"} 
+[2026-12-19 20:19:57] local.INFO: [SIP] Connecting to: ws://192.168.122.201:8088/ws {"team_id":1,"team":"mbayelab","user_id":2,"extension":"1001"} 
+[2026-12-19 20:19:58] local.INFO: [SIP] SIP URI: sip:r8xi6urwlq_1001@192.168.122.201 {"team_id":1,"team":"mbayelab","user_id":2,"extension":"1001"} 
+[2026-12-19 20:19:59] local.INFO: [SIP] Connecting to: ws://192.168.122.201:8088/ws {"team_id":1,"team":"mbayelab","user_id":2,"extension":"1001"} 
+[2026-12-19 20:19:59] local.INFO: [SIP] SIP URI: sip:r8xi6urwlq_1001@192.168.122.201 {"team_id":1,"team":"mbayelab","user_id":2,"extension":"1001"} 
+[2026-12-19 20:20:01] local.INFO: [SIP] REGISTER sent for r8xi6urwlq_1001 {"team_id":1,"team":"mbayelab","user_id":2,"extension":"1001"} 
+[2026-12-19 20:20:03] local.INFO: [SIP] REGISTER sent for r8xi6urwlq_1001 {"team_id":1,"team":"mbayelab","user_id":2,"extension":"1001"} 
+[2026-12-19 20:20:33] local.INFO: [SIP] Connecting to: ws://192.168.122.201:8088/ws {"team_id":1,"team":"mbayelab","user_id":2,"extension":"1001"} 
+[2026-12-19 20:20:34] local.INFO: [SIP] SIP URI: sip:r8xi6urwlq_1001@192.168.122.201 {"team_id":1,"team":"mbayelab","user_id":2,"extension":"1001"} 
+[2026-12-19 20:20:34] local.INFO: [SIP] REGISTER sent for r8xi6urwlq_1001 {"team_id":1,"team":"mbayelab","user_id":2,"extension":"1001"} 
+[2026-12-19 20:23:44] local.INFO: [SIP] Connecting to: ws://192.168.122.201:8088/ws {"team_id":1,"team":"mbayelab","user_id":2,"extension":"1001"} 
+[2026-12-19 20:23:44] local.INFO: [SIP] SIP URI: sip:r8xi6urwlq_1001@192.168.122.201 {"team_id":1,"team":"mbayelab","user_id":2,"extension":"1001"} 
+[2026-12-19 20:23:45] local.INFO: [SIP] Connecting to: ws://192.168.122.201:8088/ws {"team_id":1,"team":"mbayelab","user_id":2,"extension":"1001"} 
+[2026-12-19 20:23:45] local.INFO: [SIP] SIP URI: sip:r8xi6urwlq_1001@192.168.122.201 {"team_id":1,"team":"mbayelab","user_id":2,"extension":"1001"} 
+[2026-12-19 20:23:46] local.INFO: [SIP] REGISTER sent for r8xi6urwlq_1001 {"team_id":1,"team":"mbayelab","user_id":2,"extension":"1001"} 
+[2026-12-19 20:23:48] local.INFO: [SIP] REGISTER sent for r8xi6urwlq_1001 {"team_id":1,"team":"mbayelab","user_id":2,"extension":"1001"} 
+[2026-12-19 20:24:43] local.INFO: [SIP] Connecting to: ws://192.168.122.201:8088/ws {"team_id":1,"team":"mbayelab","user_id":2,"extension":"1001"} 
+[2026-12-19 20:24:43] local.INFO: [SIP] SIP URI: sip:r8xi6urwlq_1001@192.168.122.201 {"team_id":1,"team":"mbayelab","user_id":2,"extension":"1001"} 
+[2026-12-19 20:24:44] local.INFO: [SIP] REGISTER sent for r8xi6urwlq_1001 {"team_id":1,"team":"mbayelab","user_id":2,"extension":"1001"} 
+[2026-12-19 20:25:45] local.INFO: [SIP] Connecting to: ws://192.168.122.201:8088/ws {"team_id":1,"team":"mbayelab","user_id":2,"extension":"1001"} 
+[2026-12-19 20:25:46] local.INFO: [SIP] SIP URI: sip:r8xi6urwlq_1001@192.168.122.201 {"team_id":1,"team":"mbayelab","user_id":2,"extension":"1001"} 
+[2026-12-19 20:25:46] local.INFO: [SIP] Connecting to: ws://192.168.122.201:8088/ws {"team_id":1,"team":"mbayelab","user_id":2,"extension":"1001"} 
+[2026-12-19 20:25:46] local.INFO: [SIP] SIP URI: sip:r8xi6urwlq_1001@192.168.122.201 {"team_id":1,"team":"mbayelab","user_id":2,"extension":"1001"} 
+[2026-12-19 20:25:49] local.INFO: [SIP] REGISTER sent for r8xi6urwlq_1001 {"team_id":1,"team":"mbayelab","user_id":2,"extension":"1001"} 
+[2026-12-19 20:25:50] local.INFO: [SIP] REGISTER sent for r8xi6urwlq_1001 {"team_id":1,"team":"mbayelab","user_id":2,"extension":"1001"} 
+[2026-12-19 21:10:46] local.INFO: [SIP] Connecting to: ws://192.168.122.201:8088/ws {"team_id":1,"team":"mbayelab","user_id":2,"extension":"1001"} 
+[2026-12-19 21:10:46] local.INFO: [SIP] SIP URI: sip:r8xi6urwlq_1001@192.168.122.201 {"team_id":1,"team":"mbayelab","user_id":2,"extension":"1001"} 
+[2026-12-19 21:10:48] local.INFO: [SIP] REGISTER sent for r8xi6urwlq_1001 {"team_id":1,"team":"mbayelab","user_id":2,"extension":"1001"} 
+[2026-12-19 21:13:49] local.INFO: [SIP] Connecting to: ws://192.168.122.201:8088/ws {"team_id":1,"team":"mbayelab","user_id":2,"extension":"1001"} 
+[2026-12-19 21:13:50] local.INFO: [SIP] SIP URI: sip:r8xi6urwlq_1001@192.168.122.201 {"team_id":1,"team":"mbayelab","user_id":2,"extension":"1001"} 
+[2026-12-19 21:13:51] local.INFO: [SIP] REGISTER sent for r8xi6urwlq_1001 {"team_id":1,"team":"mbayelab","user_id":2,"extension":"1001"} 
+[2026-12-19 21:16:32] local.INFO: [SIP] Connecting to: ws://192.168.122.201:8088/ws {"team_id":1,"team":"mbayelab","user_id":2,"extension":"1001"} 
+[2026-12-19 21:16:33] local.INFO: [SIP] SIP URI: sip:r8xi6urwlq_1001@192.168.122.201 {"team_id":1,"team":"mbayelab","user_id":2,"extension":"1001"} 
+[2026-12-19 21:16:33] local.INFO: [SIP] REGISTER sent for r8xi6urwlq_1001 {"team_id":1,"team":"mbayelab","user_id":2,"extension":"1001"} 

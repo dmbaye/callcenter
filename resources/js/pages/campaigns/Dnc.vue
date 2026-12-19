@@ -174,7 +174,7 @@ function remove(row: DncRow) {
                             <Button
                                 variant="ghost"
                                 size="icon"
-                                :aria-label="`Retirer ${row.phone}`"
+                                :aria-label="t('Retirer :phone', { phone: row.phone })"
                                 @click="remove(row)"
                                 ><Trash2
                             /></Button>

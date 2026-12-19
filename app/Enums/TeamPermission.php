@@ -18,4 +18,10 @@ enum TeamPermission: string
     case ViewCrm = 'crm:view';
     case ManageCrmRecords = 'crm:records';
     case ConfigureCrm = 'crm:configure';
+
+    case ManageQaScorecards = 'qa:scorecards.manage';
+    case CreateQaEvaluations = 'qa:evaluations.create';
+    case ViewAllQaEvaluations = 'qa:evaluations.view_all';
+    case AcknowledgeQaEvaluation = 'qa:evaluations.acknowledge';
+    case DisputeQaEvaluation = 'qa:evaluations.dispute';
 }

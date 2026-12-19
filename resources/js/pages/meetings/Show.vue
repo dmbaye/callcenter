@@ -679,7 +679,7 @@ onBeforeUnmount(() => {
                               ? 'bg-notice-subtle text-notice-strong'
                               : 'bg-muted text-muted-foreground'
                     "
-                    :title="`Durée maximale de l’offre ${planName}`"
+                    :title="t('Durée maximale de l’offre :plan', { plan: planName })"
                 >
                     <Hourglass class="size-3" />
                     {{ t('Fin dans :p0', { p0: remainingLabel }) }}
@@ -721,7 +721,7 @@ onBeforeUnmount(() => {
                 <Button
                     :variant="panel === 'info' ? 'secondary' : 'ghost'"
                     size="icon-sm"
-                    title="Informations"
+                    :title="t('Informations')"
                     :aria-label="t('Informations sur la réunion')"
                     :aria-pressed="panel === 'info'"
                     @click="togglePanel('info')"

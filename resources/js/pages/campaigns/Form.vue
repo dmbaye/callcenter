@@ -167,14 +167,14 @@ const cancelUrl = computed(() =>
 </script>
 
 <template>
-    <Head :title="c ? `Modifier — ${c.name}` : t('Nouvelle campagne')" />
+    <Head :title="c ? t('Modifier — :name', { name: c.name }) : t('Nouvelle campagne')" />
 
     <form
         class="flex max-w-4xl flex-col gap-6 p-4 md:p-6"
         @submit.prevent="submit"
     >
         <Heading
-            :title="c ? `Modifier ${c.name}` : t('Nouvelle campagne')"
+            :title="c ? t('Modifier :name', { name: c.name }) : t('Nouvelle campagne')"
             :description="
                 t(
                     'Les réglages sont modifiables à tout moment, même pendant la campagne.',
@@ -537,7 +537,7 @@ const cancelUrl = computed(() =>
                     <Input
                         v-model="d.label"
                         :placeholder="t('Libellé')"
-                        :aria-label="`Libellé ${i + 1}`"
+                        :aria-label="t('Libellé :n', { n: i + 1 })"
                         required
                     />
                     <select
@@ -558,7 +558,7 @@ const cancelUrl = computed(() =>
                         v-model.number="d.retry_minutes"
                         type="number"
                         min="1"
-                        placeholder="minutes"
+                        :placeholder="t('minutes')"
                         :aria-label="`Délai ${i + 1}`"
                     />
                     <span v-else />

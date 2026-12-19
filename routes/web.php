@@ -28,6 +28,10 @@ use App\Http\Controllers\NotificationsController;
 use App\Http\Controllers\Onboarding\OnboardingController;
 use App\Http\Controllers\Onboarding\TourController;
 use App\Http\Controllers\PauseController;
+use App\Http\Controllers\Qa\QaAudioController;
+use App\Http\Controllers\Qa\QaEvaluationController;
+use App\Http\Controllers\Qa\QaNotificationController;
+use App\Http\Controllers\Qa\QaScorecardController;
 use App\Http\Controllers\Reports\AdvancedReportController;
 use App\Http\Controllers\Reports\AgentReportController;
 use App\Http\Controllers\Reports\CallReportController;
@@ -112,6 +116,25 @@ Route::prefix('{current_team}')->where(['current_team' => '(?!settings(?:/|$)|ad
         Route::post('reports/schedules', [ReportScheduleController::class, 'store'])->name('reports.schedules.store');
         Route::put('reports/schedules/{schedule}', [ReportScheduleController::class, 'update'])->name('reports.schedules.update');
         Route::delete('reports/schedules/{schedule}', [ReportScheduleController::class, 'destroy'])->name('reports.schedules.destroy');
+
+        Route::prefix('qa')->name('qa.')->group(function (): void {
+            Route::get('scorecards', [QaScorecardController::class, 'index'])->name('scorecards.index');
+            Route::post('scorecards', [QaScorecardController::class, 'store'])->name('scorecards.store');
+            Route::put('scorecards/{scorecard}', [QaScorecardController::class, 'update'])->name('scorecards.update');
+            Route::post('scorecards/{scorecard}/clone', [QaScorecardController::class, 'clone'])->name('scorecards.clone');
+
+            Route::get('evaluations', [QaEvaluationController::class, 'index'])->name('evaluations.index');
+            Route::post('evaluations', [QaEvaluationController::class, 'store'])->name('evaluations.store');
+            Route::get('evaluations/{evaluation}', [QaEvaluationController::class, 'show'])->name('evaluations.show');
+            Route::put('evaluations/{evaluation}', [QaEvaluationController::class, 'update'])->name('evaluations.update');
+            Route::post('evaluations/{evaluation}/acknowledge', [QaEvaluationController::class, 'acknowledge'])->name('evaluations.acknowledge');
+            Route::post('evaluations/{evaluation}/dispute', [QaEvaluationController::class, 'dispute'])->name('evaluations.dispute');
+
+            Route::get('evaluations/{evaluation}/audio', [QaAudioController::class, 'show'])->name('audio.show');
+
+            Route::post('notifications/{id}/read', [QaNotificationController::class, 'read'])->name('notifications.read');
+            Route::post('notifications/read-all', [QaNotificationController::class, 'readAll'])->name('notifications.read-all');
+        });
 
         Route::post('crm/module', [CrmObjectsController::class, 'toggleModule'])->name('crm.module.toggle');
 

@@ -2,11 +2,13 @@
 import { Head, Link } from '@inertiajs/vue3';
 import {
     ArrowRight,
+    Building2,
     CalendarClock,
     Check,
     Minus,
     PhoneOutgoing,
     RefreshCw,
+    Server,
     Shield,
     Video,
 } from '@lucide/vue';
@@ -483,6 +485,29 @@ const billingNotes = [
                     >Parlons-en</Link
                 >.
             </p>
+
+            <div v-reveal class="mt-10 rounded-2xl border bg-[var(--mk-layer)] p-6 sm:p-8">
+                <div class="flex flex-col gap-5 sm:flex-row sm:items-start sm:justify-between">
+                    <div class="flex gap-4">
+                        <div class="flex size-11 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary">
+                            <Server class="size-5" />
+                        </div>
+                        <div>
+                            <p class="text-sm font-semibold tracking-[0.18em] text-primary uppercase">Entreprise</p>
+                            <h3 class="mt-2 text-xl font-extrabold">Version on-premise disponible</h3>
+                            <p class="mt-2 max-w-2xl text-muted-foreground">
+                                Vous souhaitez gérer votre propre infrastructure ? Nous proposons aussi une version on-premise pour les entreprises qui veulent héberger Callcenter sur leurs serveurs.
+                            </p>
+                        </div>
+                    </div>
+                    <Button as-child variant="outline" class="shrink-0">
+                        <Link href="/contact">
+                            <Building2 class="size-4" />
+                            Demander une offre
+                        </Link>
+                    </Button>
+                </div>
+            </div>
         </div>
     </section>
 </template>

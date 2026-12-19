@@ -2,10 +2,18 @@
 
 namespace App\Providers;
 
+use App\Events\EvaluationFailed;
+use App\Listeners\SendQaEvaluationFailedNotifications;
+use App\Models\QaEvaluation;
+use App\Models\QaScorecard;
+use App\Policies\QaEvaluationPolicy;
+use App\Policies\QaScorecardPolicy;
 use Carbon\CarbonImmutable;
 use Illuminate\Foundation\DevCommands;
 use Illuminate\Support\Facades\Date;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Event;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\ServiceProvider;
 use Illuminate\Validation\Rules\Password;
 
@@ -26,6 +34,11 @@ class AppServiceProvider extends ServiceProvider
     {
         $this->configureDefaults();
         $this->registerDevProcesses();
+
+        Event::listen(EvaluationFailed::class, SendQaEvaluationFailedNotifications::class);
+
+        Gate::policy(QaEvaluation::class, QaEvaluationPolicy::class);
+        Gate::policy(QaScorecard::class, QaScorecardPolicy::class);
     }
 
     /**

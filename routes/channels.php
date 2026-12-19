@@ -1,5 +1,6 @@
 <?php
 
+use App\Enums\TeamPermission;
 use App\Models\Meeting;
 use App\Models\Team;
 use App\Models\User;
@@ -28,4 +29,14 @@ Broadcast::channel('meeting.{uuid}', function (User $user, string $uuid): bool {
     $meeting = Meeting::query()->where('uuid', $uuid)->first();
 
     return $meeting !== null && $user->belongsToTeam($meeting->team);
+});
+
+// QA coaching notifications: only the agent on that team.
+Broadcast::channel('teams.{teamId}.agents.{agentId}.qa', function (User $user, int $teamId, int $agentId): bool {
+    $team = Team::find($teamId);
+
+    return $team !== null
+        && $user->id === $agentId
+        && $user->belongsToTeam($team)
+        && $user->hasTeamPermission($team, TeamPermission::AcknowledgeQaEvaluation);
 });

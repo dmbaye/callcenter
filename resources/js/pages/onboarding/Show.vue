@@ -165,7 +165,7 @@ const doneCount = computed(
 </script>
 
 <template>
-    <Head title="Bienvenue" />
+    <Head :title="t('Bienvenue')" />
 
     <div class="pt-4 sm:pt-8">
         <div class="mb-8 space-y-2">

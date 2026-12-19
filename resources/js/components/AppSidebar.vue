@@ -3,6 +3,7 @@ import { computed, onBeforeUnmount } from 'vue';
 import { Link, router, usePage } from '@inertiajs/vue3';
 import {
     Activity,
+    BadgeCheck,
     CalendarDays,
     ChartColumn,
     ClipboardList,
@@ -133,6 +134,9 @@ const groups = computed<NavGroup[]>(() => {
     ];
     if (isCallCenter.value) {
         comm.push({ title: t('Campagnes'), href: campaignsUrl.value, icon: Megaphone as any, tour: 'nav-campaigns' });
+    }
+    if (isCallCenter.value) {
+        comm.push({ title: t('QA'), href: `/${team.slug}/qa/evaluations`, icon: BadgeCheck as any, tour: 'nav-qa' });
     }
     comm.push({ title: t('Réunions'), href: meetings(team.slug).url, icon: Video as any, tour: 'nav-meetings' });
     result.push({ label: t('COMMUNICATION'), items: comm });

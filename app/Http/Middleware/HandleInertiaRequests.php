@@ -69,7 +69,43 @@ class HandleInertiaRequests extends Middleware
             ],
             'billing' => fn () => $user?->currentTeam ? $this->billing($user->currentTeam) : null,
             'unreadNotifications' => fn () => $user?->unreadNotifications()->count() ?? 0,
+            'qaNotifications' => fn () => $this->qaNotifications($request),
             'presenceHeartbeat' => (int) config('asterisk.presence.heartbeat_interval', 60),
+        ];
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function qaNotifications(Request $request): array
+    {
+        $user = $request->user();
+        $team = $user?->currentTeam;
+
+        if ($user === null || $team === null) {
+            return ['unread' => 0, 'recent' => []];
+        }
+
+        $query = $user->notifications()
+            ->whereRaw("(data::jsonb)->>'kind' = ?", ['qa_evaluation_failed'])
+            ->whereRaw("(data::jsonb)->>'team_id' = ?", [(string) $team->id]);
+
+        $recent = (clone $query)
+            ->latest()
+            ->limit(5)
+            ->get()
+            ->map(fn ($notification) => [
+                'id' => $notification->id,
+                'read_at' => $notification->read_at?->toIso8601String(),
+                'data' => $notification->data,
+                'created_at' => $notification->created_at?->toIso8601String(),
+            ])
+            ->values()
+            ->all();
+
+        return [
+            'unread' => (clone $query)->whereNull('read_at')->count(),
+            'recent' => $recent,
         ];
     }
 

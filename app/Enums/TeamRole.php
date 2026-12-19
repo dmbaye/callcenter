@@ -44,18 +44,30 @@ enum TeamRole: string
                 TeamPermission::ViewCrm,
                 TeamPermission::ManageCrmRecords,
                 TeamPermission::ConfigureCrm,
+                TeamPermission::ManageQaScorecards,
+                TeamPermission::CreateQaEvaluations,
+                TeamPermission::ViewAllQaEvaluations,
+                TeamPermission::AcknowledgeQaEvaluation,
+                TeamPermission::DisputeQaEvaluation,
             ],
             self::Supervisor => [
                 TeamPermission::MonitorAgents,
                 TeamPermission::ViewCrm,
                 TeamPermission::ManageCrmRecords,
                 TeamPermission::ConfigureCrm,
+                TeamPermission::ManageQaScorecards,
+                TeamPermission::CreateQaEvaluations,
+                TeamPermission::ViewAllQaEvaluations,
+                TeamPermission::AcknowledgeQaEvaluation,
+                TeamPermission::DisputeQaEvaluation,
             ],
             // Workforce only (see managesWorkforce): no live monitoring, no campaigns.
             self::Planner => [],
             self::Member => [
                 TeamPermission::ViewCrm,
                 TeamPermission::ManageCrmRecords,
+                TeamPermission::AcknowledgeQaEvaluation,
+                TeamPermission::DisputeQaEvaluation,
             ],
         };
     }
