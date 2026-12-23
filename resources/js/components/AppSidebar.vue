@@ -11,6 +11,7 @@ import {
     LayoutGrid,
     LifeBuoy,
     Megaphone,
+    MessageSquare,
     ServerCog,
     Timeline,
     Video,
@@ -53,6 +54,13 @@ const page = usePage();
 const { isCallCenter } = useTeamMode();
 const { isMobile, setOpenMobile } = useSidebar();
 const { isCurrentUrl } = useCurrentUrl();
+
+const messagingUnread = computed(() => {
+    const value = (page.props.messaging as { unread?: number } | undefined)?.unread;
+    return typeof value === 'number' && value > 0 ? value : null;
+});
+
+const canViewMessaging = computed(() => Boolean((page.props.can as { viewMessaging?: boolean } | undefined)?.viewMessaging));
 
 
 
@@ -128,10 +136,14 @@ const groups = computed<NavGroup[]>(() => {
         ],
     });
 
-    const comm: NavEntry[] = [
+    const comm: NavEntry[] = [];
+    if (canViewMessaging.value) {
+        comm.push({ title: t('Inbox'), href: `/${team.slug}/messaging/inbox`, icon: MessageSquare as any, tour: 'nav-inbox', badge: messagingUnread.value });
+    }
+    comm.push(
         { title: t('Historique'), href: calls(team.slug).url, icon: Timeline as any, tour: 'nav-calls' },
         { title: t('Rapports'), href: `/${team.slug}/reports/calls`, icon: ChartColumn as any, tour: 'nav-reports' },
-    ];
+    );
     if (isCallCenter.value) {
         comm.push({ title: t('Campagnes'), href: campaignsUrl.value, icon: Megaphone as any, tour: 'nav-campaigns' });
     }

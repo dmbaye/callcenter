@@ -24,4 +24,7 @@ enum TeamPermission: string
     case ViewAllQaEvaluations = 'qa:evaluations.view_all';
     case AcknowledgeQaEvaluation = 'qa:evaluations.acknowledge';
     case DisputeQaEvaluation = 'qa:evaluations.dispute';
+
+    case ViewMessaging = 'messaging:view';
+    case ManageMessaging = 'messaging:manage';
 }

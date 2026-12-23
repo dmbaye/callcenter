@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, ref, onMounted, onUnmounted, watch } from 'vue';
-import { usePage } from '@inertiajs/vue3';
+import { router, usePage } from '@inertiajs/vue3';
+import { getEcho } from '@/lib/echo';
 
 import { useAgentQueue } from '@/composables/useAgentQueue';
 import { useWebRTC } from '@/composables/useWebRTC';
@@ -28,6 +29,16 @@ const page = usePage();
  * remote audio continues working when the user navigates to another page.
  */
 const remoteAudio = ref<HTMLAudioElement | null>(null);
+const lastMessagingUnread = ref<number | null>(null);
+const chatSound: HTMLAudioElement | null =
+    typeof window !== 'undefined' ? new Audio('/sounds/chat.mp3') : null;
+let lastChatSoundAt = 0;
+let messagingChannelName: string | null = null;
+
+if (chatSound) {
+    chatSound.preload = 'auto';
+    chatSound.volume = 0.8;
+}
 
 /**
  * Global incoming-call ringtone.
@@ -51,6 +62,71 @@ if (typeof window !== 'undefined') {
         }
     });
 }
+
+function playChatSound() {
+    const now = Date.now();
+    if (now - lastChatSoundAt < 1000) return;
+    lastChatSoundAt = now;
+
+    try {
+        if (chatSound) {
+            chatSound.currentTime = 0;
+            void chatSound.play();
+        }
+    } catch {
+        // Ignore autoplay/availability errors.
+    }
+}
+
+watch(
+    () => ((page.props.messaging as { unread?: number } | undefined)?.unread ?? 0),
+    (unread) => {
+        if (lastMessagingUnread.value === null) {
+            lastMessagingUnread.value = unread;
+            return;
+        }
+
+        if (unread > lastMessagingUnread.value) {
+            playChatSound();
+        }
+
+        lastMessagingUnread.value = unread;
+    },
+    { immediate: true },
+);
+
+function subscribeMessagingChannel() {
+    const echo = getEcho();
+    const teamId = (page.props.currentTeam as { id?: number } | null | undefined)?.id;
+    if (!echo || !teamId) return;
+
+    const name = `team.${teamId}.inbox`;
+    if (messagingChannelName === name) return;
+
+    if (messagingChannelName) {
+        echo.leave(messagingChannelName);
+    }
+
+    messagingChannelName = name;
+    echo.private(name).listen('.messaging.message.received', () => {
+        router.reload({ only: ['messaging'] });
+    });
+}
+
+function unsubscribeMessagingChannel() {
+    const echo = getEcho();
+    if (!echo || !messagingChannelName) return;
+    echo.leave(messagingChannelName);
+    messagingChannelName = null;
+}
+
+watch(
+    () => (page.props.currentTeam as { id?: number } | null | undefined)?.id,
+    () => {
+        subscribeMessagingChannel();
+    },
+    { immediate: true },
+);
 
 /**
  * Attach the WebRTC remote stream to the global audio element.
@@ -203,11 +279,13 @@ onMounted(() => {
     window.addEventListener('pagehide', onPageHide);
     window.addEventListener('beforeunload', onBeforeUnload);
     window.setTimeout(startTourIfNew, 900);
+    subscribeMessagingChannel();
 });
 
 onUnmounted(() => {
     window.removeEventListener('pagehide', onPageHide);
     window.removeEventListener('beforeunload', onBeforeUnload);
+    unsubscribeMessagingChannel();
     leaveQueues();
     disconnect();
 });

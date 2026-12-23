@@ -7,7 +7,7 @@ use App\Models\Team;
 use App\Models\User;
 use App\Services\TeamAgents;
 use App\Services\Telephony\CallStats;
-use Carbon\Carbon;
+use Carbon\CarbonInterface;
 use Illuminate\Support\Collection;
 
 class CallSessionSync
@@ -20,7 +20,7 @@ class CallSessionSync
     /**
      * @return array{teams:int,sessions:int}
      */
-    public function syncAll(Carbon $from, Carbon $to): array
+    public function syncAll(CarbonInterface $from, CarbonInterface $to): array
     {
         $sessions = 0;
         $teams = 0;
@@ -35,7 +35,7 @@ class CallSessionSync
         return ['teams' => $teams, 'sessions' => $sessions];
     }
 
-    public function syncTeam(Team $team, Carbon $from, Carbon $to): int
+    public function syncTeam(Team $team, CarbonInterface $from, CarbonInterface $to): int
     {
         $legs = $this->callStats->legs($team, $from, $to);
         $agentIds = $this->agentUserIdsByExtension($team);

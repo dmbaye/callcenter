@@ -6,6 +6,8 @@ use App\Http\Controllers\Asterisk\AsteriskWebhookController;
 use App\Http\Controllers\Billing\CinetPayWebhookController;
 use App\Http\Controllers\Billing\PayDunyaWebhookController;
 use App\Http\Controllers\LiveKitWebhookController;
+use App\Http\Controllers\Webhooks\MetaMessagingWebhookController;
+use App\Http\Controllers\Webhooks\WhatsAppMessagingWebhookController;
 use Illuminate\Support\Facades\Route;
 
 // Mounted under /webhooks without the web middleware group (no session, no CSRF):
@@ -33,3 +35,13 @@ Route::match(['get', 'post'], 'cinetpay', CinetPayWebhookController::class)->nam
 
 // LiveKit room/participant/egress events (Authorization JWT signed with the API secret).
 Route::post('livekit', LiveKitWebhookController::class)->name('webhooks.livekit');
+
+// Meta (Facebook/Instagram) messaging webhooks (GET verify challenge, POST signed events).
+Route::match(['get', 'post'], 'messaging/meta', MetaMessagingWebhookController::class)
+    ->middleware('throttle:300,1')
+    ->name('webhooks.messaging.meta');
+
+// WhatsApp Cloud API webhooks (GET verify challenge, POST signed events).
+Route::match(['get', 'post'], 'messaging/whatsapp', WhatsAppMessagingWebhookController::class)
+    ->middleware('throttle:300,1')
+    ->name('webhooks.messaging.whatsapp');

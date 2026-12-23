@@ -35,6 +35,14 @@ class LegalController extends Controller
         ]);
     }
 
+    public function terms(): Response
+    {
+        return Inertia::render('marketing/legal/Terms', [
+            'legal' => $this->legal(),
+            'plans' => $this->plans(),
+        ]);
+    }
+
     /** @return array<string, mixed> */
     private function legal(): array
     {

@@ -3,6 +3,7 @@
 namespace App\Http\Middleware;
 
 use App\Data\Plan;
+use App\Enums\TeamPermission;
 use App\Models\Team;
 use Illuminate\Http\Request;
 use Inertia\Middleware;
@@ -71,6 +72,8 @@ class HandleInertiaRequests extends Middleware
             'billing' => fn () => $user?->currentTeam ? $this->billing($user->currentTeam) : null,
             'unreadNotifications' => fn () => $user?->unreadNotifications()->count() ?? 0,
             'qaNotifications' => fn () => $this->qaNotifications($request),
+            'messaging' => fn () => $this->messaging($request),
+            'can' => fn () => $this->can($request),
             'presenceHeartbeat' => (int) config('asterisk.presence.heartbeat_interval', 60),
         ];
     }
@@ -107,6 +110,46 @@ class HandleInertiaRequests extends Middleware
         return [
             'unread' => (clone $query)->whereNull('read_at')->count(),
             'recent' => $recent,
+        ];
+    }
+
+    /**
+     * @return array{unread:int}
+     */
+    private function messaging(Request $request): array
+    {
+        $user = $request->user();
+        $team = $user?->currentTeam;
+
+        if ($user === null || $team === null) {
+            return ['unread' => 0];
+        }
+
+        $query = $team->messagingConversations();
+        if (! $user->hasTeamPermission($team, TeamPermission::ManageMessaging)) {
+            $query->where('assigned_to_user_id', $user->id);
+        }
+
+        return [
+            'unread' => (int) $query->sum('unread_count'),
+        ];
+    }
+
+    /**
+     * @return array<string, bool>
+     */
+    private function can(Request $request): array
+    {
+        $user = $request->user();
+        $team = $user?->currentTeam;
+
+        if ($user === null || $team === null) {
+            return [];
+        }
+
+        return [
+            'viewMessaging' => $user->hasTeamPermission($team, TeamPermission::ViewMessaging),
+            'manageMessaging' => $user->hasTeamPermission($team, TeamPermission::ManageMessaging),
         ];
     }
 

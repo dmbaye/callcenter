@@ -7,7 +7,7 @@ use App\Models\Team;
 use App\Models\User;
 use App\Services\Asterisk\AsteriskQueueMembers;
 use App\Services\TeamAgents;
-use Carbon\Carbon;
+use Carbon\CarbonInterface;
 use Throwable;
 
 class QueueEventSync
@@ -20,7 +20,7 @@ class QueueEventSync
     /**
      * @return array{teams:int,events:int}
      */
-    public function syncAll(Carbon $from, Carbon $to): array
+    public function syncAll(CarbonInterface $from, CarbonInterface $to): array
     {
         $events = 0;
         $teams = 0;
@@ -35,7 +35,7 @@ class QueueEventSync
         return ['teams' => $teams, 'events' => $events];
     }
 
-    public function syncTeam(Team $team, Carbon $from, Carbon $to): int
+    public function syncTeam(Team $team, CarbonInterface $from, CarbonInterface $to): int
     {
         $queueNames = $team->callQueues()->pluck('asterisk_name')->filter()->values()->all();
         if ($queueNames === []) {

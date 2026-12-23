@@ -24,6 +24,9 @@ use App\Http\Controllers\HelpController;
 use App\Http\Controllers\Marketing\ContactController;
 use App\Http\Controllers\Marketing\LegalController;
 use App\Http\Controllers\MeetingsController;
+use App\Http\Controllers\Messaging\MessagingChannelController;
+use App\Http\Controllers\Messaging\MessagingConversationController;
+use App\Http\Controllers\Messaging\MetaOAuthController;
 use App\Http\Controllers\NotificationsController;
 use App\Http\Controllers\Onboarding\OnboardingController;
 use App\Http\Controllers\Onboarding\TourController;
@@ -73,6 +76,7 @@ Route::get('solutions/{industry}', fn (string $industry) => Inertia::render('mar
 Route::get('confidentialite', [LegalController::class, 'privacy'])->name('legal.privacy');
 Route::get('mentions-legales', [LegalController::class, 'notice'])->name('legal.notice');
 Route::get('confiance', [LegalController::class, 'trust'])->name('legal.trust');
+Route::get('conditions-utilisation', [LegalController::class, 'terms'])->name('legal.terms');
 Route::post('contact', [ContactController::class, 'store'])->middleware('throttle:5,1')->name('contact.store');
 
 // The payment provider sends the customer back here, sometimes with a cross-site POST that
@@ -217,6 +221,22 @@ Route::prefix('{current_team}')->where(['current_team' => '(?!settings(?:/|$)|ad
         Route::post('telephony/reconnect', [TelephonyController::class, 'reconnect'])->middleware('throttle:10,1')->name('telephony.reconnect');
         Route::post('telephony/sip-log', [TelephonyController::class, 'sipLog'])->middleware('throttle:60,1')->name('telephony.sip-log');
 
+        Route::prefix('messaging')->name('messaging.')->group(function () {
+            Route::get('inbox', [MessagingConversationController::class, 'index'])->name('inbox');
+            Route::patch('conversations/{conversation}', [MessagingConversationController::class, 'update'])->name('conversations.update');
+            Route::post('conversations/{conversation}/reply', [MessagingConversationController::class, 'reply'])->name('conversations.reply');
+            Route::patch('conversations/{conversation}/messages/{message}', [MessagingConversationController::class, 'updateMessage'])->name('conversations.messages.update');
+            Route::delete('conversations/{conversation}/messages/{message}', [MessagingConversationController::class, 'destroyMessage'])->name('conversations.messages.destroy');
+            Route::get('conversations/{conversation}/details', [MessagingConversationController::class, 'details'])->name('conversations.details');
+            Route::get('channels', [MessagingChannelController::class, 'index'])->name('channels.index');
+            Route::post('channels', [MessagingChannelController::class, 'store'])->name('channels.store');
+            Route::delete('channels/{channel}', [MessagingChannelController::class, 'destroy'])->name('channels.destroy');
+            Route::get('channels/meta/redirect', [MetaOAuthController::class, 'redirect'])->name('meta.redirect');
+            Route::get('channels/meta/select', [MetaOAuthController::class, 'select'])->name('meta.select');
+            Route::post('channels/meta/connect', [MetaOAuthController::class, 'connect'])->name('meta.connect');
+            Route::post('channels/meta/connect-whatsapp', [MetaOAuthController::class, 'connectWhatsApp'])->name('meta.connect-whatsapp');
+        });
+
         Route::middleware(EnsureCallCenterMode::class)->group(function () {
             // Outbound campaigns
             Route::get('campaigns', [CampaignsController::class, 'index'])->name('campaigns.index');
@@ -308,6 +328,8 @@ Route::prefix('{current_team}')->where(['current_team' => '(?!settings(?:/|$)|ad
     });
 
 Route::middleware(['auth', 'verified'])->group(function () {
+    Route::get('messaging/meta/callback', [MetaOAuthController::class, 'callback'])->name('messaging.meta.callback');
+
     // Help center: how to use the app, by role.
     Route::get('help', [HelpController::class, 'index'])->name('help.index');
     Route::get('help/{article}', [HelpController::class, 'show'])->where('article', '[a-z0-9-]+')->name('help.show');

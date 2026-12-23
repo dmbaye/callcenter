@@ -242,6 +242,16 @@ class Team extends Model
         return $this->hasMany(Campaign::class);
     }
 
+    public function messagingChannels(): HasMany
+    {
+        return $this->hasMany(MessagingChannel::class);
+    }
+
+    public function messagingConversations(): HasMany
+    {
+        return $this->hasMany(MessagingConversation::class);
+    }
+
     public function dncNumbers(): HasMany
     {
         return $this->hasMany(DncNumber::class);

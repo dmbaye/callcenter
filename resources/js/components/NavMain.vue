@@ -12,8 +12,10 @@ import {
 import { useCurrentUrl } from '@/composables/useCurrentUrl';
 import type { NavItem } from '@/types';
 
+type NavItemWithBadge = NavItem & { badge?: string | number | null };
+
 defineProps<{
-    items: NavItem[];
+    items: NavItemWithBadge[];
 }>();
 
 const { isCurrentUrl } = useCurrentUrl();
@@ -43,7 +45,13 @@ function closeOnMobile(): void {
                         @click="closeOnMobile"
                     >
                         <component :is="item.icon" />
-                        <span>{{ item.title }}</span>
+                        <span class="flex-1">{{ item.title }}</span>
+                        <span
+                            v-if="item.badge !== null && item.badge !== undefined && item.badge !== ''"
+                            class="ml-auto inline-flex min-w-5 items-center justify-center rounded-full bg-primary px-1.5 py-0.5 text-[10px] font-medium leading-none text-primary-foreground"
+                        >
+                            {{ item.badge }}
+                        </span>
                     </Link>
                 </SidebarMenuButton>
             </SidebarMenuItem>

@@ -40,3 +40,10 @@ Broadcast::channel('teams.{teamId}.agents.{agentId}.qa', function (User $user, i
         && $user->belongsToTeam($team)
         && $user->hasTeamPermission($team, TeamPermission::AcknowledgeQaEvaluation);
 });
+
+// Messaging inbox updates: any member of the team.
+Broadcast::channel('team.{teamId}.inbox', function (User $user, int $teamId): bool {
+    $team = Team::find($teamId);
+
+    return $team !== null && $user->belongsToTeam($team);
+});

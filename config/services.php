@@ -35,4 +35,17 @@ return [
         ],
     ],
 
+    'meta' => [
+        'app_id' => env('META_APP_ID'),
+        'app_secret' => env('META_APP_SECRET'),
+        'webhook_verify_token' => env('META_WEBHOOK_VERIFY_TOKEN'),
+        'graph_version' => env('META_GRAPH_VERSION', 'v23.0'),
+        'oauth_scopes' => env('META_OAUTH_SCOPES', 'pages_show_list,pages_messaging,pages_manage_metadata,business_management'),
+    ],
+
+    'whatsapp' => [
+        'app_secret' => env('WHATSAPP_APP_SECRET', env('META_APP_SECRET')),
+        'webhook_verify_token' => env('WHATSAPP_WEBHOOK_VERIFY_TOKEN', env('META_WEBHOOK_VERIFY_TOKEN')),
+        'graph_version' => env('WHATSAPP_GRAPH_VERSION', env('META_GRAPH_VERSION', 'v23.0')),
+    ],
 ];
