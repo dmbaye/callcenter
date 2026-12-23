@@ -3,36 +3,27 @@
 namespace App\Http\Controllers;
 
 use App\Enums\TeamPermission;
+use App\Http\Requests\CallHistoryFilterRequest;
 use App\Models\CallOutcome;
 use App\Models\CampaignAttempt;
 use App\Models\QueueHour;
 use App\Models\Team;
 use App\Models\User;
-use App\Services\AsteriskQueueMembers;
-use App\Services\CallRecordings;
-use App\Services\CallStats;
+use App\Services\Asterisk\AsteriskQueueMembers;
 use App\Services\PlanLimits;
 use App\Services\TeamAgents;
+use App\Services\Telephony\CallRecordings;
+use App\Services\Telephony\CallStats;
 use Carbon\Carbon;
-use Illuminate\Http\Request;
 use Inertia\Inertia;
 use Inertia\Response;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class CallsController extends Controller
 {
-    public function index(Request $request, Team $currentTeam, AsteriskQueueMembers $members, TeamAgents $teamAgents, PlanLimits $limits, CallRecordings $recordings): Response
+    public function index(CallHistoryFilterRequest $request, Team $currentTeam, AsteriskQueueMembers $members, TeamAgents $teamAgents, PlanLimits $limits, CallRecordings $recordings): Response
     {
-        $filters = $request->validate([
-            'search' => ['nullable', 'string', 'max:50'],
-            'status' => ['nullable', 'in:ANSWERED,NO ANSWER,BUSY,FAILED,CONGESTION,SYSTEM'],
-            'direction' => ['nullable', 'in:incoming,outgoing,internal'],
-            'hours' => ['nullable', 'in:open,off'],
-            'from' => ['nullable', 'date'],
-            'to' => ['nullable', 'date'],
-            'agent' => ['nullable', 'string', 'max:20'],
-            'per_page' => ['nullable', 'integer', 'in:10,15,25,50'],
-        ]);
+        $filters = $request->filters();
 
         $user = $request->user();
         $team = $currentTeam;
@@ -231,18 +222,9 @@ class CallsController extends Controller
         ]);
     }
 
-    public function export(Request $request, Team $currentTeam, AsteriskQueueMembers $members, TeamAgents $teamAgents, PlanLimits $limits): StreamedResponse
+    public function export(CallHistoryFilterRequest $request, Team $currentTeam, AsteriskQueueMembers $members, TeamAgents $teamAgents, PlanLimits $limits): StreamedResponse
     {
-        $filters = $request->validate([
-            'search' => ['nullable', 'string', 'max:50'],
-            'status' => ['nullable', 'in:ANSWERED,NO ANSWER,BUSY,FAILED,CONGESTION,SYSTEM'],
-            'direction' => ['nullable', 'in:incoming,outgoing,internal'],
-            'hours' => ['nullable', 'in:open,off'],
-            'from' => ['nullable', 'date'],
-            'to' => ['nullable', 'date'],
-            'agent' => ['nullable', 'string', 'max:20'],
-            'format' => ['nullable', 'in:csv,xlsx'],
-        ]);
+        $filters = $request->filters();
 
         $user = $request->user();
         $team = $currentTeam;

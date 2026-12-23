@@ -18,14 +18,14 @@ import UserMenuContent from '@/components/UserMenuContent.vue';
 import type { Team } from '@/types';
 
 const page = usePage();
-const user = page.props.auth.user;
+const user = computed(() => (page.props.auth as any)?.user ?? null);
 const { isMobile, state } = useSidebar();
 
 const currentTeam = computed(() => page.props.currentTeam as Team | null);
 </script>
 
 <template>
-    <SidebarMenu>
+    <SidebarMenu v-if="user">
         <SidebarMenuItem>
             <DropdownMenu>
                 <DropdownMenuTrigger as-child>

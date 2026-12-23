@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Settings\Asterisk;
 
 use App\Http\Controllers\Controller;
+use App\Http\Requests\Settings\StoreHoldMusicRequest;
 use App\Models\HoldMusicTrack;
 use App\Services\TeamHoldMusic;
 use Illuminate\Http\RedirectResponse;
@@ -41,14 +42,9 @@ class HoldMusicController extends Controller
         ]);
     }
 
-    public function store(Request $request): RedirectResponse
+    public function store(StoreHoldMusicRequest $request): RedirectResponse
     {
         $team = $this->authorizedTeam($request);
-
-        $request->validate([
-            'file' => ['required', 'file', 'max:'.(int) config('asterisk.moh.max_upload_kb', 20480), 'mimes:wav,mp3,ogg,oga,m4a,aac,flac'],
-        ]);
-
         $this->music->add($team, $request->file('file'), $request->user());
 
         Inertia::flash('toast', ['type' => 'success', 'message' => __('Hold music added.')]);

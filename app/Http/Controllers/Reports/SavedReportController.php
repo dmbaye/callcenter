@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Reports;
 
+use App\Http\Requests\Reports\StoreSavedReportRequest;
 use App\Models\SavedReport;
 use App\Models\Team;
 use Illuminate\Http\RedirectResponse;
@@ -9,17 +10,10 @@ use Illuminate\Http\Request;
 
 class SavedReportController extends ReportsBaseController
 {
-    public function store(Request $request, Team $currentTeam): RedirectResponse
+    public function store(StoreSavedReportRequest $request, Team $currentTeam): RedirectResponse
     {
         $this->authorizeReports($request, $currentTeam);
-
-        $data = $request->validate([
-            'name' => ['required', 'string', 'max:80'],
-            'report_type' => ['required', 'string', 'max:40'],
-            'filters' => ['nullable', 'array'],
-            'dimensions' => ['nullable', 'array'],
-            'is_shared' => ['nullable', 'boolean'],
-        ]);
+        $data = $request->validated();
 
         SavedReport::query()->create([
             'team_id' => $currentTeam->id,

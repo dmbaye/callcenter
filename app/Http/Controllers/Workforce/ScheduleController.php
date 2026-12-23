@@ -3,6 +3,8 @@
 namespace App\Http\Controllers\Workforce;
 
 use App\Http\Controllers\Controller;
+use App\Http\Requests\Workforce\RespondShiftSwapRequest;
+use App\Http\Requests\Workforce\StoreShiftSwapRequest;
 use App\Models\ShiftAssignment;
 use App\Models\ShiftSwap;
 use App\Models\Team;
@@ -13,7 +15,6 @@ use App\Services\Workforce\Timesheets;
 use App\Support\Workforce;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
-use Illuminate\Validation\Rule;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -77,14 +78,9 @@ class ScheduleController extends Controller
         ]);
     }
 
-    public function requestSwap(Request $request, Team $currentTeam): RedirectResponse
+    public function requestSwap(StoreShiftSwapRequest $request, Team $currentTeam): RedirectResponse
     {
-        $data = $request->validate([
-            'requester_assignment_id' => ['required', 'integer'],
-            'counterparty_id' => ['required', 'integer', Rule::exists('team_members', 'user_id')->where('team_id', $currentTeam->id)],
-            'counterparty_assignment_id' => ['nullable', 'integer'],
-            'message' => ['nullable', 'string', 'max:500'],
-        ]);
+        $data = $request->validated();
 
         $give = ShiftAssignment::query()->where('team_id', $currentTeam->id)->findOrFail($data['requester_assignment_id']);
         $take = isset($data['counterparty_assignment_id'])
@@ -99,11 +95,10 @@ class ScheduleController extends Controller
         return back();
     }
 
-    public function respond(Request $request, Team $currentTeam, ShiftSwap $swap): RedirectResponse
+    public function respond(RespondShiftSwapRequest $request, Team $currentTeam, ShiftSwap $swap): RedirectResponse
     {
-        $accept = $request->validate(['accept' => ['required', 'boolean']])['accept'];
         $this->planner->ensureSetup($currentTeam);
-        $swap = $this->swaps->respond($currentTeam, $swap, $request->user(), (bool) $accept);
+        $swap = $this->swaps->respond($currentTeam, $swap, $request->user(), $request->accepted());
 
         Inertia::flash('toast', ['type' => 'success', 'message' => match ($swap->status) {
             ShiftSwap::APPROVED => __('Swap accepted and approved automatically: your schedule is updated.'),

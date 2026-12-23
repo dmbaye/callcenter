@@ -6,9 +6,13 @@ use App\Events\EvaluationFailed;
 use App\Listeners\SendQaEvaluationFailedNotifications;
 use App\Models\QaEvaluation;
 use App\Models\QaScorecard;
+use App\Models\User;
 use App\Policies\QaEvaluationPolicy;
 use App\Policies\QaScorecardPolicy;
+use App\Services\Asterisk\AsteriskQueueMembers;
+use App\Services\Telephony\AgentStates;
 use Carbon\CarbonImmutable;
+use Illuminate\Auth\Events\Logout;
 use Illuminate\Foundation\DevCommands;
 use Illuminate\Support\Facades\Date;
 use Illuminate\Support\Facades\DB;
@@ -36,6 +40,29 @@ class AppServiceProvider extends ServiceProvider
         $this->registerDevProcesses();
 
         Event::listen(EvaluationFailed::class, SendQaEvaluationFailedNotifications::class);
+
+        Event::listen(Logout::class, function (Logout $event): void {
+            $user = $event->user;
+            if (! $user instanceof User) {
+                return;
+            }
+
+            try {
+                $members = app(AsteriskQueueMembers::class);
+                $states = app(AgentStates::class);
+
+                foreach ($user->teams as $team) {
+                    try {
+                        $members->leave($user, $team);
+                        $states->stopTracking($user, $team);
+                    } catch (\Throwable $e) {
+                        report($e);
+                    }
+                }
+            } catch (\Throwable $e) {
+                report($e);
+            }
+        });
 
         Gate::policy(QaEvaluation::class, QaEvaluationPolicy::class);
         Gate::policy(QaScorecard::class, QaScorecardPolicy::class);

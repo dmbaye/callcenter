@@ -6,3 +6,4 @@ export * from './callcenter';
 export * from './billing';
 export * from './campaigns';
 export * from './workforce';
+export * from './qa';

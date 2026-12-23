@@ -2,21 +2,22 @@
 
 namespace App\Http\Controllers;
 
+use App\Http\Requests\StartMonitoringRequest;
 use App\Models\Campaign;
 use App\Models\CrmRecord;
 use App\Models\ShiftAssignment;
 use App\Models\Team;
 use App\Models\User;
-use App\Services\AgentStates;
-use App\Services\AsteriskAmi;
-use App\Services\AsteriskQueueMembers;
-use App\Services\CallStats;
+use App\Services\Asterisk\AsteriskAmi;
+use App\Services\Asterisk\AsteriskQueueMembers;
 use App\Services\Crm\CrmRecordService;
 use App\Services\TeamAgents;
+use App\Services\Telephony\AgentStates;
+use App\Services\Telephony\CallStats;
 use Carbon\Carbon;
 use Illuminate\Http\JsonResponse;
-use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -53,14 +54,14 @@ class SupervisorMonitoringController extends Controller
         return response()->json($snapshot, $snapshot['live'] ? 200 : 503);
     }
 
-    public function listen(Request $request, Team $currentTeam): JsonResponse
+    public function listen(StartMonitoringRequest $request, Team $currentTeam): JsonResponse
     {
         $this->startMonitoring($request, $currentTeam, whisper: false);
 
         return response()->json(['message' => __('Your phone is being connected to the agent call. Answer the incoming call to listen.')]);
     }
 
-    public function whisper(Request $request, Team $currentTeam): JsonResponse
+    public function whisper(StartMonitoringRequest $request, Team $currentTeam): JsonResponse
     {
         $this->startMonitoring($request, $currentTeam, whisper: true);
 
@@ -221,20 +222,38 @@ class SupervisorMonitoringController extends Controller
         $serviceLevel = null;
 
         if ($trackServiceLevel) {
-            $measured = collect($queues)->filter(fn (array $q) => $q['service_level'] !== null && (($q['completed'] ?? 0) + ($q['service_level']['abandoned'] ?? 0)) > 0);
-            $total = $measured->sum(fn (array $q) => ($q['completed'] ?? 0) + ($q['service_level']['abandoned'] ?? 0));
-            $within = $measured->sum(function (array $q) {
-                $completed = (int) ($q['completed'] ?? 0);
-                $abandoned = (int) ($q['service_level']['abandoned'] ?? 0);
-                $queueTotal = $completed + $abandoned;
+            try {
+                $hasTodayCalls = DB::connection(config('asterisk.connection', 'asterisk'))
+                    ->table('cdr')
+                    ->where('accountcode', $team->asterisk_key)
+                    ->where('lastapp', 'Queue')
+                    ->where('start', '>=', now()->startOfDay())
+                    ->exists();
+            } catch (\Throwable) {
+                $hasTodayCalls = true;
+            }
 
-                return $queueTotal > 0 ? (($q['service_level']['percent'] ?? 0) * $queueTotal / 100) : 0;
-            });
+            if (! $hasTodayCalls) {
+                $serviceLevel = [
+                    'target' => (int) $team->service_level_target,
+                    'percent' => null,
+                ];
+            } else {
+                $measured = collect($queues)->filter(fn (array $q) => $q['service_level'] !== null && (($q['completed'] ?? 0) + ($q['service_level']['abandoned'] ?? 0)) > 0);
+                $total = $measured->sum(fn (array $q) => ($q['completed'] ?? 0) + ($q['service_level']['abandoned'] ?? 0));
+                $within = $measured->sum(function (array $q) {
+                    $completed = (int) ($q['completed'] ?? 0);
+                    $abandoned = (int) ($q['service_level']['abandoned'] ?? 0);
+                    $queueTotal = $completed + $abandoned;
 
-            $serviceLevel = [
-                'target' => (int) $team->service_level_target,
-                'percent' => $total > 0 ? round($within / $total * 100, 1) : null,
-            ];
+                    return $queueTotal > 0 ? (($q['service_level']['percent'] ?? 0) * $queueTotal / 100) : 0;
+                });
+
+                $serviceLevel = [
+                    'target' => (int) $team->service_level_target,
+                    'percent' => $total > 0 ? round($within / $total * 100, 1) : null,
+                ];
+            }
         }
 
         $statusCounts = $agentRows->countBy('status');
@@ -342,7 +361,7 @@ class SupervisorMonitoringController extends Controller
                 ->where(function ($q) use ($monitorContext) {
                     $q->whereNull('dcontext')->orWhere('dcontext', '!=', $monitorContext);
                 })
-                ->where('start', '>=', now()->subDays(30))
+                ->where('start', '>=', now()->startOfDay())
                 ->orderByDesc('start')
                 ->limit(5000)
                 ->get(['start', 'duration', 'channel', 'dstchannel']);
@@ -383,13 +402,12 @@ class SupervisorMonitoringController extends Controller
         return $result;
     }
 
-    private function startMonitoring(Request $request, Team $team, bool $whisper): void
+    private function startMonitoring(StartMonitoringRequest $request, Team $team, bool $whisper): void
     {
         Gate::authorize('monitorAgents', $team);
 
-        $validated = $request->validate(['agent' => ['required', 'integer']]);
         $supervisor = $request->user();
-        $agent = $this->teamAgents->for($team)->firstWhere('id', (int) $validated['agent']);
+        $agent = $this->teamAgents->for($team)->firstWhere('id', $request->agentId());
 
         abort_if($agent === null, 404);
         abort_if($supervisor->is($agent), 422, __('You cannot monitor your own call.'));

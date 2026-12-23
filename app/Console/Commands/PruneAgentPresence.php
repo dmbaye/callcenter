@@ -3,9 +3,9 @@
 namespace App\Console\Commands;
 
 use App\Models\PhoneExtension;
-use App\Services\AgentStates;
-use App\Services\AsteriskQueueMembers;
+use App\Services\Asterisk\AsteriskQueueMembers;
 use App\Services\MonitoringNotifier;
+use App\Services\Telephony\AgentStates;
 use Illuminate\Console\Command;
 
 class PruneAgentPresence extends Command

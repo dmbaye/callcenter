@@ -165,7 +165,9 @@ const sipLabel = computed(
         '---',
 );
 const isDialing = computed(
-    () => callState.status === 'calling' || callState.status === 'connecting',
+    () =>
+        ['calling', 'connecting', 'ringing'].includes(callState.status) &&
+        !callState.incomingCall,
 );
 const isIdle = computed(
     () => !callState.inCall && !callState.incomingCall && !isDialing.value,

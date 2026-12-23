@@ -93,13 +93,13 @@ it('refuses dialplan rows outside the team context', function () {
 it('accepts asterisk pattern extensions', function () {
     $this->actingAs($this->admin)->post('/settings/asterisk/dialplan', [
         'context' => $this->context,
-        'exten' => '_00X.',
+        'exten' => '_0X.',
         'priority' => 1,
         'app' => 'Dial',
         'appdata' => 'PJSIP/${EXTEN}@trunk',
     ])->assertSessionHasNoErrors();
 
-    $this->assertDatabaseHas('extensions', ['context' => $this->context, 'exten' => '_00X.', 'app' => 'Dial']);
+    $this->assertDatabaseHas('extensions', ['context' => $this->context, 'exten' => '_0X.', 'app' => 'Dial']);
 });
 
 it('rejects invalid characters in extensions', function () {

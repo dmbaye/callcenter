@@ -3,8 +3,8 @@
 use App\Models\PlatformSetting;
 use App\Models\Team;
 use App\Models\User;
-use App\Services\AsteriskDialplan;
-use App\Services\OutboundTrunk;
+use App\Services\Asterisk\AsteriskDialplan;
+use App\Services\Telephony\OutboundTrunk;
 use Illuminate\Support\Facades\DB;
 
 beforeEach(function () {

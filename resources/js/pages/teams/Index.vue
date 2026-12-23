@@ -58,7 +58,7 @@ defineOptions({
                 :description="t('Les organisations dont vous êtes membre')"
             />
 
-            <CreateTeamModal>
+            <CreateTeamModal v-if="canCreateTeam">
                 <Button data-test="teams-new-team-button">
                     <Plus /> {{ t('Nouvelle organisation') }}
                 </Button>

@@ -18,8 +18,24 @@ return [
 
     // Created for a team the first time it opens Planning.
     'shift_templates' => [
-        ['code' => 'A', 'name' => 'Matin / journée', 'start_time' => '08:00', 'end_time' => '16:00', 'break_minutes' => 60, 'min_agents' => 0, 'color' => 'blue'],
-        ['code' => 'B', 'name' => 'Soir / nuit', 'start_time' => '16:00', 'end_time' => '00:00', 'break_minutes' => 60, 'min_agents' => 0, 'color' => 'violet'],
+        [
+            'code' => 'A',
+            'name' => 'Matin',
+            'start_time' => '08:00',
+            'end_time' => '16:00',
+            'break_minutes' => 60,
+            'min_agents' => 0,
+            'color' => 'blue',
+        ],
+        [
+            'code' => 'B',
+            'name' => 'Soir',
+            'start_time' => '16:00',
+            'end_time' => '00:00',
+            'break_minutes' => 60,
+            'min_agents' => 0,
+            'color' => 'violet',
+        ],
     ],
 
     'rules' => [
@@ -38,10 +54,30 @@ return [
 
     // Created for a team the first time it opens Planning. annual_days null = no balance.
     'leave_types' => [
-        ['code' => 'pto', 'name' => 'Congés payés', 'paid' => true, 'annual_days' => 30],
-        ['code' => 'sick', 'name' => 'Congé maladie', 'paid' => true, 'annual_days' => null],
-        ['code' => 'unpaid', 'name' => 'Congé sans solde', 'paid' => false, 'annual_days' => null],
-        ['code' => 'emergency', 'name' => 'Congé exceptionnel / urgence', 'paid' => true, 'annual_days' => 5],
+        [
+            'code' => 'pto',
+            'name' => 'Congés payés',
+            'paid' => true,
+            'annual_days' => 30,
+        ],
+        [
+            'code' => 'sick',
+            'name' => 'Congé maladie',
+            'paid' => true,
+            'annual_days' => null,
+        ],
+        [
+            'code' => 'unpaid',
+            'name' => 'Congé sans solde',
+            'paid' => false,
+            'annual_days' => null,
+        ],
+        [
+            'code' => 'emergency',
+            'name' => 'Congé exceptionnel / urgence',
+            'paid' => true,
+            'annual_days' => 5,
+        ],
     ],
 
     // Hours counted as one day of leave for partial-shift requests.

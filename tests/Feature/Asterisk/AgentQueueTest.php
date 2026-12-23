@@ -2,7 +2,7 @@
 
 use App\Enums\TeamRole;
 use App\Models\Team;
-use App\Services\AsteriskQueueMembers;
+use App\Services\Asterisk\AsteriskQueueMembers;
 use Illuminate\Support\Facades\DB;
 
 beforeEach(function () {

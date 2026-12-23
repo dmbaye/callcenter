@@ -3,10 +3,12 @@
 namespace App\Http\Controllers\Settings\Asterisk;
 
 use App\Http\Controllers\Controller;
+use App\Http\Requests\Settings\QueueHoursRequest;
+use App\Http\Requests\Settings\StoreQueueClosureRequest;
 use App\Models\CallQueue;
 use App\Models\QueueClosure;
 use App\Models\Team;
-use App\Services\AsteriskDialplan;
+use App\Services\Asterisk\AsteriskDialplan;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -28,16 +30,10 @@ class QueueScheduleController extends Controller
      * Replace the weekly hours. `days` holds the open days only; a queue with
      * no open day at all is treated as always open (no hours check).
      */
-    public function hours(Request $request, CallQueue $queue): RedirectResponse
+    public function hours(QueueHoursRequest $request, CallQueue $queue): RedirectResponse
     {
         $team = $this->ownedQueue($request, $queue);
-
-        $data = $request->validate([
-            'days' => ['present', 'array', 'max:7'],
-            'days.*.weekday' => ['required', 'integer', 'between:0,6', 'distinct'],
-            'days.*.opens_at' => ['required', 'date_format:H:i'],
-            'days.*.closes_at' => ['required', 'date_format:H:i'],
-        ]);
+        $data = $request->validated();
 
         foreach ($data['days'] as $index => $day) {
             if ($day['closes_at'] <= $day['opens_at']) {
@@ -66,15 +62,10 @@ class QueueScheduleController extends Controller
         return back();
     }
 
-    public function storeClosure(Request $request, CallQueue $queue): RedirectResponse
+    public function storeClosure(StoreQueueClosureRequest $request, CallQueue $queue): RedirectResponse
     {
         $team = $this->ownedQueue($request, $queue);
-
-        $data = $request->validate([
-            'date' => ['required', 'date', 'after_or_equal:today', 'before:+1 year'],
-            'label' => ['nullable', 'string', 'max:120'],
-            'all_queues' => ['boolean'],
-        ]);
+        $data = $request->validated();
 
         $targets = ($data['all_queues'] ?? false) ? $team->callQueues()->get() : collect([$queue]);
 

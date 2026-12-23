@@ -5,11 +5,13 @@ namespace App\Http\Controllers\Teams;
 use App\Actions\Teams\CreateTeamMember;
 use App\Enums\TeamRole;
 use App\Http\Controllers\Controller;
+use App\Http\Requests\Teams\AssignSupervisorRequest;
 use App\Http\Requests\Teams\CreateTeamMemberRequest;
+use App\Http\Requests\Teams\UpdateTeamMemberDetailsRequest;
 use App\Http\Requests\Teams\UpdateTeamMemberRequest;
 use App\Models\Team;
 use App\Models\User;
-use App\Services\AsteriskProvisioner;
+use App\Services\Asterisk\AsteriskProvisioner;
 use App\Services\PlanLimits;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -84,10 +86,7 @@ class TeamMemberController extends Controller
      * Remove a member: queue presence, extension, PJSIP endpoint and queue
      * assignments go with the membership.
      */
-    /**
-     * Update a member's basic account info (name/email).
-     */
-    public function updateDetails(Request $request, Team $team, User $user): RedirectResponse
+    public function updateDetails(UpdateTeamMemberDetailsRequest $request, Team $team, User $user): RedirectResponse
     {
         Gate::authorize('updateMember', $team);
 
@@ -100,17 +99,10 @@ class TeamMemberController extends Controller
             __('Only the owner can edit an administrator.'),
         );
 
-        $data = $request->validate([
-            'name' => ['required', 'string', 'max:255'],
-            'email' => ['required', 'string', 'lowercase', 'email', 'max:255', 'unique:users,email,'.$user->id],
-        ]);
-
-        $user->fill($data);
-
+        $user->fill($request->validated());
         if ($user->isDirty('email')) {
             $user->email_verified_at = null;
         }
-
         $user->save();
 
         Inertia::flash('toast', ['type' => 'success', 'message' => __('Member updated.')]);
@@ -153,15 +145,12 @@ class TeamMemberController extends Controller
      * Put a member under a supervisor (or none): that supervisor reviews
      * their swaps, leave and timesheets.
      */
-    public function assignSupervisor(Request $request, Team $team, User $user): RedirectResponse
+    public function assignSupervisor(AssignSupervisorRequest $request, Team $team, User $user): RedirectResponse
     {
         Gate::authorize('updateMember', $team);
 
         $membership = $team->memberships()->where('user_id', $user->id)->firstOrFail();
-
-        $data = $request->validate([
-            'supervisor_id' => ['nullable', 'integer'],
-        ]);
+        $data = $request->validated();
 
         $supervisorId = isset($data['supervisor_id']) ? (int) $data['supervisor_id'] : null;
 

@@ -2,12 +2,11 @@
 
 namespace App\Http\Controllers;
 
+use App\Http\Requests\TransferCallRequest;
 use App\Models\Team;
-use App\Services\AsteriskAmi;
-use App\Services\AsteriskQueues;
+use App\Services\Asterisk\AsteriskAmi;
+use App\Services\Asterisk\AsteriskQueues;
 use Illuminate\Http\JsonResponse;
-use Illuminate\Http\Request;
-use Illuminate\Validation\Rule;
 use RuntimeException;
 
 class CallTransferController extends Controller
@@ -27,11 +26,9 @@ class CallTransferController extends Controller
      * caller lands on the queue entry extension of the team context, so
      * opening hours and the accountcode apply as for a direct inbound call.
      */
-    public function store(Request $request, Team $currentTeam, AsteriskQueues $queues, AsteriskAmi $ami): JsonResponse
+    public function store(TransferCallRequest $request, Team $currentTeam, AsteriskQueues $queues, AsteriskAmi $ami): JsonResponse
     {
-        $data = $request->validate([
-            'queue' => ['required', 'string', 'max:80', Rule::in($queues->names($currentTeam))],
-        ]);
+        $data = $request->validated();
 
         $extension = $request->user()->phoneExtensionFor($currentTeam);
 

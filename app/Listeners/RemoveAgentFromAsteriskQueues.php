@@ -3,9 +3,9 @@
 namespace App\Listeners;
 
 use App\Models\User;
-use App\Services\AgentStates;
-use App\Services\AsteriskQueueMembers;
+use App\Services\Asterisk\AsteriskQueueMembers;
 use App\Services\MonitoringNotifier;
+use App\Services\Telephony\AgentStates;
 use Illuminate\Auth\Events\Logout;
 
 /**

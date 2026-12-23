@@ -3,8 +3,8 @@
 use App\Enums\TeamRole;
 use App\Models\CallRecording;
 use App\Models\Team;
-use App\Services\AsteriskDialplan;
-use App\Services\CallRecordings;
+use App\Services\Asterisk\AsteriskDialplan;
+use App\Services\Telephony\CallRecordings;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
@@ -18,6 +18,7 @@ beforeEach(function () {
 
     // New teams start on the Pro trial, which includes call recording.
     $this->team = Team::factory()->create();
+    $this->team->subscription->update(['plan' => 'pro', 'on_trial' => false, 'ends_at' => now()->addMonth()]);
     $this->key = $this->team->asterisk_key;
     $this->support = teamQueue($this->team, 'Support');
     $this->dialplan = app(AsteriskDialplan::class);
@@ -42,7 +43,7 @@ function uploadRecording(array $fields, ?string $token = 'rec-token'): TestRespo
 
 function onEssentiel(Team $team): void
 {
-    $team->subscription->update(['plan' => 'essentiel', 'on_trial' => false, 'ends_at' => now()->addMonth()]);
+    $team->subscription->update(['plan' => 'starter', 'on_trial' => false, 'ends_at' => now()->addMonth()]);
     $team->unsetRelation('subscription');
 }
 

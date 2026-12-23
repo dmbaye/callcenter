@@ -5,7 +5,7 @@ namespace App\Actions\Teams;
 use App\Enums\TeamRole;
 use App\Models\Team;
 use App\Models\User;
-use App\Services\AsteriskProvisioner;
+use App\Services\Asterisk\AsteriskProvisioner;
 use App\Services\PlanLimits;
 use Illuminate\Support\Facades\DB;
 

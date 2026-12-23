@@ -4,8 +4,8 @@ use App\Enums\AgentState;
 use App\Enums\TeamRole;
 use App\Models\AgentStateLog;
 use App\Models\Team;
-use App\Services\AsteriskAmi;
-use App\Services\AsteriskQueueMembers;
+use App\Services\Asterisk\AsteriskAmi;
+use App\Services\Asterisk\AsteriskQueueMembers;
 use Illuminate\Support\Facades\DB;
 use Mockery\MockInterface;
 
@@ -29,7 +29,7 @@ test('new teams get the default pause reasons', function () {
 });
 
 test('non prêt with a reason pauses the queues with that reason', function () {
-    $lunch = $this->team->pauseReasons()->create(['name' => 'Déjeuner', 'position' => 99]);
+    $lunch = $this->team->pauseReasons()->firstOrCreate(['name' => 'Déjeuner'], ['position' => 99]);
 
     $this->actingAs($this->agent)->postJson(route('presence.join', $this->team))->assertOk();
 
@@ -162,7 +162,7 @@ test('admins manage the pause reasons, members cannot', function () {
 });
 
 test('supervision shows the reason the agent chose', function () {
-    $lunch = $this->team->pauseReasons()->create(['name' => 'Déjeuner', 'position' => 99]);
+    $lunch = $this->team->pauseReasons()->firstOrCreate(['name' => 'Déjeuner'], ['position' => 99]);
     $supervisor = teamAgent($this->team, '7009', TeamRole::Supervisor);
 
     $this->actingAs($this->agent)->postJson(route('presence.join', $this->team));

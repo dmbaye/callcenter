@@ -3,15 +3,19 @@
 namespace App\Http\Controllers;
 
 use App\Enums\AgentState;
+use App\Http\Requests\AgentLogFilterRequest;
 use App\Models\AgentStateLog;
+use App\Models\QueueEvent;
 use App\Models\Team;
 use App\Models\User;
+use App\Services\Reporting\QueueEventSync;
 use Carbon\CarbonImmutable;
 use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
+use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
-use Illuminate\Validation\Rule;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -26,17 +30,11 @@ class AgentLogsController extends Controller
     /** Longest range the totals are computed over, in days. */
     private const MAX_RANGE_DAYS = 92;
 
-    public function index(Request $request, Team $currentTeam): Response
+    public function index(AgentLogFilterRequest $request, Team $currentTeam): Response
     {
         Gate::authorize('monitorAgents', $currentTeam);
 
-        $filters = $request->validate([
-            'from' => ['nullable', 'date_format:Y-m-d'],
-            'to' => ['nullable', 'date_format:Y-m-d'],
-            'agent' => ['nullable', 'integer', Rule::exists('team_members', 'user_id')->where('team_id', $currentTeam->id)],
-            'state' => ['nullable', Rule::enum(AgentState::class)],
-            'per_page' => ['nullable', 'integer', 'in:10,15,25,50'],
-        ]);
+        $filters = $request->filters();
 
         $today = CarbonImmutable::today();
         $from = isset($filters['from']) ? CarbonImmutable::parse($filters['from'])->startOfDay() : $today;
@@ -81,9 +79,12 @@ class AgentLogsController extends Controller
                 'ongoing' => $log->ended_at === null,
             ]);
 
+        $ringNoAnswers = $this->ringNoAnswers($request, $currentTeam, $start, $end, $filters);
+
         return Inertia::render('agent-logs/Index', [
             'logs' => $logs,
             ...$this->totals($query(), $start, $end, $now),
+            'ringNoAnswers' => $ringNoAnswers,
             'filters' => [
                 'from' => $from->toDateString(),
                 'to' => $to->toDateString(),
@@ -152,5 +153,152 @@ class AgentLogsController extends Controller
             'perAgent' => collect($agents)->sortBy('name', SORT_NATURAL | SORT_FLAG_CASE)->values()->all(),
             'reasons' => collect($reasons)->sortByDesc('seconds')->values()->all(),
         ];
+    }
+
+    /**
+     * Calls that rang an agent but were not answered by that agent.
+     *
+     * @param  array<string, mixed>  $filters
+     * @return array{data:list<array<string,mixed>>, total:int, per_page:int, current_page:int, last_page:int}
+     */
+    private function ringNoAnswers(Request $request, Team $currentTeam, CarbonInterface $start, CarbonInterface $end, array $filters): array
+    {
+        try {
+            app(QueueEventSync::class)->syncTeam($currentTeam, $start->toMutable(), $end->toMutable());
+        } catch (\Throwable) {
+            // Best effort: show whatever is already synced.
+        }
+
+        $perPage = max(10, min(100, (int) $request->integer('no_answer_per_page', 10)));
+        $page = max(1, (int) $request->integer('no_answer_page', 1));
+
+        $query = QueueEvent::query()
+            ->where('team_id', $currentTeam->id)
+            ->where('event', 'RINGNOANSWER')
+            ->where('occurred_at', '>=', $start)
+            ->where('occurred_at', '<', $end)
+            ->when($filters['agent'] ?? null, fn (Builder $q, $agent) => $q->where('agent_user_id', $agent))
+            ->with('agentUser:id,name')
+            ->orderByDesc('occurred_at');
+
+        $paginator = $query->paginate($perPage, ['*'], 'no_answer_page', $page);
+        $events = collect($paginator->items());
+
+        if ($events->isEmpty() && $paginator->total() === 0) {
+            $fallback = $this->ringNoAnswersFromQueueLog($currentTeam, $start, $end, $filters);
+            $total = $fallback->count();
+            $lastPage = max(1, (int) ceil($total / $perPage));
+            $page = min($page, $lastPage);
+            $events = $fallback->forPage($page, $perPage)->values();
+            $from = $total === 0 ? null : (($page - 1) * $perPage) + 1;
+            $to = $total === 0 ? null : min($total, $page * $perPage);
+            $paginatorMeta = ['total' => $total, 'per_page' => $perPage, 'current_page' => $page, 'last_page' => $lastPage, 'from' => $from, 'to' => $to];
+        } else {
+            $paginatorMeta = [
+                'total' => $paginator->total(),
+                'per_page' => $paginator->perPage(),
+                'current_page' => $paginator->currentPage(),
+                'last_page' => $paginator->lastPage(),
+                'from' => $paginator->firstItem(),
+                'to' => $paginator->lastItem(),
+            ];
+        }
+
+        $numbers = [];
+        $callIds = $events->pluck('call_id')->filter()->unique()->values()->all();
+        if ($callIds !== []) {
+            try {
+                $numbers = DB::connection(config('asterisk.connection', 'asterisk'))
+                    ->table('cdr')
+                    ->where('accountcode', $currentTeam->asterisk_key)
+                    ->whereIn('uniqueid', $callIds)
+                    ->get(['uniqueid', 'src', 'did'])
+                    ->mapWithKeys(fn ($row) => [(string) $row->uniqueid => (string) (($row->src && $row->src !== 's') ? $row->src : ($row->did ?? ''))])
+                    ->all();
+            } catch (\Throwable) {
+                $numbers = [];
+            }
+        }
+
+        $data = $events
+            ->map(fn (QueueEvent $event) => [
+                'id' => $event->id ?? 0,
+                'occurred_at' => $event->occurred_at?->toIso8601String(),
+                'call_id' => $event->call_id,
+                'caller' => $numbers[$event->call_id] ?? ($event->meta['caller'] ?? null),
+                'queue_name' => $event->queue_name,
+                'agent' => $event->agent,
+                'agent_name' => $event->agentUser?->name ?? ($event->meta['agent_name'] ?? null),
+                'ring_seconds' => $event->data1 !== null && is_numeric($event->data1) ? (int) round(((float) $event->data1) / 1000) : null,
+            ])
+            ->values()
+            ->all();
+
+        return ['data' => $data, ...$paginatorMeta];
+    }
+
+    /**
+     * Direct queue_log fallback when QueueEvent sync has no rows.
+     *
+     * @param  array<string, mixed>  $filters
+     * @return Collection<int, QueueEvent>
+     */
+    private function ringNoAnswersFromQueueLog(Team $team, CarbonInterface $start, CarbonInterface $end, array $filters): Collection
+    {
+        $queueNames = $team->callQueues()->pluck('asterisk_name')->filter()->values()->all();
+        if ($queueNames === []) {
+            return collect();
+        }
+
+        try {
+            $rows = DB::connection(config('asterisk.connection', 'asterisk'))->table('queue_log')
+                ->whereIn('queuename', $queueNames)
+                ->where('event', 'RINGNOANSWER')
+                ->whereBetween('time', [$start, $end])
+                ->orderByDesc('time')
+                ->limit(200)
+                ->get();
+        } catch (\Throwable) {
+            return collect();
+        }
+
+        $agentIds = $team->members()
+            ->with(['phoneExtensions' => fn ($q) => $q->where('team_id', $team->id)])
+            ->get()
+            ->flatMap(fn (User $member) => $member->phoneExtensions->pluck('extension')->filter()->map(fn ($ext) => [(string) $ext => $member->id]))
+            ->collapse()
+            ->all();
+        $agentNames = $team->members()->pluck('name', 'users.id')->all();
+
+        $selectedAgentId = isset($filters['agent']) ? (int) $filters['agent'] : null;
+
+        return collect($rows)->map(function ($row) use ($team, $agentIds, $agentNames, $selectedAgentId): ?QueueEvent {
+            $agent = (string) ($row->agent ?? '');
+            $extension = null;
+            if (preg_match('/^PJSIP\/'.preg_quote((string) $team->asterisk_key, '/').'_(\d{2,20})/', $agent, $m) === 1) {
+                $extension = $m[1];
+            } elseif (preg_match('/\b(\d{2,20})\b/', $agent, $m) === 1) {
+                $extension = $m[1];
+            }
+
+            $agentUserId = $extension ? ($agentIds[$extension] ?? null) : null;
+            if ($selectedAgentId !== null && $agentUserId !== $selectedAgentId) {
+                return null;
+            }
+
+            $event = new QueueEvent;
+            $event->id = 0;
+            $event->occurred_at = ! empty($row->time) ? CarbonImmutable::parse((string) $row->time) : null;
+            $event->call_id = (string) ($row->callid ?? '') ?: null;
+            $event->queue_name = (string) ($row->queuename ?? '') ?: null;
+            $event->agent = $agent ?: null;
+            $event->agent_user_id = $agentUserId;
+            $event->data1 = isset($row->data1) && $row->data1 !== '' ? (string) $row->data1 : null;
+            $event->meta = [
+                'agent_name' => $agentUserId ? ($agentNames[$agentUserId] ?? null) : null,
+            ];
+
+            return $event;
+        })->filter()->values();
     }
 }

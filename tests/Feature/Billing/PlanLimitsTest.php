@@ -17,7 +17,7 @@ beforeEach(function () {
     $this->team = Team::factory()->create();
     $this->team->members()->attach($this->owner, ['role' => TeamRole::Owner->value]);
     $this->owner->switchTeam($this->team);
-    $this->team->subscription->update(['plan' => 'essentiel', 'on_trial' => false, 'ends_at' => now()->addMonth()]);
+    $this->team->subscription->update(['plan' => 'starter', 'on_trial' => false, 'ends_at' => now()->addMonth()]);
 });
 
 function fillAgentSeats(Team $team, int $count): void
@@ -28,6 +28,8 @@ function fillAgentSeats(Team $team, int $count): void
 }
 
 it('stops invitations at the agent limit, counting pending ones', function () {
+    Notification::fake();
+
     fillAgentSeats($this->team, 4);
 
     $this->actingAs($this->owner)->post(route('teams.invitations.store', $this->team), [

@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Settings;
 
 use App\Http\Controllers\Controller;
+use App\Http\Requests\Settings\UpdateAvatarRequest;
 use App\Models\User;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -20,11 +21,8 @@ class AvatarController extends Controller
 {
     private const SIZE = 256;
 
-    public function store(Request $request): RedirectResponse
+    public function store(UpdateAvatarRequest $request): RedirectResponse
     {
-        $request->validate([
-            'avatar' => ['required', 'file', 'image', 'mimes:jpg,jpeg,png,webp', 'max:4096', 'dimensions:min_width=64,min_height=64'],
-        ]);
 
         $user = $request->user();
         $binary = $this->square((string) file_get_contents($request->file('avatar')->getRealPath()));

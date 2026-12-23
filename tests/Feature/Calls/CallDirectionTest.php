@@ -1,7 +1,7 @@
 <?php
 
 use App\Models\Team;
-use App\Services\CallStats;
+use App\Services\Telephony\CallStats;
 use Illuminate\Support\Facades\DB;
 
 beforeEach(function () {

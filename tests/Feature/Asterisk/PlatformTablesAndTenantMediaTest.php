@@ -1,8 +1,9 @@
 <?php
 
+use App\Enums\TeamRole;
 use App\Models\Team;
 use App\Models\User;
-use App\Services\AsteriskTableEditor;
+use App\Services\Asterisk\AsteriskTableEditor;
 use App\Services\TeamHoldMusic;
 use App\Services\TeamVoicemail;
 use Illuminate\Database\Schema\Blueprint;
@@ -10,6 +11,7 @@ use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\Storage;
+use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 
 beforeEach(function () {
     createAsteriskTables();
@@ -133,7 +135,7 @@ it('shows and streams only the team’s own messages', function () {
 
     $foreign = base64_encode('/var/spool/asterisk/voicemail/'.$other->asterisk_key.'/7001/INBOX|0');
 
-    expect(fn () => $voicemail->recording($team, $foreign))->toThrow(Symfony\Component\HttpKernel\Exception\NotFoundHttpException::class);
+    expect(fn () => $voicemail->recording($team, $foreign))->toThrow(NotFoundHttpException::class);
 });
 
 /* --- Tenant hold music -------------------------------------------------- */
@@ -168,7 +170,7 @@ it('turns an uploaded WAV into a playlist class used by the team', function () {
 it('refuses another team’s hold music on a queue', function () {
     $team = Team::factory()->create();
     $owner = User::factory()->create();
-    $team->members()->attach($owner, ['role' => App\Enums\TeamRole::Owner->value]);
+    $team->members()->attach($owner, ['role' => TeamRole::Owner->value]);
     $owner->switchTeam($team);
 
     $this->actingAs($owner)

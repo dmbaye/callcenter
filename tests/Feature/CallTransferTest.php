@@ -1,7 +1,7 @@
 <?php
 
 use App\Models\Team;
-use App\Services\AsteriskAmi;
+use App\Services\Asterisk\AsteriskAmi;
 
 beforeEach(function () {
     createAsteriskTables();

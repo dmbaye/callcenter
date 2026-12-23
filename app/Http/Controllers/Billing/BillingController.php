@@ -7,17 +7,17 @@ use App\Enums\BillingCycle;
 use App\Enums\PaymentStatus;
 use App\Enums\TeamRole;
 use App\Http\Controllers\Controller;
+use App\Http\Requests\Billing\BillingCheckoutRequest;
 use App\Models\OutboundRate;
 use App\Models\Payment;
 use App\Models\Team;
-use App\Services\AsteriskDialplan;
+use App\Services\Asterisk\AsteriskDialplan;
 use App\Services\Billing;
-use App\Services\OutboundUsage;
 use App\Services\Payments\PaymentGateways;
 use App\Services\PlanLimits;
+use App\Services\Telephony\OutboundUsage;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
-use Illuminate\Validation\Rule;
 use Inertia\Inertia;
 use Inertia\Response;
 use RuntimeException;
@@ -99,15 +99,10 @@ class BillingController extends Controller
     }
 
     /** Start a checkout (PayDunya by default) and send the browser to the payment page. */
-    public function checkout(Request $request, Billing $billing): HttpResponse
+    public function checkout(BillingCheckoutRequest $request, Billing $billing): HttpResponse
     {
         $team = $this->authorizedTeam($request);
-
-        $data = $request->validate([
-            'plan' => ['required', 'string', Rule::in(array_keys(Plan::all()))],
-            'cycle' => ['required', Rule::enum(BillingCycle::class)],
-            'extra_agents' => ['nullable', 'integer', 'min:0', 'max:1000'],
-        ]);
+        $data = $request->validated();
 
         $plan = Plan::findOrFail($data['plan']);
 

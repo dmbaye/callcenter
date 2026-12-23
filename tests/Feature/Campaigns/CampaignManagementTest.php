@@ -6,6 +6,7 @@ use App\Enums\TeamRole;
 use App\Models\Campaign;
 use App\Models\Team;
 use App\Models\User;
+use App\Services\Campaigns\CampaignManager;
 use App\Services\PlanLimits;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
@@ -19,6 +20,7 @@ beforeEach(function () {
     $this->team = Team::factory()->create();
     $this->team->members()->attach($this->owner, ['role' => TeamRole::Owner->value]);
     $this->owner->switchTeam($this->team);
+    $this->team->subscription->update(['plan' => 'pro', 'on_trial' => false, 'ends_at' => now()->addMonth()]);
     $this->agent = teamAgent($this->team, '7001');
     $this->owner->refresh();
 });
@@ -50,7 +52,7 @@ function campaignPayload(array $overrides = []): array
 }
 
 it('is not available on the Essentiel plan', function () {
-    $this->team->subscription->update(['plan' => 'essentiel']);
+    $this->team->subscription->update(['plan' => 'starter']);
 
     $this->actingAs($this->owner)
         ->get(route('campaigns.index', ['current_team' => $this->team->slug]))
@@ -120,7 +122,7 @@ it('needs contacts and agents to start', function () {
 
     $this->actingAs($this->owner)->post($url)->assertSessionHasErrors('campaign');
 
-    app(App\Services\CampaignManager::class)->syncAgents($campaign, [$this->agent->id]);
+    app(CampaignManager::class)->syncAgents($campaign, [$this->agent->id]);
     campaignContacts($campaign, ['22376000001']);
 
     $this->actingAs($this->owner)->post($url)->assertSessionHasNoErrors();

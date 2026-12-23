@@ -5,7 +5,7 @@ use App\Enums\TeamRole;
 use App\Models\AgentStateLog;
 use App\Models\Team;
 use App\Models\User;
-use App\Services\AsteriskQueueMembers;
+use App\Services\Asterisk\AsteriskQueueMembers;
 
 beforeEach(function () {
     createAsteriskTables();

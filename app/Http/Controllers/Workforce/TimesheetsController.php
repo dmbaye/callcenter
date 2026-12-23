@@ -3,6 +3,9 @@
 namespace App\Http\Controllers\Workforce;
 
 use App\Http\Controllers\Controller;
+use App\Http\Requests\Workforce\ExportTimesheetRequest;
+use App\Http\Requests\Workforce\StoreTimeAdjustmentRequest;
+use App\Http\Requests\Workforce\TimesheetAgentWeekRequest;
 use App\Models\Team;
 use App\Models\TimeAdjustment;
 use App\Models\TimeEntry;
@@ -11,10 +14,10 @@ use App\Services\Workforce\Planner;
 use App\Services\Workforce\Timesheets;
 use App\Support\SimpleXlsx;
 use App\Support\Workforce;
+use Carbon\CarbonImmutable;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response as HttpResponse;
-use Illuminate\Validation\Rule;
 use Inertia\Inertia;
 use Inertia\Response;
 use Symfony\Component\HttpFoundation\StreamedResponse;
@@ -62,16 +65,9 @@ class TimesheetsController extends Controller
         ]);
     }
 
-    public function adjust(Request $request, Team $currentTeam): RedirectResponse
+    public function adjust(StoreTimeAdjustmentRequest $request, Team $currentTeam): RedirectResponse
     {
-        $data = $request->validate([
-            'time_entry_id' => ['nullable', 'integer'],
-            'date' => ['required', 'date_format:Y-m-d'],
-            'clock_in' => ['required', 'date_format:H:i'],
-            'clock_out' => ['required', 'date_format:H:i'],
-            'break_minutes' => ['nullable', 'integer', 'min:0', 'max:600'],
-            'reason' => ['required', 'string', 'max:500'],
-        ]);
+        $data = $request->validated();
 
         $entry = isset($data['time_entry_id'])
             ? TimeEntry::query()->where('team_id', $currentTeam->id)->findOrFail($data['time_entry_id'])
@@ -85,7 +81,7 @@ class TimesheetsController extends Controller
         return back();
     }
 
-    public function approve(Request $request, Team $currentTeam): RedirectResponse
+    public function approve(TimesheetAgentWeekRequest $request, Team $currentTeam): RedirectResponse
     {
         $this->ensureSupervisor($request, $currentTeam);
         [$agent, $week] = $this->agentWeek($request, $currentTeam);
@@ -95,7 +91,7 @@ class TimesheetsController extends Controller
         return back();
     }
 
-    public function reopen(Request $request, Team $currentTeam): RedirectResponse
+    public function reopen(TimesheetAgentWeekRequest $request, Team $currentTeam): RedirectResponse
     {
         $this->ensureSupervisor($request, $currentTeam);
         [$agent, $week] = $this->agentWeek($request, $currentTeam);
@@ -106,14 +102,10 @@ class TimesheetsController extends Controller
     }
 
     /** CSV (Excel-friendly), .xlsx, or a print page to save as PDF. */
-    public function export(Request $request, Team $currentTeam): HttpResponse|StreamedResponse
+    public function export(ExportTimesheetRequest $request, Team $currentTeam): HttpResponse|StreamedResponse
     {
         $user = $request->user();
-        $data = $request->validate([
-            'week' => ['required', 'date_format:Y-m-d'],
-            'format' => ['required', Rule::in(['csv', 'xlsx', 'print'])],
-            'user' => ['nullable', 'integer'],
-        ]);
+        $data = $request->validated();
 
         $supervisor = $this->isSupervisor($user, $currentTeam);
         $only = null;
@@ -160,13 +152,10 @@ class TimesheetsController extends Controller
         }, $name.'.csv', ['Content-Type' => 'text/csv; charset=UTF-8']);
     }
 
-    /** @return array{0: User, 1: \Carbon\CarbonImmutable} */
-    private function agentWeek(Request $request, Team $team): array
+    /** @return array{0: User, 1: CarbonImmutable} */
+    private function agentWeek(TimesheetAgentWeekRequest $request, Team $team): array
     {
-        $data = $request->validate([
-            'user_id' => ['required', 'integer'],
-            'week' => ['required', 'date_format:Y-m-d'],
-        ]);
+        $data = $request->validated();
 
         $agent = $team->members()->where('users.id', $data['user_id'])->firstOrFail();
         abort_unless($this->planner->canManage($team, $request->user(), $agent), 403);

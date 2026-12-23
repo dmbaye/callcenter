@@ -41,6 +41,17 @@ if (ringtone) {
     ringtone.volume = 0.8;
 }
 
+if (typeof window !== 'undefined') {
+    window.addEventListener('beforeunload', () => {
+        ringtone?.pause();
+        try {
+            disconnect();
+        } catch {
+            // ignore
+        }
+    });
+}
+
 /**
  * Attach the WebRTC remote stream to the global audio element.
  */
@@ -72,8 +83,8 @@ watch(
 watch(
     () => callState.incomingCall,
     async (incoming) => {
-        // Ne pas déranger: queue calls already skip the agent (paused); direct calls are declined.
-        if (incoming && agentState.value === 'dnd') {
+        // Ne pas déranger / logged out: don't ring this device.
+        if (incoming && (agentState.value === 'dnd' || agentState.value === 'logged_out')) {
             void rejectCall();
 
             return;
@@ -95,6 +106,24 @@ watch(
         if (ringtone) {
             ringtone.pause();
             ringtone.currentTime = 0;
+        }
+    },
+);
+
+watch(
+    () => agentState.value,
+    (state) => {
+        if (state !== 'logged_out' && state !== 'dnd') {
+            return;
+        }
+
+        if (ringtone) {
+            ringtone.pause();
+            ringtone.currentTime = 0;
+        }
+
+        if (callState.incomingCall) {
+            void rejectCall();
         }
     },
 );

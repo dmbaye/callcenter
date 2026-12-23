@@ -5,7 +5,7 @@ namespace App\Console\Commands;
 use App\Models\Team;
 use App\Models\User;
 use App\Notifications\ReportThresholdAlert;
-use App\Services\CallReportService;
+use App\Services\Reporting\CallReportService;
 use App\Services\Reporting\QueueReportService;
 use App\Services\Reporting\ReportingSettings;
 use Illuminate\Console\Command;

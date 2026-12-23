@@ -3,7 +3,7 @@
 namespace App\Console\Commands;
 
 use App\Models\Meeting;
-use App\Services\MeetingRooms;
+use App\Services\Meetings\MeetingRooms;
 use Illuminate\Console\Command;
 
 class EnforceMeetingLimits extends Command

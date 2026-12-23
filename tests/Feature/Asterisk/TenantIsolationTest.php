@@ -3,9 +3,9 @@
 use App\Enums\TeamRole;
 use App\Models\Team;
 use App\Models\User;
-use App\Services\AsteriskProvisioner;
-use App\Services\AsteriskQueueMembers;
-use App\Services\CallStats;
+use App\Services\Asterisk\AsteriskProvisioner;
+use App\Services\Asterisk\AsteriskQueueMembers;
+use App\Services\Telephony\CallStats;
 use Carbon\Carbon;
 use Illuminate\Support\Facades\DB;
 

@@ -3,13 +3,14 @@
 namespace App\Http\Controllers\Settings\Asterisk;
 
 use App\Http\Controllers\Controller;
+use App\Http\Requests\Settings\PjsipDestroyRequest;
+use App\Http\Requests\Settings\PjsipEndpointRequest;
 use App\Models\Team;
 use App\Models\User;
-use App\Services\AsteriskPjsip;
-use App\Services\AsteriskProvisioner;
+use App\Services\Asterisk\AsteriskPjsip;
+use App\Services\Asterisk\AsteriskProvisioner;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
-use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -59,10 +60,10 @@ class PjsipController extends Controller
         ]);
     }
 
-    public function store(Request $request, AsteriskProvisioner $provisioner): RedirectResponse
+    public function store(PjsipEndpointRequest $request, AsteriskProvisioner $provisioner): RedirectResponse
     {
         $team = $this->authorizedTeam($request);
-        $data = $this->validated($request, $team, creating: true);
+        $data = $request->validated();
 
         if ($team->phoneExtensions()->where('extension', $data['extension'])->exists()) {
             throw ValidationException::withMessages([
@@ -75,10 +76,10 @@ class PjsipController extends Controller
         return back();
     }
 
-    public function update(Request $request, AsteriskProvisioner $provisioner): RedirectResponse
+    public function update(PjsipEndpointRequest $request, AsteriskProvisioner $provisioner): RedirectResponse
     {
         $team = $this->authorizedTeam($request);
-        $data = $this->validated($request, $team, creating: false);
+        $data = $request->validated();
 
         // Adopting an endpoint created outside the app: its secret is unknown, so it must be set.
         if (empty($data['password']) && ! $team->phoneExtensions()->where('extension', $data['extension'])->exists()) {
@@ -92,12 +93,10 @@ class PjsipController extends Controller
         return back();
     }
 
-    public function destroy(Request $request, AsteriskPjsip $pjsip, AsteriskProvisioner $provisioner): RedirectResponse
+    public function destroy(PjsipDestroyRequest $request, AsteriskPjsip $pjsip, AsteriskProvisioner $provisioner): RedirectResponse
     {
         $team = $this->authorizedTeam($request);
-        $data = $request->validate([
-            'extension' => ['required', 'string', 'regex:/^\d{2,20}$/', 'not_regex:/^00/'],
-        ]);
+        $data = $request->validated();
 
         $phone = $team->phoneExtensions()->where('extension', $data['extension'])->first();
 
@@ -107,22 +106,10 @@ class PjsipController extends Controller
         } else {
             // An endpoint that only exists in Asterisk (legacy row).
             $pjsip->delete($pjsip->endpointId($team, $data['extension']));
+            $provisioner->reloadPjsip();
         }
 
         return back();
-    }
-
-    /** @return array<string, mixed> */
-    private function validated(Request $request, Team $team, bool $creating): array
-    {
-        return $request->validate([
-            'extension' => ['required', 'string', 'regex:/^\d{2,20}$/', 'not_regex:/^00/'],
-            'user_id' => ['nullable', 'integer', Rule::exists('team_members', 'user_id')->where('team_id', $team->id)],
-            'transport' => [$creating ? 'required' : 'nullable', 'string', 'max:40', 'regex:/^[\w.-]+$/'],
-            'allow' => [$creating ? 'required' : 'nullable', 'string', 'max:80', 'regex:/^[a-z0-9_,]+$/i'],
-            'password' => [$creating ? 'required' : 'nullable', 'string', 'min:8', 'max:80'],
-            'max_contacts' => ['nullable', 'integer', 'between:1,10'],
-        ]);
     }
 
     /** @param  array<string, mixed>  $data */

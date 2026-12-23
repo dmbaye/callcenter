@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Onboarding;
 
 use App\Enums\TeamRole;
 use App\Http\Controllers\Controller;
+use App\Http\Requests\Onboarding\CompleteOnboardingRequest;
 use App\Http\Requests\Teams\SaveOnboardingRequest;
 use App\Models\Team;
 use Illuminate\Http\RedirectResponse;
@@ -89,14 +90,9 @@ class OnboardingController extends Controller
     ];
 
     /** Finish (or skip) the wizard: the team opens normally from now on. */
-    public function complete(Request $request, Team $currentTeam): RedirectResponse
+    public function complete(CompleteOnboardingRequest $request, Team $currentTeam): RedirectResponse
     {
         $this->authorizeManager($request, $currentTeam);
-
-        $request->validate([
-            'skipped' => ['sometimes', 'boolean'],
-            'next' => ['nullable', 'string', 'in:'.implode(',', array_keys(self::SETUP_ROUTES))],
-        ]);
 
         if ($currentTeam->needsOnboarding()) {
             $currentTeam->forceFill(['onboarded_at' => now()])->save();

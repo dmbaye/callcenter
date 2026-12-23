@@ -6,6 +6,9 @@ use App\Enums\AgentState;
 use App\Enums\TeamRole;
 use App\Events\MeetingNotesUpdated;
 use App\Events\MeetingsChanged;
+use App\Http\Requests\InviteMeetingRequest;
+use App\Http\Requests\MeetingNotesRequest;
+use App\Http\Requests\MeetingRequest;
 use App\Models\AgentStatus;
 use App\Models\Meeting;
 use App\Models\Team;
@@ -15,11 +18,11 @@ use App\Notifications\Meetings\MeetingCancelled;
 use App\Notifications\Meetings\MeetingScheduled;
 use App\Notifications\Meetings\MeetingStarted;
 use App\Notifications\Meetings\MeetingUpdated;
-use App\Services\AgentStates;
 use App\Services\LiveKit;
-use App\Services\MeetingCalendar;
-use App\Services\MeetingRooms;
+use App\Services\Meetings\MeetingCalendar;
+use App\Services\Meetings\MeetingRooms;
 use App\Services\PlanLimits;
+use App\Services\Telephony\AgentStates;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
@@ -28,7 +31,6 @@ use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Str;
-use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -107,11 +109,11 @@ class MeetingsController extends Controller
     }
 
     /** Start an instant meeting, or plan one for later. */
-    public function store(Request $request, Team $currentTeam): RedirectResponse
+    public function store(MeetingRequest $request, Team $currentTeam): RedirectResponse
     {
         $this->limits->ensureFeature($currentTeam, 'video', 'title');
 
-        $data = $this->validated($request, $currentTeam);
+        $data = $request->validated();
         $user = $request->user();
         $planned = ($data['mode'] ?? 'instant') === 'scheduled';
 
@@ -169,14 +171,14 @@ class MeetingsController extends Controller
      * kept attendees get the updated invitation, new ones an invitation,
      * removed ones a cancellation.
      */
-    public function update(Request $request, Team $currentTeam, Meeting $meeting): RedirectResponse
+    public function update(MeetingRequest $request, Team $currentTeam, Meeting $meeting): RedirectResponse
     {
         $this->ensureTeamMeeting($currentTeam, $meeting);
         $user = $request->user();
         abort_unless($this->canManage($user, $currentTeam, $meeting), 403);
         abort_unless($meeting->isUpcoming(), 422, __('Only a planned meeting that has not started can be changed.'));
 
-        $data = $this->validated($request, $currentTeam, scheduledOnly: true);
+        $data = $request->validated();
         $meeting->setRelation('team', $currentTeam);
 
         $before = $meeting->invitees()->pluck('users.id')->all();
@@ -390,15 +392,12 @@ class MeetingsController extends Controller
     }
 
     /** Invite more team members: a planned meeting sends invitations, a running one live notifications. */
-    public function invite(Request $request, Team $currentTeam, Meeting $meeting): RedirectResponse|JsonResponse
+    public function invite(InviteMeetingRequest $request, Team $currentTeam, Meeting $meeting): RedirectResponse|JsonResponse
     {
         $this->ensureTeamMeeting($currentTeam, $meeting);
         abort_if($meeting->isEnded(), 410, __('This meeting has ended.'));
 
-        $data = $request->validate([
-            'invitees' => ['required', 'array', 'min:1', 'max:100'],
-            'invitees.*' => ['integer', Rule::exists('team_members', 'user_id')->where('team_id', $currentTeam->id)],
-        ]);
+        $data = $request->validated();
 
         $user = $request->user();
         $meeting->setRelation('team', $currentTeam);
@@ -421,34 +420,6 @@ class MeetingsController extends Controller
         }
 
         return back();
-    }
-
-    /**
-     * @return array<string, mixed>
-     */
-    private function validated(Request $request, Team $team, bool $scheduledOnly = false): array
-    {
-        $scheduled = $scheduledOnly || $request->input('mode') === 'scheduled';
-
-        return $request->validate([
-            'mode' => ['nullable', Rule::in(['instant', 'scheduled'])],
-            'title' => [$scheduled ? 'required' : 'nullable', 'string', 'max:120'],
-            'description' => ['nullable', 'string', 'max:2000'],
-            'scheduled_at' => [$scheduled ? 'required' : 'nullable', 'date', 'after:'.now()->subMinutes(5)->toIso8601String()],
-            'duration_minutes' => [$scheduled ? 'required' : 'nullable', 'integer', Rule::in($this->durations($team))],
-            'invitees' => ['array', 'max:100'],
-            'invitees.*' => ['integer', Rule::exists('team_members', 'user_id')->where('team_id', $team->id)],
-        ], [
-            'scheduled_at.after' => __('Choose a date and time in the future.'),
-            'duration_minutes.in' => __('Your :plan plan allows meetings of up to :minutes minutes.', [
-                'plan' => $team->plan()->name,
-                'minutes' => $this->limits->limits($team)['meeting_minutes'],
-            ]),
-        ], [
-            'title' => __('title'),
-            'scheduled_at' => __('date and time'),
-            'duration_minutes' => __('duration'),
-        ]);
     }
 
     /**
@@ -525,17 +496,13 @@ class MeetingsController extends Controller
      * write wins, except over someone else's newer save: then 409 with
      * their text, and the editor chooses.
      */
-    public function notes(Request $request, Team $currentTeam, Meeting $meeting): JsonResponse
+    public function notes(MeetingNotesRequest $request, Team $currentTeam, Meeting $meeting): JsonResponse
     {
         $this->ensureTeamMeeting($currentTeam, $meeting);
         $user = $request->user();
         abort_unless($this->canEditNotes($user, $currentTeam, $meeting), 403);
 
-        $data = $request->validate([
-            'notes' => ['nullable', 'string', 'max:50000'],
-            'base' => ['nullable', 'date'],
-            'force' => ['boolean'],
-        ]);
+        $data = $request->validated();
 
         // `base` is the version the editor opened (null: there were no notes yet).
         $base = isset($data['base']) ? Carbon::parse($data['base']) : null;

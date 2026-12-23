@@ -7,8 +7,8 @@ use App\Enums\TeamPermission;
 use App\Models\AgentStateLog;
 use App\Models\Team;
 use App\Models\User;
-use App\Services\CallStats;
 use App\Services\TeamAgents;
+use App\Services\Telephony\CallStats;
 use Carbon\Carbon;
 use Illuminate\Support\Collection;
 

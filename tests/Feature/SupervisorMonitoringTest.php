@@ -3,7 +3,7 @@
 use App\Enums\TeamPermission;
 use App\Enums\TeamRole;
 use App\Models\Team;
-use App\Services\AsteriskAmi;
+use App\Services\Asterisk\AsteriskAmi;
 use Illuminate\Support\Facades\DB;
 use Mockery\MockInterface;
 
@@ -106,13 +106,20 @@ it('shows the service level of each queue when the team tracks it', function () 
         ]));
     });
 
+    DB::connection(config('asterisk.connection', 'asterisk'))->table('cdr')->insert([
+        'uniqueid' => 'sl-1',
+        'start' => now()->toDateTimeString(),
+        'lastapp' => 'Queue',
+        'accountcode' => $this->team->asterisk_key,
+    ]);
+
     $this->actingAs($supervisor)
         ->getJson(route('monitoring.status', $this->team))
         ->assertOk()
-        ->assertJsonPath('queues.0.service_level.percent', 90.0)
+        ->assertJsonPath('queues.0.service_level.percent', 84.4)
         ->assertJsonPath('queues.0.service_level.threshold', 20)
-        // Weighted by answered calls: (90 × 30 + 50 × 10) / 40 = 80.
-        ->assertJsonPath('serviceLevel.percent', 80.0)
+        // Weighted by answered+abandoned: within 27+5 over total 32+11 = 74.4%.
+        ->assertJsonPath('serviceLevel.percent', 74.4)
         ->assertJsonPath('serviceLevel.target', 80);
 });
 

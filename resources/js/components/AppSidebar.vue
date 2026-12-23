@@ -160,7 +160,7 @@ const groups = computed<NavGroup[]>(() => {
     const admin: NavEntry[] = [
         { title: t('Aide'), href: help().url, icon: LifeBuoy as any, tour: 'nav-help' },
     ];
-    if ((page.props.auth as any).user?.is_platform_admin) {
+    if ((page.props.auth as any)?.user?.is_platform_admin) {
         admin.push({ title: t('Plateforme'), href: platform().url, icon: ServerCog as any });
     }
     result.push({ label: t('GESTION'), items: admin });

@@ -17,7 +17,6 @@ use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Collection as SupportCollection;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Notification;
 use Illuminate\Validation\ValidationException;
 use Throwable;
 
@@ -348,7 +347,10 @@ class Planner
 
     public function agents(Team $team): SupportCollection
     {
-        return $team->members()->orderBy('name')->get(['users.id', 'users.name', 'users.avatar_path', 'users.job_title']);
+        return $team->members()
+            ->wherePivot('role', TeamRole::Member->value)
+            ->orderBy('name')
+            ->get(['users.id', 'users.name', 'users.avatar_path', 'users.job_title']);
     }
 
     public function isSupervisor(User $user, Team $team): bool

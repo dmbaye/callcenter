@@ -3,29 +3,25 @@
 namespace App\Http\Controllers;
 
 use App\Enums\TeamPermission;
+use App\Http\Requests\CallOutcomeFilterRequest;
+use App\Http\Requests\StoreCallOutcomeRequest;
+use App\Http\Requests\UpdateCallOutcomeRequest;
 use App\Models\CallOutcome;
 use App\Models\CrmActivity;
 use App\Models\CrmRecord;
 use App\Models\Team;
 use App\Services\Crm\CrmRecordService;
-use Carbon\Carbon;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
-use Illuminate\Validation\Rule;
 use Inertia\Inertia;
 use Inertia\Response;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class CallOutcomesController extends Controller
 {
-    public function index(Request $request, Team $currentTeam): Response
+    public function index(CallOutcomeFilterRequest $request, Team $currentTeam): Response
     {
-        $filters = $request->validate([
-            'search' => ['nullable', 'string', 'max:50'],
-            'outcome' => ['nullable', 'string', 'max:60'],
-            'direction' => ['nullable', 'in:inbound,outbound'],
-            'per_page' => ['nullable', 'integer', 'in:10,15,25,50'],
-        ]);
+        $filters = $request->filters();
 
         $canViewTeam = $request->user()->hasTeamPermission($currentTeam, TeamPermission::MonitorAgents);
 
@@ -69,9 +65,9 @@ class CallOutcomesController extends Controller
      * The same call answered twice — e.g. an agent saves a wrap-up,
      * then reopens and corrects it — must not create duplicates.
      */
-    public function store(Request $request, Team $currentTeam): RedirectResponse
+    public function store(StoreCallOutcomeRequest $request, Team $currentTeam): RedirectResponse
     {
-        $data = $this->validated($request, $currentTeam);
+        $data = $request->payload();
 
         $outcome = $request->user()->callOutcomes()->updateOrCreate(
             [
@@ -87,15 +83,12 @@ class CallOutcomesController extends Controller
         return back();
     }
 
-    public function update(Request $request, Team $currentTeam, CallOutcome $callOutcome): RedirectResponse
+    public function update(UpdateCallOutcomeRequest $request, Team $currentTeam, CallOutcome $callOutcome): RedirectResponse
     {
         $this->authorizeOwnOutcome($request, $currentTeam, $callOutcome);
 
         // The history page edits the classification only; the call itself is immutable.
-        $callOutcome->update($request->validate([
-            'outcome' => ['required', 'string', Rule::in($this->outcomeValues($currentTeam))],
-            'notes' => ['nullable', 'string', 'max:2000'],
-        ]));
+        $callOutcome->update($request->validated());
 
         return back();
     }
@@ -112,29 +105,6 @@ class CallOutcomesController extends Controller
     private function authorizeOwnOutcome(Request $request, Team $team, CallOutcome $callOutcome): void
     {
         abort_unless($callOutcome->user_id === $request->user()->id && $callOutcome->team_id === $team->id, 403);
-    }
-
-    /**
-     * @return array{caller: string, direction: string, started_at: string, ended_at: string|null, duration: int|null, outcome: string, notes: string|null}
-     */
-    private function validated(Request $request, Team $team): array
-    {
-        $data = $request->validate([
-            'caller' => ['required', 'string', 'max:40'],
-            'direction' => ['required', Rule::in(['inbound', 'outbound'])],
-            'started_at' => ['required', 'date'],
-            'ended_at' => ['nullable', 'date'],
-            'duration' => ['nullable', 'integer', 'min:0', 'max:86400'],
-            'outcome' => ['required', 'string', Rule::in($this->outcomeValues($team))],
-            'notes' => ['nullable', 'string', 'max:2000'],
-        ]);
-
-        $data['started_at'] = Carbon::parse($data['started_at'])->format('Y-m-d H:i:s');
-        $data['ended_at'] = isset($data['ended_at'])
-            ? Carbon::parse($data['ended_at'])->format('Y-m-d H:i:s')
-            : null;
-
-        return $data;
     }
 
     private function logCrmActivity(Team $team, int $userId, CallOutcome $outcome): void
@@ -187,20 +157,9 @@ class CallOutcomesController extends Controller
         app(CrmRecordService::class)->runCallOutcomeAutomations($team->id, $record->crm_object_id, $record->id, $userId, (string) ($outcome->outcome ?? ''));
     }
 
-    /** @return list<string> */
-    private function outcomeValues(Team $team): array
+    public function export(CallOutcomeFilterRequest $request, Team $currentTeam): StreamedResponse
     {
-        return array_values(array_map(fn (array $o) => $o['value'], $team->wrapUpOutcomes()));
-    }
-
-    public function export(Request $request, Team $currentTeam): StreamedResponse
-    {
-        $filters = $request->validate([
-            'search' => ['nullable', 'string', 'max:50'],
-            'outcome' => ['nullable', 'string', 'max:60'],
-            'direction' => ['nullable', 'in:inbound,outbound'],
-            'format' => ['nullable', 'in:csv,xlsx'],
-        ]);
+        $filters = $request->filters();
 
         $canViewTeam = $request->user()->hasTeamPermission($currentTeam, TeamPermission::MonitorAgents);
 

@@ -46,7 +46,7 @@ Seuls les agents **Prêt** et dont le softphone est connecté reçoivent des app
 
 ## Onglet Enregistrement et enquête
 
-- **Enregistrer** les appels de la file (formules Croissance, Pro et Corporate), avec un message d'information à l'appelant.
+- **Enregistrer** les appels de la file (formules Pro et Entreprise), avec un message d'information à l'appelant.
 - **Enquête de satisfaction** après l'appel.
 
 > **Astuce :** après chaque modification, faites un appel test vers la file et vérifiez-le dans la [supervision](/{team}/monitoring).

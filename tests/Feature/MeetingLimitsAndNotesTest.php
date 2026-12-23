@@ -55,7 +55,7 @@ function joinRoom(User $user, Meeting $meeting)
 }
 
 it('starts the plan time limit with the first person in', function () {
-    $this->team->subscription->update(['plan' => 'essentiel']);
+    $this->team->subscription->update(['plan' => 'starter']);
     $meeting = teamRoom($this->team, $this->owner);
 
     joinRoom($this->owner, $meeting)->assertOk();
@@ -66,7 +66,7 @@ it('starts the plan time limit with the first person in', function () {
 
 it('closes meetings that reach the limit and refuses late joiners', function () {
     Event::fake([MeetingEnded::class]);
-    $this->team->subscription->update(['plan' => 'essentiel']);
+    $this->team->subscription->update(['plan' => 'starter']);
     $meeting = teamRoom($this->team, $this->owner);
     joinRoom($this->owner, $meeting)->assertOk();
 
@@ -85,7 +85,7 @@ it('closes meetings that reach the limit and refuses late joiners', function () 
 });
 
 it('refuses to join after the limit even before the scheduler ran', function () {
-    $this->team->subscription->update(['plan' => 'essentiel']);
+    $this->team->subscription->update(['plan' => 'starter']);
     $meeting = teamRoom($this->team, $this->owner);
     joinRoom($this->owner, $meeting)->assertOk();
 
@@ -99,7 +99,7 @@ it('refuses to join after the limit even before the scheduler ran', function () 
 });
 
 it('only offers planned durations within the plan limit', function () {
-    $this->team->subscription->update(['plan' => 'essentiel']);
+    $this->team->subscription->update(['plan' => 'starter']);
 
     $this->actingAs($this->owner)
         ->get(route('meetings.index', ['current_team' => $this->team->slug]))

@@ -1934,6 +1934,13 @@ const en: Record<string, string> = {
 
     'Réévaluer': 'Re-evaluate',
     'déjà évalué': 'already evaluated',
+
+    'Appels sonnés non répondus par agent': 'Rang calls not answered by agent',
+    'Appels qui ont sonné chez un agent sans réponse (RINGNOANSWER).': 'Calls that rang an agent but were not answered (RINGNOANSWER).',
+    'File': 'Queue',
+    'Call ID': 'Call ID',
+    'Sonnerie': 'Ring',
+    'Aucun appel sonné sans réponse sur cette période.': 'No unanswered ring calls for this period.',
     'QA': 'QA',
 };
 

@@ -6,6 +6,8 @@ use App\Enums\CampaignStatus;
 use App\Enums\ContactStatus;
 use App\Enums\DialMode;
 use App\Http\Controllers\Controller;
+use App\Http\Requests\Campaigns\ActiveCampaignAttemptRequest;
+use App\Http\Requests\Campaigns\DisposeCampaignAttemptRequest;
 use App\Models\Campaign;
 use App\Models\CampaignAttempt;
 use App\Models\CampaignContact;
@@ -13,9 +15,9 @@ use App\Models\CampaignDisposition;
 use App\Models\SurveyQuestion;
 use App\Models\Team;
 use App\Models\User;
-use App\Services\AsteriskAmi;
-use App\Services\CampaignDialer;
-use App\Services\CampaignOutcomes;
+use App\Services\Asterisk\AsteriskAmi;
+use App\Services\Campaigns\CampaignDialer;
+use App\Services\Campaigns\CampaignOutcomes;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -34,10 +36,15 @@ class CampaignWorkspaceController extends Controller
 {
     use AuthorizesCampaigns;
 
-    public function __construct(private CampaignDialer $dialer, private CampaignOutcomes $outcomes) {}
+    public function __construct(
+        private CampaignDialer $dialer,
+        private CampaignOutcomes $outcomes,
+    ) {}
 
-    public function show(Request $request, Team $currentTeam): Response
-    {
+    public function show(
+        Request $request,
+        Team $currentTeam,
+    ): Response {
         $user = $request->user();
         $campaigns = $this->campaignsFor($user, $currentTeam);
 
@@ -122,34 +129,57 @@ class CampaignWorkspaceController extends Controller
     }
 
     /** Preview: reserve the next contact of the campaign for this agent. */
-    public function next(Request $request, Team $currentTeam, Campaign $campaign): RedirectResponse
-    {
+    public function next(
+        Request $request,
+        Team $currentTeam,
+        Campaign $campaign,
+    ): RedirectResponse {
         $this->ensureAgentOf($request->user(), $currentTeam, $campaign);
 
         if ($campaign->dial_mode !== DialMode::Preview) {
-            throw ValidationException::withMessages(['campaign' => __('Calls of this campaign are placed automatically.')]);
+            throw ValidationException::withMessages([
+                'campaign' => __('Calls of this campaign are placed automatically.'),
+            ]);
         }
 
         $this->ensureCanDial($campaign);
 
         if ($this->currentAttempt($request->user(), $currentTeam) !== null) {
-            throw ValidationException::withMessages(['campaign' => __('Qualify your current call first.')]);
+            throw ValidationException::withMessages([
+                'campaign' => __('Qualify your current call first.'),
+            ]);
         }
 
-        if (CampaignContact::query()->where('reserved_by', $request->user()->id)->where('status', ContactStatus::Reserved)->exists()) {
+        if (
+            CampaignContact::query()
+                ->where('reserved_by', $request->user()->id)
+                ->where('status', ContactStatus::Reserved)
+                ->exists()
+        ) {
             return back();
         }
 
-        if ($this->dialer->claim($campaign, 1, ContactStatus::Reserved, $request->user())->isEmpty()) {
-            Inertia::flash('toast', ['type' => 'info', 'message' => __('No contact to call right now in this campaign.')]);
+        if (
+            $this->dialer
+                ->claim($campaign, 1, ContactStatus::Reserved, $request->user())
+                ->isEmpty()
+        ) {
+            Inertia::flash('toast', [
+                'type' => 'info',
+                'message' => __('No contact to call right now in this campaign.'),
+            ]);
         }
 
         return back();
     }
 
     /** Ring the agent, then the customer (preview contact or personal callback). */
-    public function call(Request $request, Team $currentTeam, Campaign $campaign, CampaignContact $contact): RedirectResponse
-    {
+    public function call(
+        Request $request,
+        Team $currentTeam,
+        Campaign $campaign,
+        CampaignContact $contact,
+    ): RedirectResponse {
         $user = $request->user();
         $this->ensureAgentOf($user, $currentTeam, $campaign);
         abort_unless($contact->campaign_id === $campaign->id, 404);
@@ -164,7 +194,9 @@ class CampaignWorkspaceController extends Controller
         if ($currentTeam->dncNumbers()->where('phone', $contact->phone)->exists()) {
             $contact->update(['status' => ContactStatus::Dnc, 'reserved_by' => null]);
 
-            throw ValidationException::withMessages(['contact' => __('This number is on the Do-Not-Call list.')]);
+            throw ValidationException::withMessages([
+                'contact' => __('This number is on the Do-Not-Call list.'),
+            ]);
         }
 
         try {
@@ -172,17 +204,26 @@ class CampaignWorkspaceController extends Controller
         } catch (RuntimeException $exception) {
             report($exception);
 
-            throw ValidationException::withMessages(['contact' => __('The call could not be placed. Check that your softphone is connected.')]);
+            throw ValidationException::withMessages([
+                'contact' => __('The call could not be placed. Check that your softphone is connected.'),
+            ]);
         }
 
-        Inertia::flash('toast', ['type' => 'info', 'message' => __('Answer your softphone: the customer is dialled as soon as you pick up.')]);
+        Inertia::flash('toast', [
+            'type' => 'info',
+            'message' => __('Answer your softphone: the customer is dialled as soon as you pick up.'),
+        ]);
 
         return back();
     }
 
     /** Preview: not now. The contact goes back to the list for later. */
-    public function skip(Request $request, Team $currentTeam, Campaign $campaign, CampaignContact $contact): RedirectResponse
-    {
+    public function skip(
+        Request $request,
+        Team $currentTeam,
+        Campaign $campaign,
+        CampaignContact $contact,
+    ): RedirectResponse {
         $this->ensureAgentOf($request->user(), $currentTeam, $campaign);
         abort_unless($contact->campaign_id === $campaign->id && $contact->reserved_by === $request->user()->id, 403);
 
@@ -205,12 +246,11 @@ class CampaignWorkspaceController extends Controller
      * dialer shows as caller ID, among this agent's recent unqualified
      * attempts.
      */
-    public function active(Request $request, Team $currentTeam): JsonResponse
-    {
-        $data = $request->validate([
-            'number' => ['required', 'string', 'max:40'],
-            'since' => ['nullable', 'date'],
-        ]);
+    public function active(
+        ActiveCampaignAttemptRequest $request,
+        Team $currentTeam,
+    ): JsonResponse {
+        $data = $request->validated();
 
         $digits = preg_replace('/\D/', '', $data['number']);
 
@@ -218,7 +258,9 @@ class CampaignWorkspaceController extends Controller
             return response()->json(['attempt' => null]);
         }
 
-        $since = isset($data['since']) ? Carbon::parse($data['since'])->subMinutes(2) : now()->subHour();
+        $since = isset($data['since'])
+            ? Carbon::parse($data['since'])->subMinutes(2)
+            : now()->subHour();
         $tail = substr($digits, -8);
 
         $attempt = CampaignAttempt::query()
@@ -250,22 +292,25 @@ class CampaignWorkspaceController extends Controller
         ]]);
     }
 
-    public function dispose(Request $request, Team $currentTeam, CampaignAttempt $attempt): RedirectResponse|JsonResponse
-    {
+    public function dispose(
+        DisposeCampaignAttemptRequest $request,
+        Team $currentTeam,
+        CampaignAttempt $attempt,
+    ): RedirectResponse|JsonResponse {
         $user = $request->user();
         abort_unless($attempt->team_id === $currentTeam->id, 404);
         abort_unless($attempt->user_id === $user->id || $this->canOperate($user, $currentTeam), 403);
 
-        $data = $request->validate([
-            'disposition_id' => ['required', 'integer'],
-            'notes' => ['nullable', 'string', 'max:2000'],
-            'callback_at' => ['nullable', 'date'],
-        ]);
+        $data = $request->validated();
 
-        $disposition = CampaignDisposition::query()->where('campaign_id', $attempt->campaign_id)->find($data['disposition_id']);
+        $disposition = CampaignDisposition::query()
+            ->where('campaign_id', $attempt->campaign_id)
+            ->find($data['disposition_id']);
 
         if ($disposition === null) {
-            throw ValidationException::withMessages(['disposition_id' => __('Choose a wrap-up code.')]);
+            throw ValidationException::withMessages([
+                'disposition_id' => __('Choose a wrap-up code.'),
+            ]);
         }
 
         $callbackAt = isset($data['callback_at'])
@@ -279,9 +324,14 @@ class CampaignWorkspaceController extends Controller
             return response()->json(['ok' => true]);
         }
 
-        Inertia::flash('toast', ['type' => 'success', 'message' => __('Call qualified.')]);
+        Inertia::flash('toast', [
+            'type' => 'success',
+            'message' => __('Call qualified.'),
+        ]);
 
-        return to_route('campaigns.workspace', ['current_team' => $currentTeam->slug]);
+        return to_route('campaigns.workspace', [
+            'current_team' => $currentTeam->slug,
+        ]);
     }
 
     /**
@@ -290,15 +340,19 @@ class CampaignWorkspaceController extends Controller
      *
      * @return array<string, mixed>|null
      */
-    private function surveyFor(Campaign $campaign, CampaignContact $contact): ?array
-    {
+    private function surveyFor(
+        Campaign $campaign,
+        CampaignContact $contact,
+    ): ?array {
         $questions = $campaign->surveyQuestions()->get();
 
         if ($questions->isEmpty()) {
             return null;
         }
 
-        $response = $campaign->surveyResponses()->where('campaign_contact_id', $contact->id)->first();
+        $response = $campaign->surveyResponses()
+            ->where('campaign_contact_id', $contact->id)
+            ->first();
 
         return [
             'questions' => $questions->map(fn (SurveyQuestion $q) => $q->toBuilder())->values()->all(),
@@ -320,7 +374,8 @@ class CampaignWorkspaceController extends Controller
         }
 
         try {
-            return collect(app(AsteriskAmi::class)->snapshot()['queues']['members'] ?? []);
+            return collect(app(AsteriskAmi::class)
+                ->snapshot()['queues']['members'] ?? []);
         } catch (\Throwable) {
             return null;
         }
@@ -341,8 +396,11 @@ class CampaignWorkspaceController extends Controller
      * The agent's call in progress, or the last connected call still
      * waiting for its wrap-up code.
      */
-    private function currentAttempt(User $user, Team $team, ?int $preferred = null): ?CampaignAttempt
-    {
+    private function currentAttempt(
+        User $user,
+        Team $team,
+        ?int $preferred = null,
+    ): ?CampaignAttempt {
         return CampaignAttempt::query()
             ->with(['campaign.dispositions', 'contact'])
             ->where('team_id', $team->id)
@@ -358,8 +416,10 @@ class CampaignWorkspaceController extends Controller
     }
 
     /** Placeholders like {first_name} or {company}; unknown ones stay visible. */
-    private function renderScript(Campaign $campaign, CampaignContact $contact): string
-    {
+    private function renderScript(
+        Campaign $campaign,
+        CampaignContact $contact,
+    ): string {
         $values = $contact->placeholders();
 
         return (string) preg_replace_callback('/\{\s*([A-Za-z0-9_]+)\s*\}/', fn ($m) => array_key_exists(strtolower($m[1]), $values)
@@ -384,28 +444,43 @@ class CampaignWorkspaceController extends Controller
         ];
     }
 
-    private function ensureAgentOf(User $user, Team $team, Campaign $campaign): void
-    {
+    private function ensureAgentOf(
+        User $user,
+        Team $team,
+        Campaign $campaign,
+    ): void {
         $this->ensureTeamCampaign($team, $campaign);
 
-        abort_unless($campaign->queue?->members()->where('users.id', $user->id)->exists(), 403, __('You are not an agent of this campaign.'));
+        abort_unless(
+            $campaign->queue?->members()->where('users.id', $user->id)->exists(),
+            403,
+            __('You are not an agent of this campaign.'),
+        );
     }
 
-    private function ensureCanDial(Campaign $campaign, bool $checkHours = true): void
-    {
+    private function ensureCanDial(
+        Campaign $campaign,
+        bool $checkHours = true,
+    ): void {
         if (! $campaign->isRunning()) {
-            throw ValidationException::withMessages(['campaign' => __('This campaign is not running.')]);
+            throw ValidationException::withMessages([
+                'campaign' => __('This campaign is not running.'),
+            ]);
         }
 
         // Callback lists belong to inbound queues: every plan has them.
         $planAllows = $campaign->isCallbackList() || $campaign->team->plan()->allows('campaigns');
 
         if (! $planAllows || ! $campaign->team->hasUsableSubscription()) {
-            throw ValidationException::withMessages(['campaign' => __('This feature is not included in your :plan plan.', ['plan' => $campaign->team->plan()->name])]);
+            throw ValidationException::withMessages([
+                'campaign' => __('This feature is not included in your :plan plan.', ['plan' => $campaign->team->plan()->name]),
+            ]);
         }
 
         if ($checkHours && ! $campaign->isWithinCallingHours()) {
-            throw ValidationException::withMessages(['campaign' => __('Outside the calling hours of this campaign.')]);
+            throw ValidationException::withMessages([
+                'campaign' => __('Outside the calling hours of this campaign.'),
+            ]);
         }
     }
 }

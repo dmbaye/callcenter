@@ -3,16 +3,15 @@
 namespace App\Http\Controllers\Settings;
 
 use App\Http\Controllers\Controller;
-use App\Http\Middleware\SetLocale;
-use App\Models\User;
 use App\Http\Requests\Settings\ProfileDeleteRequest;
 use App\Http\Requests\Settings\ProfileUpdateRequest;
+use App\Http\Requests\Settings\UpdateLocaleRequest;
+use App\Models\User;
 use Illuminate\Contracts\Auth\MustVerifyEmail;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Storage;
-use Illuminate\Validation\Rule;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -68,11 +67,9 @@ class ProfileController extends Controller
     }
 
     /** Switch the interface language (fr | en) from anywhere. */
-    public function locale(Request $request): RedirectResponse
+    public function locale(UpdateLocaleRequest $request): RedirectResponse
     {
-        $locale = $request->validate([
-            'locale' => ['required', 'string', Rule::in(SetLocale::SUPPORTED)],
-        ])['locale'];
+        $locale = $request->locale();
 
         $request->user()->forceFill(['locale' => $locale])->save();
 

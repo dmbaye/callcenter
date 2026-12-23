@@ -1,8 +1,8 @@
 <?php
 
 use App\Models\Team;
-use App\Services\AsteriskDialplan;
-use App\Services\AsteriskProvisioner;
+use App\Services\Asterisk\AsteriskDialplan;
+use App\Services\Asterisk\AsteriskProvisioner;
 use Illuminate\Support\Facades\DB;
 
 beforeEach(function () {

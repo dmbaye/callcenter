@@ -29,6 +29,11 @@ test('guests are sent to the login page', function () {
 });
 
 test('the help center recommends articles for the reader role', function (TeamRole $role, array $audience) {
+    $mode = $this->team->usage_mode ?? Team::USAGE_CALL_CENTER;
+    $visibleArticles = collect(config('help.articles'))
+        ->filter(fn (array $meta) => in_array($mode, $meta['modes'] ?? Team::USAGE_MODES, true))
+        ->count();
+
     $this->actingAs(helpReader($this->team, $role))
         ->get(route('help.index'))
         ->assertOk()
@@ -36,7 +41,7 @@ test('the help center recommends articles for the reader role', function (TeamRo
             ->component('help/Index')
             ->where('audience', $audience)
             ->has('sections', count(config('help.sections')))
-            ->has('searchIndex', count(config('help.articles'))));
+            ->has('searchIndex', $visibleArticles));
 })->with([
     'agent' => [TeamRole::Member, ['all', 'agent']],
     'supervisor' => [TeamRole::Supervisor, ['all', 'agent', 'supervisor']],

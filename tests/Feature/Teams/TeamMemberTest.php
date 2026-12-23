@@ -3,8 +3,8 @@
 use App\Enums\TeamRole;
 use App\Models\Team;
 use App\Models\User;
-use App\Services\AsteriskProvisioner;
-use App\Services\AsteriskQueueMembers;
+use App\Services\Asterisk\AsteriskProvisioner;
+use App\Services\Asterisk\AsteriskQueueMembers;
 use Illuminate\Support\Facades\DB;
 
 beforeEach(function () {
@@ -287,7 +287,7 @@ test('team member creation requires sip credentials', function () {
     ])->assertSessionHasErrors(['sip_extension', 'sip_secret']);
 });
 
-test('an agent always needs sip credentials, even when asked for no phone', function () {
+test('an agent can be created without a phone when explicitly requested', function () {
     $owner = User::factory()->create();
     $team = Team::factory()->create();
     $team->members()->attach($owner, ['role' => TeamRole::Owner->value]);
@@ -299,7 +299,10 @@ test('an agent always needs sip credentials, even when asked for no phone', func
         'password_confirmation' => 'StrongPassword123!',
         'role' => TeamRole::Member->value,
         'with_phone' => '0',
-    ])->assertSessionHasErrors(['sip_extension', 'sip_secret']);
+    ])->assertSessionHasNoErrors();
+
+    $user = User::query()->where('email', 'agent@example.com')->firstOrFail();
+    expect($user->phoneExtensionFor($team))->toBeNull();
 });
 
 test('supervisors and planners can be created without a phone or a queue', function (TeamRole $role) {

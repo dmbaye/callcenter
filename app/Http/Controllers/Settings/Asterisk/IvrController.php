@@ -4,15 +4,17 @@ namespace App\Http\Controllers\Settings\Asterisk;
 
 use App\Enums\RouteDestination;
 use App\Http\Controllers\Controller;
+use App\Http\Requests\Settings\InboundNumberRequest;
+use App\Http\Requests\Settings\IvrMenuRequest;
+use App\Http\Requests\Settings\ReplaceInboundNumberRequest;
 use App\Models\Campaign;
 use App\Models\InboundNumber;
 use App\Models\IvrMenu;
 use App\Models\Team;
-use App\Services\AsteriskDialplan;
-use App\Services\NumberPool;
+use App\Services\Asterisk\AsteriskDialplan;
+use App\Services\Telephony\NumberPool;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
-use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -65,10 +67,10 @@ class IvrController extends Controller
         ]);
     }
 
-    public function storeMenu(Request $request): RedirectResponse
+    public function storeMenu(IvrMenuRequest $request): RedirectResponse
     {
         $team = $this->authorizedTeam($request);
-        $team->ivrMenus()->create($this->validatedMenu($request, $team));
+        $team->ivrMenus()->create($this->menuPayload($request, $team));
         $this->dialplan->syncTeamRouting($team);
 
         Inertia::flash('toast', ['type' => 'success', 'message' => __('Voice menu saved.')]);
@@ -76,12 +78,12 @@ class IvrController extends Controller
         return back();
     }
 
-    public function updateMenu(Request $request, IvrMenu $menu): RedirectResponse
+    public function updateMenu(IvrMenuRequest $request, IvrMenu $menu): RedirectResponse
     {
         $team = $this->authorizedTeam($request);
         abort_unless($menu->team_id === $team->id, 404);
 
-        $menu->update($this->validatedMenu($request, $team));
+        $menu->update($this->menuPayload($request, $team));
         $this->dialplan->syncTeamRouting($team);
 
         Inertia::flash('toast', ['type' => 'success', 'message' => __('Voice menu saved.')]);
@@ -103,11 +105,11 @@ class IvrController extends Controller
     }
 
     /** The customer's own number (a number of the platform pool is taken with claimNumber). */
-    public function storeNumber(Request $request): RedirectResponse
+    public function storeNumber(InboundNumberRequest $request): RedirectResponse
     {
         $team = $this->authorizedTeam($request);
         $number = $team->inboundNumbers()->create([
-            ...$this->validatedNumber($request, $team),
+            ...$this->numberPayload($request, $team),
             'source' => InboundNumber::SOURCE_OWN,
         ]);
         $number->setRelation('team', $team);
@@ -118,13 +120,13 @@ class IvrController extends Controller
         return back();
     }
 
-    public function updateNumber(Request $request, InboundNumber $number): RedirectResponse
+    public function updateNumber(InboundNumberRequest $request, InboundNumber $number): RedirectResponse
     {
         $team = $this->authorizedTeam($request);
         abort_unless($number->team_id === $team->id, 404);
 
         $previous = $number->number;
-        $data = $this->validatedNumber($request, $team, $number->id, $number->fromPool() ? $number->number : null);
+        $data = $this->numberPayload($request, $team, $number);
 
         // A number lent by the platform keeps its digits: replace it instead.
         if ($number->fromPool()) {
@@ -171,17 +173,13 @@ class IvrController extends Controller
     }
 
     /** Keep the routing, swap the platform number for the customer's own one. */
-    public function replaceNumber(Request $request, InboundNumber $number): RedirectResponse
+    public function replaceNumber(ReplaceInboundNumberRequest $request, InboundNumber $number): RedirectResponse
     {
         $team = $this->authorizedTeam($request);
         abort_unless($number->team_id === $team->id, 404);
 
-        $data = $request->validate([
-            'own_number' => ['required', 'string', 'max:32', 'regex:/^\+?[0-9]{2,31}$/', Rule::unique('inbound_numbers', 'number'), $this->notInPool()],
-        ]);
-
         $number->setRelation('team', $team);
-        $replacement = $this->pool->replaceWithOwn($number, $data['own_number']);
+        $replacement = $this->pool->replaceWithOwn($number, $request->ownNumber());
 
         Inertia::flash('toast', ['type' => 'success', 'message' => __('Calls to :number now follow the same routing.', ['number' => $replacement->number])]);
 
@@ -199,22 +197,9 @@ class IvrController extends Controller
     }
 
     /** @return array<string, mixed> */
-    private function validatedMenu(Request $request, Team $team): array
+    private function menuPayload(IvrMenuRequest $request, Team $team): array
     {
-        $data = $request->validate([
-            'name' => ['required', 'string', 'max:80'],
-            'greeting_sound' => ['required', ...self::SOUND],
-            'invalid_sound' => ['nullable', ...self::SOUND],
-            'timeout' => ['required', 'integer', 'min:1', 'max:30'],
-            'max_retries' => ['required', 'integer', 'min:1', 'max:5'],
-            'options' => ['array', 'max:11'],
-            'options.*.digit' => ['required', 'string', 'regex:/^[0-9*]$/', 'distinct'],
-            'options.*.label' => ['nullable', 'string', 'max:40'],
-            'options.*.type' => ['required', Rule::enum(RouteDestination::class)],
-            'options.*.target' => ['nullable'],
-            'fallback_type' => ['required', Rule::enum(RouteDestination::class)],
-            'fallback_target' => ['nullable'],
-        ]);
+        $data = $request->validated();
 
         $options = [];
 
@@ -240,16 +225,10 @@ class IvrController extends Controller
     }
 
     /** @return array<string, mixed> */
-    private function validatedNumber(Request $request, Team $team, ?int $ignoreId = null, ?string $poolNumber = null): array
+    private function numberPayload(InboundNumberRequest $request, Team $team, ?InboundNumber $number = null): array
     {
-        $data = $request->validate([
-            'number' => $poolNumber !== null
-                ? ['nullable']
-                : ['required', 'string', 'max:32', 'regex:/^\+?[0-9]{2,31}$/', Rule::unique('inbound_numbers', 'number')->ignore($ignoreId), $this->notInPool()],
-            'label' => ['nullable', 'string', 'max:80'],
-            'destination_type' => ['required', Rule::enum(RouteDestination::class)],
-            'destination_target' => ['nullable'],
-        ]);
+        $data = $request->validated();
+        $poolNumber = $number?->fromPool() ? $number->number : null;
 
         if (($data['destination_type'] ?? null) === RouteDestination::Hangup->value) {
             throw ValidationException::withMessages(['destination_type' => __('Choose where calls to this number go.')]);

@@ -41,7 +41,7 @@ const props = defineProps<{
         without_extension: string[];
         without_queue: string[];
     };
-    queues: { id: number; name: string; total: number; answered: number; missed: number; answer_rate: number }[];
+    queues: { id: number; name: string; total: number; answered: number; missed: number; abandoned?: number; answer_rate: number }[];
     serviceLevel?: { target: number; percent: number | null } | null;
     outboundCampaigns?: {
         id: number;
@@ -311,6 +311,10 @@ const hasSetupIssues = computed(
                                     <div class="text-right">
                                         <p class="text-[11px] text-muted-foreground">{{ t('Manqués') }}</p>
                                         <p class="font-semibold tabular-nums" :class="queue.missed > 0 ? 'text-negative-strong' : ''">{{ queue.missed }}</p>
+                                    </div>
+                                    <div class="text-right">
+                                        <p class="text-[11px] text-muted-foreground">{{ t('Abandonnés') }}</p>
+                                        <p class="font-semibold tabular-nums" :class="(queue.abandoned ?? 0) > 0 ? 'text-warning-strong' : ''">{{ queue.abandoned ?? 0 }}</p>
                                     </div>
                                 </div>
                             </div>

@@ -4,7 +4,7 @@ namespace App\Notifications\Meetings;
 
 use App\Models\Meeting;
 use App\Models\User;
-use App\Services\MeetingCalendar;
+use App\Services\Meetings\MeetingCalendar;
 
 /** Cancelled (or the attendee was removed): the attachment removes the calendar event. */
 class MeetingCancelled extends EmailedMeetingNotification

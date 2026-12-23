@@ -12,6 +12,34 @@ use App\Models\Team;
  */
 final class ReportingSettings
 {
+    /**
+     * @param  array<string, mixed>  $validated
+     * @return array<string, mixed>
+     */
+    public static function merge(Team $team, array $validated): array
+    {
+        $settings = self::forTeam($team);
+        $settings['service_level'] = [
+            'target_seconds' => (int) $validated['service_level']['target_seconds'],
+            'short_abandon_seconds' => (int) $validated['service_level']['short_abandon_seconds'],
+            'count_abandoned' => (bool) $validated['service_level']['count_abandoned'],
+        ];
+        $settings['dashboard_kpis'] = array_values(array_filter($validated['dashboard_kpis'] ?? $settings['dashboard_kpis'] ?? []));
+        $settings['outcome_mappings'] = array_filter($validated['outcome_mappings'] ?? $settings['outcome_mappings'] ?? [], fn ($v) => is_string($v) && $v !== '');
+        $settings['alerts'] = [
+            'abandonment_rate_max' => ($validated['alerts']['abandonment_rate_max'] ?? null) !== null && $validated['alerts']['abandonment_rate_max'] !== '' ? (float) $validated['alerts']['abandonment_rate_max'] : null,
+            'service_level_min' => ($validated['alerts']['service_level_min'] ?? null) !== null && $validated['alerts']['service_level_min'] !== '' ? (float) $validated['alerts']['service_level_min'] : null,
+            'missed_calls_max' => ($validated['alerts']['missed_calls_max'] ?? null) !== null && $validated['alerts']['missed_calls_max'] !== '' ? (int) $validated['alerts']['missed_calls_max'] : null,
+        ];
+        if (isset($validated['access']) && is_array($validated['access'])) {
+            $settings['access'] = collect($validated['access'])->map(
+                fn ($roles) => is_array($roles) ? array_values(array_filter($roles, 'is_string')) : []
+            )->all();
+        }
+
+        return $settings;
+    }
+
     /** @return array<string, mixed> */
     public static function forTeam(Team $team): array
     {

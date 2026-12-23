@@ -2,10 +2,10 @@
 
 namespace App\Console\Commands;
 
-use App\Services\AsteriskAmiListener;
-use App\Services\CampaignCallEvents;
-use App\Services\InboundCallEvents;
+use App\Services\Asterisk\AsteriskAmiListener;
+use App\Services\Campaigns\CampaignCallEvents;
 use App\Services\MonitoringNotifier;
+use App\Services\Telephony\InboundCallEvents;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\Log;
 
@@ -36,8 +36,8 @@ class AsteriskAmiListen extends Command
             function (array $event) use ($campaignEvents, $inboundEvents): void {
                 Log::channel('ami')->debug('AMI event', [
                     'event' => $event['Event'] ?? null,
-                    'user_event' => $event['UserEvent',
-                ] ?? null]);
+                    'user_event' => $event['UserEvent'] ?? null,
+                ]);
                 $campaignEvents->handle($event);
                 $inboundEvents->handle($event);
             },

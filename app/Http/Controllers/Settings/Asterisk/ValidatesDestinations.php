@@ -4,7 +4,7 @@ namespace App\Http\Controllers\Settings\Asterisk;
 
 use App\Enums\RouteDestination;
 use App\Models\Team;
-use App\Services\AsteriskDialplan;
+use App\Services\Asterisk\AsteriskDialplan;
 use Illuminate\Validation\ValidationException;
 
 trait ValidatesDestinations

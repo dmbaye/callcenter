@@ -4,11 +4,9 @@ Les réunions vidéo servent aux briefings d'équipe, formations et points rapid
 
 | Offre | Participants | Durée maximale d'une réunion | Qualité vidéo |
 | --- | --- | --- | --- |
-| Starter | 3 | 20 min | Standard (360p) |
 | Essentiel | 5 | 40 min | Standard (360p) |
-| Croissance | 8 | 2 h | HD (720p) |
 | Pro | 10 | 4 h | HD (720p) |
-| Corporate | 50 | 24 h | Full HD (1080p) |
+| Entreprise | 50 | 24 h | Full HD (1080p) |
 
 En qualité standard, la caméra est envoyée en 360p et le partage d'écran en 720p à 5 images par seconde. En HD, caméra et partage d'écran passent en 720p ; en Full HD, en 1080p. Chaque participant reçoit la qualité qui convient à la taille de la vignette et à sa connexion : une connexion faible bascule automatiquement sur une qualité plus basse.
 
@@ -100,7 +98,7 @@ En quittant la réunion, **vous restez en Non prêt** : une notification propose
 | Caméra | Allume ou éteint votre caméra. |
 | Partager | Montre une fenêtre ou votre écran (ordinateur uniquement). |
 | Inviter | Invite d'autres membres : ils reçoivent une notification avec le lien. |
-| Enregistrer | Enregistre la réunion (formule Corporate ; organisateur, superviseurs et administrateurs). |
+| Enregistrer | Enregistre la réunion (formule Entreprise ; organisateur, superviseurs et administrateurs). |
 | Quitter | Vous quittez ; la réunion continue pour les autres. La flèche à côté propose **Terminer pour tous** (organisateur, superviseurs et administrateurs). |
 
 En haut de l'écran, le bouton **participants** liste qui est dans la réunion et qui est invité mais pas encore là ; le bouton **informations** donne l'horaire, l'ordre du jour et le lien à copier.

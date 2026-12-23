@@ -9,19 +9,20 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\Teams\DeleteTeamRequest;
 use App\Http\Requests\Teams\SaveTeamRequest;
 use App\Http\Requests\Teams\UpdateOrganizationProfileRequest;
+use App\Http\Requests\Teams\UpdateTeamUsageRequest;
+use App\Models\Campaign;
 use App\Models\InboundNumber;
 use App\Models\OutboundRate;
 use App\Models\Team;
 use App\Models\User;
-use App\Services\AsteriskProvisioner;
-use App\Services\NumberPool;
-use App\Services\OutboundUsage;
+use App\Services\Asterisk\AsteriskProvisioner;
 use App\Services\PlanLimits;
+use App\Services\Telephony\NumberPool;
+use App\Services\Telephony\OutboundUsage;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
-use Illuminate\Validation\Rule;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -44,6 +45,8 @@ class TeamController extends Controller
      */
     public function store(SaveTeamRequest $request, CreateTeam $createTeam): RedirectResponse
     {
+        Gate::authorize('create', Team::class);
+
         $team = $createTeam->handle($request->user(), $request->validated('name'));
 
         Inertia::flash('toast', ['type' => 'success', 'message' => __('Team created.')]);
@@ -80,7 +83,19 @@ class TeamController extends Controller
             ],
             'profile' => $team->profilePayload(),
             'profileOptions' => Team::profileOptions(),
-            'queueOptions' => $team->callQueues()->orderBy('name')->pluck('name')->values()->all(),
+            'queueOptions' => (function () use ($team) {
+                $campaignQueueIds = Campaign::query()
+                    ->where('team_id', $team->id)
+                    ->whereNotNull('call_queue_id')
+                    ->pluck('call_queue_id');
+
+                return $team->callQueues()
+                    ->when($campaignQueueIds->isNotEmpty(), fn ($q) => $q->whereNotIn('id', $campaignQueueIds))
+                    ->orderBy('name')
+                    ->pluck('name')
+                    ->values()
+                    ->all();
+            })(),
             'members' => $team->members()->get()->map(function (User $member) {
                 /** @var Membership $membership */
                 $membership = $member->getRelation('pivot');
@@ -198,13 +213,11 @@ class TeamController extends Controller
      * internal pauses running campaigns; queues, numbers and history are
      * kept and come back when the call center is turned on again.
      */
-    public function updateUsage(Request $request, Team $team): RedirectResponse
+    public function updateUsage(UpdateTeamUsageRequest $request, Team $team): RedirectResponse
     {
         Gate::authorize('update', $team);
 
-        $mode = $request->validate([
-            'usage_mode' => ['required', 'string', Rule::in(Team::USAGE_MODES)],
-        ])['usage_mode'];
+        $mode = $request->validated('usage_mode');
 
         $team->update(['usage_mode' => $mode]);
 

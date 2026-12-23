@@ -24,6 +24,8 @@ beforeEach(function () {
         'billing.cinetpay.secret_key' => 'test-secret',
     ]);
 
+    createAsteriskTables();
+
     $this->owner = User::factory()->create();
     $this->team = Team::factory()->create();
     $this->team->members()->attach($this->owner, ['role' => TeamRole::Owner->value]);
@@ -75,14 +77,16 @@ it('starts every new team on the free trial', function () {
 });
 
 it('renders the pricing page from the configured plans', function () {
+    $plans = array_values(config('billing.plans'));
+
     $this->get('/pricing')->assertOk()->assertInertia(fn (Assert $page) => $page
         ->component('marketing/Pricing')
-        ->has('plans', count(config('billing.plans')))
+        ->has('plans', count($plans))
         ->where('plans.0.code', array_key_first(config('billing.plans')))
-        ->where('plans.0.monthlyPrice', 10000)
-        ->where('plans.3.code', 'pro')
-        ->where('plans.3.monthlyPrice', 150000)
-        ->where('plans.3.annualPrice', 1500000)
+        ->where('plans.0.monthlyPrice', $plans[0]['monthly_price'])
+        ->where('plans.1.code', 'pro')
+        ->where('plans.1.monthlyPrice', $plans[1]['monthly_price'])
+        ->where('plans.1.annualPrice', $plans[1]['monthly_price'] * 10)
     );
 });
 
@@ -107,9 +111,10 @@ it('creates a pending payment and sends the customer to CinetPay', function () {
         ->assertRedirect('https://checkout.cinetpay.com/payment/abc');
 
     $payment = $this->team->payments()->sole();
+    $plan = Plan::findOrFail('entreprise');
 
     expect($payment->status)->toBe(PaymentStatus::Pending)
-        ->and($payment->amount)->toBe((375000 + 2 * 7500) * 10)
+        ->and($payment->amount)->toBe($plan->price(BillingCycle::Annual, 2))
         ->and($payment->extra_agents)->toBe(2);
 
     Http::assertSent(fn ($request) => str_ends_with($request->url(), '/payment')
@@ -127,7 +132,7 @@ it('refuses a downgrade the team does not fit in', function () {
     Http::fake();
 
     $this->actingAs($this->owner)
-        ->post('/settings/billing/checkout', ['plan' => 'essentiel', 'cycle' => 'monthly'])
+        ->post('/settings/billing/checkout', ['plan' => 'starter', 'cycle' => 'monthly'])
         ->assertSessionHasErrors('plan');
 
     expect($this->team->payments()->count())->toBe(0);
@@ -210,12 +215,15 @@ it('checks the payment when the customer comes back and lands on billing', funct
 it('converts unused paid time when changing plan', function () {
     $this->freezeSecond();
     $subscription = $this->team->subscription;
-    $subscription->update(['plan' => 'essentiel', 'on_trial' => false, 'billing_cycle' => BillingCycle::Monthly, 'ends_at' => now()->addDays(30)]);
+    $subscription->update(['plan' => 'starter', 'on_trial' => false, 'billing_cycle' => BillingCycle::Monthly, 'ends_at' => now()->addDays(30)]);
 
     $end = app(Billing::class)->newPeriodEnd($subscription->fresh(), Plan::findOrFail('pro'), BillingCycle::Monthly, 0, now());
 
-    // 30 days of Essentiel (35 000/30 per day) = 7 days of Pro (150 000/30 per day).
-    expect((int) round(now()->addMonthNoOverflow()->diffInDays($end)))->toBe(7);
+    $starter = Plan::findOrFail('starter');
+    $pro = Plan::findOrFail('pro');
+    $expectedDays = (int) round(30 * ($starter->price(BillingCycle::Monthly) / $pro->price(BillingCycle::Monthly)));
+
+    expect((int) round(now()->addMonthNoOverflow()->diffInDays($end)))->toBe($expectedDays);
 });
 
 it('extends a renewal from the current end date', function () {
@@ -263,7 +271,9 @@ it('keeps a running paid period instead of switching to the free plan', function
 
 it('refuses the free plan when the team is above its limits', function () {
     config(['billing.plans.starter.monthly_price' => 0]);
-    foreach (range(1, 3) as $i) {
+
+    $agentLimit = (int) config('billing.plans.starter.limits.agents', 5);
+    foreach (range(1, $agentLimit + 1) as $i) {
         $this->team->members()->attach(User::factory()->create(), ['role' => TeamRole::Member->value]);
     }
 
@@ -273,6 +283,7 @@ it('refuses the free plan when the team is above its limits', function () {
 });
 
 it('closes live supervision on plans without monitoring', function () {
+    config(['billing.plans.starter.features.monitoring' => false]);
     $this->team->subscription()->update(['plan' => 'starter', 'on_trial' => false]);
 
     $this->actingAs($this->owner)

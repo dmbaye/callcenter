@@ -41,7 +41,7 @@ return [
     ],
 
     // Free trial given once to every new team.
-    'trial_plan' => env('BILLING_TRIAL_PLAN', 'essentiel'),
+    'trial_plan' => env('BILLING_TRIAL_PLAN', 'starter'),
     'trial_days' => (int) env('BILLING_TRIAL_DAYS', 14),
 
     // Reminder before the end of a period, then grace before read-only.

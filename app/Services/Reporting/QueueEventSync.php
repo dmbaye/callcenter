@@ -5,7 +5,7 @@ namespace App\Services\Reporting;
 use App\Models\QueueEvent;
 use App\Models\Team;
 use App\Models\User;
-use App\Services\AsteriskQueueMembers;
+use App\Services\Asterisk\AsteriskQueueMembers;
 use App\Services\TeamAgents;
 use Carbon\Carbon;
 use Throwable;

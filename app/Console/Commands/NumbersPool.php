@@ -4,7 +4,7 @@ namespace App\Console\Commands;
 
 use App\Models\PoolNumber;
 use App\Models\Team;
-use App\Services\NumberPool;
+use App\Services\Telephony\NumberPool;
 use Illuminate\Console\Command;
 
 /**

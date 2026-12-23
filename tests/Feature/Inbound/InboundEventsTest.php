@@ -8,7 +8,7 @@ use App\Events\InboundCallOffered;
 use App\Models\Campaign;
 use App\Models\Team;
 use App\Models\User;
-use App\Services\InboundCallEvents;
+use App\Services\Telephony\InboundCallEvents;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;
 use Inertia\Testing\AssertableInertia as Assert;

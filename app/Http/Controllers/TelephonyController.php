@@ -2,8 +2,9 @@
 
 namespace App\Http\Controllers;
 
+use App\Http\Requests\SipLogRequest;
 use App\Models\Team;
-use App\Services\AsteriskAmi;
+use App\Services\Asterisk\AsteriskAmi;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Log;
@@ -84,13 +85,9 @@ class TelephonyController extends Controller
         return response()->json(['ok' => true, ...$result]);
     }
 
-    public function sipLog(Request $request, Team $currentTeam): JsonResponse
+    public function sipLog(SipLogRequest $request, Team $currentTeam): JsonResponse
     {
-        $data = $request->validate([
-            'level' => ['nullable', 'string', 'in:debug,info,warning,error'],
-            'message' => ['required', 'string', 'max:2000'],
-            'context' => ['nullable', 'array'],
-        ]);
+        $data = $request->validated();
 
         $user = $request->user();
         $level = $data['level'] ?? 'info';

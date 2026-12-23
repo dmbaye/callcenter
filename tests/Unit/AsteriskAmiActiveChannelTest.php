@@ -1,6 +1,6 @@
 <?php
 
-use App\Services\AsteriskAmi;
+use App\Services\Asterisk\AsteriskAmi;
 
 // Shapes below match what Asterisk 12+ returns for CoreShowChannels:
 // there is no "BridgedChannel" field, a bridged call carries a "BridgeId".

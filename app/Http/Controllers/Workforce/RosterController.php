@@ -3,6 +3,8 @@
 namespace App\Http\Controllers\Workforce;
 
 use App\Http\Controllers\Controller;
+use App\Http\Requests\Workforce\StoreRosterAssignmentRequest;
+use App\Http\Requests\Workforce\WeekActionRequest;
 use App\Models\LeaveRequest;
 use App\Models\ShiftAssignment;
 use App\Models\ShiftTemplate;
@@ -13,7 +15,6 @@ use App\Support\Workforce;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
-use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -106,17 +107,11 @@ class RosterController extends Controller
         ]);
     }
 
-    public function store(Request $request, Team $currentTeam): RedirectResponse
+    public function store(StoreRosterAssignmentRequest $request, Team $currentTeam): RedirectResponse
     {
         $this->ensureSupervisor($request, $currentTeam);
         $this->planner->ensureSetup($currentTeam);
-
-        $data = $request->validate([
-            'user_id' => ['required', 'integer', Rule::exists('team_members', 'user_id')->where('team_id', $currentTeam->id)],
-            'shift_template_id' => ['required', 'integer', Rule::exists('shift_templates', 'id')->where('team_id', $currentTeam->id)->where('active', true)],
-            'dates' => ['required', 'array', 'min:1', 'max:31'],
-            'dates.*' => ['date_format:Y-m-d'],
-        ]);
+        $data = $request->validated();
 
         $agent = User::query()->findOrFail($data['user_id']);
         $template = ShiftTemplate::query()->findOrFail($data['shift_template_id']);
@@ -155,13 +150,11 @@ class RosterController extends Controller
         return back();
     }
 
-    public function copyWeek(Request $request, Team $currentTeam): RedirectResponse
+    public function copyWeek(WeekActionRequest $request, Team $currentTeam): RedirectResponse
     {
         $this->ensureSupervisor($request, $currentTeam);
         $this->planner->ensureSetup($currentTeam);
-
-        $data = $request->validate(['week' => ['required', 'date_format:Y-m-d']]);
-        $to = Workforce::weekStart($data['week']);
+        $to = Workforce::weekStart($request->week());
         $result = $this->planner->copyWeek($currentTeam, $to->subWeek(), $to, $request->user());
 
         Inertia::flash('toast', [
@@ -174,12 +167,10 @@ class RosterController extends Controller
         return back();
     }
 
-    public function notifyWeek(Request $request, Team $currentTeam): RedirectResponse
+    public function notifyWeek(WeekActionRequest $request, Team $currentTeam): RedirectResponse
     {
         $this->ensureSupervisor($request, $currentTeam);
-        $data = $request->validate(['week' => ['required', 'date_format:Y-m-d']]);
-
-        $count = $this->planner->notifyWeek($currentTeam, Workforce::weekStart($data['week']));
+        $count = $this->planner->notifyWeek($currentTeam, Workforce::weekStart($request->week()));
 
         Inertia::flash('toast', ['type' => 'success', 'message' => __(':count agent(s) notified of their schedule.', ['count' => $count])]);
 

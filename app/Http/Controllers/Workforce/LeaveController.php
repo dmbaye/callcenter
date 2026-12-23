@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Workforce;
 
 use App\Http\Controllers\Controller;
+use App\Http\Requests\Workforce\StoreLeaveRequest;
 use App\Models\LeaveRequest;
 use App\Models\Team;
 use App\Services\Workforce\Leaves;
@@ -47,24 +48,10 @@ class LeaveController extends Controller
         ]);
     }
 
-    public function store(Request $request, Team $currentTeam): RedirectResponse
+    public function store(StoreLeaveRequest $request, Team $currentTeam): RedirectResponse
     {
-        $data = $request->validate([
-            'leave_type_id' => ['required', 'integer'],
-            'start_date' => ['required', 'date_format:Y-m-d'],
-            'end_date' => ['nullable', 'date_format:Y-m-d'],
-            'partial' => ['boolean'],
-            'start_time' => ['nullable', 'required_if:partial,true', 'date_format:H:i'],
-            'end_time' => ['nullable', 'required_if:partial,true', 'date_format:H:i'],
-            'reason' => ['nullable', 'string', 'max:500'],
-        ]);
-
-        if (! $request->boolean('partial')) {
-            $data['start_time'] = $data['end_time'] = null;
-        }
-
         $this->planner->ensureSetup($currentTeam);
-        $this->leaves->submit($currentTeam, $request->user(), $data);
+        $this->leaves->submit($currentTeam, $request->user(), $request->payload());
 
         Inertia::flash('toast', ['type' => 'success', 'message' => __('Leave request sent to your supervisor.')]);
 

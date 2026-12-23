@@ -3,7 +3,7 @@
 namespace App\Notifications\Meetings;
 
 use App\Models\User;
-use App\Services\MeetingCalendar;
+use App\Services\Meetings\MeetingCalendar;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Notifications\Messages\MailMessage;
 

@@ -3,13 +3,15 @@
 namespace App\Http\Controllers\Workforce;
 
 use App\Http\Controllers\Controller;
+use App\Http\Requests\Workforce\UpdateLeaveTypesRequest;
+use App\Http\Requests\Workforce\UpdateShiftTemplatesRequest;
+use App\Http\Requests\Workforce\UpdateWorkforceRulesRequest;
 use App\Models\ShiftTemplate;
 use App\Models\Team;
 use App\Services\Workforce\Planner;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -48,22 +50,11 @@ class SettingsController extends Controller
     }
 
     /** All shift blocks at once (create, edit, deactivate). */
-    public function updateShifts(Request $request, Team $currentTeam): RedirectResponse
+    public function updateShifts(UpdateShiftTemplatesRequest $request, Team $currentTeam): RedirectResponse
     {
         $this->ensureSupervisor($request, $currentTeam);
 
-        $data = $request->validate([
-            'templates' => ['required', 'array', 'min:1', 'max:12'],
-            'templates.*.id' => ['nullable', 'integer'],
-            'templates.*.code' => ['required', 'string', 'max:10', 'distinct'],
-            'templates.*.name' => ['required', 'string', 'max:60'],
-            'templates.*.start_time' => ['required', 'date_format:H:i'],
-            'templates.*.end_time' => ['required', 'date_format:H:i'],
-            'templates.*.break_minutes' => ['required', 'integer', 'min:0', 'max:240'],
-            'templates.*.min_agents' => ['required', 'integer', 'min:0', 'max:500'],
-            'templates.*.color' => ['required', Rule::in(ShiftTemplate::COLORS)],
-            'templates.*.active' => ['boolean'],
-        ]);
+        $data = $request->validated();
 
         DB::transaction(function () use ($currentTeam, $data): void {
             foreach (array_values($data['templates']) as $position => $row) {
@@ -85,19 +76,11 @@ class SettingsController extends Controller
         return back();
     }
 
-    public function updateRules(Request $request, Team $currentTeam): RedirectResponse
+    public function updateRules(UpdateWorkforceRulesRequest $request, Team $currentTeam): RedirectResponse
     {
         abort_unless($this->isAdmin($request->user(), $currentTeam), 403);
 
-        $data = $request->validate([
-            'max_consecutive_hours' => ['required', 'integer', 'min:1', 'max:24'],
-            'min_rest_hours' => ['required', 'integer', 'min:0', 'max:48'],
-            'min_rest_after_long_hours' => ['required', 'integer', 'min:0', 'max:72'],
-            'max_weekly_hours' => ['required', 'integer', 'min:0', 'max:100'],
-            'enforcement' => ['required', Rule::in(['block', 'warn'])],
-            'late_tolerance_minutes' => ['required', 'integer', 'min:0', 'max:120'],
-            'auto_approve_swaps' => ['boolean'],
-        ]);
+        $data = $request->validated();
 
         $this->planner->ensureSetup($currentTeam)->update($data);
 
@@ -106,19 +89,11 @@ class SettingsController extends Controller
         return back();
     }
 
-    public function updateLeaveTypes(Request $request, Team $currentTeam): RedirectResponse
+    public function updateLeaveTypes(UpdateLeaveTypesRequest $request, Team $currentTeam): RedirectResponse
     {
         abort_unless($this->isAdmin($request->user(), $currentTeam), 403);
 
-        $data = $request->validate([
-            'types' => ['required', 'array', 'min:1', 'max:20'],
-            'types.*.id' => ['nullable', 'integer'],
-            'types.*.code' => ['required', 'string', 'max:20', 'alpha_dash', 'distinct'],
-            'types.*.name' => ['required', 'string', 'max:60'],
-            'types.*.paid' => ['boolean'],
-            'types.*.annual_days' => ['nullable', 'numeric', 'min:0', 'max:366'],
-            'types.*.active' => ['boolean'],
-        ]);
+        $data = $request->validated();
 
         DB::transaction(function () use ($currentTeam, $data): void {
             foreach (array_values($data['types']) as $position => $row) {

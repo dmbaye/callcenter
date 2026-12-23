@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Settings\Asterisk;
 
 use App\Http\Controllers\Controller;
+use App\Http\Requests\Settings\UpdateVoicemailBoxRequest;
 use App\Models\PhoneExtension;
 use App\Services\TeamVoicemail;
 use Illuminate\Http\RedirectResponse;
@@ -42,18 +43,12 @@ class VoicemailController extends Controller
         ]);
     }
 
-    public function saveBox(Request $request, string $extension): RedirectResponse
+    public function saveBox(UpdateVoicemailBoxRequest $request, string $extension): RedirectResponse
     {
         $team = $this->authorizedTeam($request);
         abort_unless($team->phoneExtensions()->where('extension', $extension)->exists(), 404);
 
-        $data = $request->validate([
-            'pin' => ['nullable', 'string', 'regex:/^\d{4,10}$/'],
-            'fullname' => ['nullable', 'string', 'max:80'],
-            'email' => ['nullable', 'email', 'max:120'],
-        ]);
-
-        $this->voicemail->saveBox($team, $extension, $data);
+        $this->voicemail->saveBox($team, $extension, $request->validated());
 
         Inertia::flash('toast', ['type' => 'success', 'message' => __('Voicemail box saved.')]);
 

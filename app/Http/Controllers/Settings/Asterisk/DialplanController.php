@@ -3,8 +3,10 @@
 namespace App\Http\Controllers\Settings\Asterisk;
 
 use App\Http\Controllers\Controller;
-use App\Services\AsteriskDialplan;
-use App\Services\CallFlow;
+use App\Http\Requests\Settings\DialplanKeyRequest;
+use App\Http\Requests\Settings\DialplanRowRequest;
+use App\Services\Asterisk\AsteriskDialplan;
+use App\Services\Telephony\CallFlow;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\ValidationException;
@@ -40,11 +42,11 @@ class DialplanController extends Controller
         ]);
     }
 
-    public function store(Request $request, AsteriskDialplan $dialplan): RedirectResponse
+    public function store(DialplanRowRequest $request, AsteriskDialplan $dialplan): RedirectResponse
     {
         $this->authorizedTeam($request);
 
-        $data = $this->validated($request);
+        $data = $request->payload();
         $this->assertTeamContext($request, $data['context']);
         $this->assertNotManaged($request, $dialplan, $data['exten']);
 
@@ -59,17 +61,17 @@ class DialplanController extends Controller
         return back();
     }
 
-    public function update(Request $request, AsteriskDialplan $dialplan): RedirectResponse
+    public function update(DialplanRowRequest $request, AsteriskDialplan $dialplan): RedirectResponse
     {
         $this->authorizedTeam($request);
 
-        $original = $request->validate([
+        $original = validator($request->all(), [
             'original_context' => ['required', 'string', 'max:60'],
             'original_exten' => ['required', 'string', 'max:60'],
             'original_priority' => ['required', 'integer', 'between:1,999'],
-        ]);
+        ])->validate();
 
-        $data = $this->validated($request);
+        $data = $request->payload();
         $this->assertTeamContext($request, $original['original_context']);
         $this->assertTeamContext($request, $data['context']);
         $this->assertNotManaged($request, $dialplan, $original['original_exten']);
@@ -98,15 +100,11 @@ class DialplanController extends Controller
         return back();
     }
 
-    public function destroy(Request $request, AsteriskDialplan $dialplan): RedirectResponse
+    public function destroy(DialplanKeyRequest $request, AsteriskDialplan $dialplan): RedirectResponse
     {
         $this->authorizedTeam($request);
 
-        $data = $request->validate([
-            'context' => ['required', 'string', 'max:60'],
-            'exten' => ['required', 'string', 'max:60'],
-            'priority' => ['required', 'integer', 'between:1,999'],
-        ]);
+        $data = $request->validated();
 
         $this->assertTeamContext($request, $data['context']);
         $this->assertNotManaged($request, $dialplan, $data['exten']);
@@ -118,25 +116,6 @@ class DialplanController extends Controller
         }
 
         return back();
-    }
-
-    /**
-     * @return array{context: string, exten: string, priority: int, app: string, appdata: string}
-     */
-    private function validated(Request $request): array
-    {
-        $data = $request->validate([
-            'context' => ['required', 'string', 'max:60', 'regex:'.self::CONTEXT_REGEX],
-            'exten' => ['required', 'string', 'max:80', 'regex:'.self::EXTEN_REGEX],
-            'priority' => ['required', 'integer', 'between:1,999'],
-            'app' => ['required', 'string', 'max:40', 'regex:/^[A-Za-z]\w*$/'],
-            'appdata' => ['nullable', 'string', 'max:512'],
-        ]);
-
-        $data['priority'] = (int) $data['priority'];
-        $data['appdata'] = (string) ($data['appdata'] ?? '');
-
-        return $data;
     }
 
     private function assertNotManaged(Request $request, AsteriskDialplan $dialplan, string $exten): void

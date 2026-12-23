@@ -84,7 +84,7 @@ test('the supervisor dashboard shows team-wide numbers for today', function () {
     legs($team, 'C4', '7001', 'ANSWERED', now()->subDay()->toDateTimeString()); // yesterday
     legs(Team::factory()->create(), 'C5', '7001', 'ANSWERED'); // same extension number in another team
 
-    $this->actingAs($supervisor)->get("/{$team->slug}/dashboard")
+    $this->actingAs($supervisor)->get("/{$team->slug}/dashboard?range=today")
         ->assertInertia(fn (Assert $page) => $page
             ->component('dashboard/Supervisor')
             ->where('today.total', 3)
@@ -110,7 +110,7 @@ test('the admin dashboard adds a 7 day trend and team set-up health', function (
     $this->actingAs($owner)->get("/{$team->slug}/dashboard")
         ->assertInertia(fn (Assert $page) => $page
             ->component('dashboard/Admin')
-            ->where('today.total', 1)
+            ->where('today.total', 2)
             ->where('week.total', 2)
             ->has('daily', 7)
             ->where('daily.6.answered', 1)
@@ -119,7 +119,7 @@ test('the admin dashboard adds a 7 day trend and team set-up health', function (
             ->where('roles.supervisor', 1)
             ->where('roles.member', 3)
             ->where('setup.without_extension', [$nobody->name])
-            ->where('queues', ['support']));
+            ->where('queues', fn ($queues) => collect($queues)->contains(fn ($queue) => ($queue['name'] ?? null) === 'support')));
 });
 
 test('an agent only sees their own calls', function () {

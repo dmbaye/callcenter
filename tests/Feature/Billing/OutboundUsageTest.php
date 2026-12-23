@@ -3,7 +3,7 @@
 use App\Models\OutboundRate;
 use App\Models\Team;
 use App\Models\User;
-use App\Services\OutboundUsage;
+use App\Services\Telephony\OutboundUsage;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 

@@ -1,6 +1,6 @@
 <?php
 
-use App\Http\Controllers\Admin\AsteriskTablesController;
+use App\Http\Controllers\Admin\Asterisk\AsteriskTablesController;
 use App\Http\Controllers\Admin\PlatformController;
 use App\Http\Controllers\AgentLogsController;
 use App\Http\Controllers\Billing\BillingController;

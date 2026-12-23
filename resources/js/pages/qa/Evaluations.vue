@@ -1,19 +1,33 @@
 <script setup lang="ts">
 import { Head, Link, router, useForm, usePage } from '@inertiajs/vue3';
 import { ref, watch } from 'vue';
+
 import Heading from '@/components/Heading.vue';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
+import {
+    Dialog,
+    DialogContent,
+    DialogDescription,
+    DialogFooter,
+    DialogHeader,
+    DialogTitle,
+} from '@/components/ui/dialog';
+import {
+    Table,
+    TableBody,
+    TableCell,
+    TableHead,
+    TableHeader,
+    TableRow,
+} from '@/components/ui/table';
 import { formatDateTime, formatDuration } from '@/lib/format';
 import { t } from '@/lib/i18n';
 
-type EvalSummary = { id: string; call_recording_id: number|null; status: string; status_label: string; total_score: number|null; passed: boolean|null; auto_failed: boolean; agent: {id:number;name:string}|null; evaluator: {id:number;name:string}|null; scorecard: {id:string;name:string}|null; updated_at: string|null };
-type QueueRow = { id: number; uniqueid: string; linkedid: string|null; duration: number|null; size: number; created_at: string|null; agent: {id:number;name:string}|null; evaluation: EvalSummary|null };
+import type { EvalSummary, QueueRow } from '@/types';
 
 const page = usePage();
 const team = () => (page.props.currentTeam as any)?.slug;
@@ -21,8 +35,13 @@ const team = () => (page.props.currentTeam as any)?.slug;
 const props = defineProps<{
     queue: QueueRow[];
     evaluations: EvalSummary[];
-    agents: Array<{id:number;name:string}>;
-    scorecards: Array<{id:string;name:string;version:number;pass_threshold:number}>;
+    agents: Array<{ id: number; name: string; }>;
+    scorecards: Array<{
+        id: string;
+        name: string;
+        version: number;
+        pass_threshold : number;
+    }>;
     filters: Record<string, any>;
     canCreate: boolean;
     canViewAll: boolean;
@@ -38,30 +57,48 @@ const filter = useForm({
     ungraded: Boolean(props.filters.ungraded),
 });
 
-const createForm = useForm({ call_recording_id: 0, scorecard_id: '', agent_id: '' });
+const createForm = useForm({
+    call_recording_id: 0,
+    scorecard_id: '',
+    agent_id: '',
+});
 const selectedRecording = ref<QueueRow|null>(null);
 const createOpen = ref(false);
 
 watch(() => createForm.call_recording_id, (id) => {
     const row = props.queue.find((r) => r.id === Number(id));
-    if (row?.agent?.id) createForm.agent_id = String(row.agent.id);
+
+    if (row?.agent?.id) {
+        createForm.agent_id = String(row.agent.id);
+    }
 });
 
 function applyFilters() {
-    filter.get(`/${team()}/qa/evaluations`, { preserveState: true, preserveScroll: true });
+    filter.get(`/${team()}/qa/evaluations`, {
+        preserveState: true,
+        preserveScroll: true,
+    });
 }
 
 function openGrade(row: QueueRow) {
     selectedRecording.value = row;
     createForm.call_recording_id = row.id;
-    if (!createForm.scorecard_id && props.scorecards[0]) createForm.scorecard_id = props.scorecards[0].id;
+
+    if (!createForm.scorecard_id && props.scorecards[0]) {
+        createForm.scorecard_id = props.scorecards[0].id;
+    }
+
     createForm.agent_id = row.agent?.id ? String(row.agent.id) : '';
 }
 
 function openCreate() {
     selectedRecording.value = null;
     createForm.reset();
-    if (props.scorecards[0]) createForm.scorecard_id = props.scorecards[0].id;
+
+    if (props.scorecards[0]) {
+        createForm.scorecard_id = props.scorecards[0].id;
+    }
+
     createOpen.value = true;
 }
 
@@ -81,24 +118,57 @@ function statusVariant(status: string) {
     <Head :title="t('Évaluations QA')" />
     <div class="flex flex-col gap-6 p-4 md:p-6">
         <div class="flex items-center justify-between gap-4">
-            <Heading :title="t('Évaluations QA')" :description="t('Consultez les enregistrements, évaluez les appels et suivez le coaching.')" />
+            <Heading
+                :title="t('Évaluations QA')"
+                :description="t('Consultez les enregistrements, évaluez les appels et suivez le coaching.')"
+            />
+            
             <div class="flex items-center gap-2">
-                <Button v-if="canManageScorecards" as-child variant="outline"><Link :href="`/${team()}/qa/scorecards`">{{ t('Grilles QA') }}</Link></Button>
-                <Button v-if="canCreate" @click="openCreate">{{ t('Nouvelle évaluation') }}</Button>
+                <Button
+                    v-if="canManageScorecards"
+                    as-child variant="outline"
+                >
+                    <Link :href="`/${team()}/qa/scorecards`">
+                        {{ t('Grilles d\évaluation') }}
+                    </Link>
+                </Button>
+                <Button
+                    v-if="canCreate"
+                    @click="openCreate"
+                >
+                    {{ t('Nouvelle évaluation') }}
+                </Button>
             </div>
         </div>
 
         <Card v-if="canViewAll">
             <CardHeader><CardTitle>{{ t('Filtres') }}</CardTitle></CardHeader>
             <CardContent class="grid gap-3 md:grid-cols-5">
-                <div v-if="canViewAll" class="grid gap-1"><Label>{{ t('Agent') }}</Label>
-                    <select v-model="filter.agent_id" class="border-input h-9 rounded-md border bg-background px-2 text-sm">
+                <div v-if="canViewAll" class="grid gap-1">
+                    <Label>{{ t('Agent') }}</Label>
+
+                    <select
+                        v-model="filter.agent_id"
+                        class="border-input h-9 rounded-md border bg-background px-2 text-sm"
+                    >
                         <option value="">{{ t('Tous les agents') }}</option>
-                        <option v-for="agent in agents" :key="agent.id" :value="String(agent.id)">{{ agent.name }}</option>
+                        <option
+                            v-for="agent in agents"
+                            :key="agent.id"
+                            :value="String(agent.id)"
+                        >
+                            {{ agent.name }}
+                        </option>
                     </select>
                 </div>
-                <div class="grid gap-1"><Label>{{ t('Statut') }}</Label>
-                    <select v-model="filter.status" class="border-input h-9 rounded-md border bg-background px-2 text-sm">
+
+                <div class="grid gap-1">
+                    <Label>{{ t('Statut') }}</Label>
+
+                    <select
+                        v-model="filter.status"
+                        class="border-input h-9 rounded-md border bg-background px-2 text-sm"
+                    >
                         <option value="">{{ t('Tous les statuts') }}</option>
                         <option value="draft">{{ t('Brouillon') }}</option>
                         <option value="submitted">{{ t('Soumise') }}</option>
@@ -106,11 +176,35 @@ function statusVariant(status: string) {
                         <option value="disputed">{{ t('Contestée') }}</option>
                     </select>
                 </div>
-                <div class="grid gap-1"><Label>{{ t('Du') }}</Label><Input v-model="filter.date_from" type="date" /></div>
-                <div class="grid gap-1"><Label>{{ t('Au') }}</Label><Input v-model="filter.date_to" type="date" /></div>
-                <div class="grid gap-1"><Label>{{ t('Durée min. (s)') }}</Label><Input v-model="filter.min_duration" type="number" min="0" /></div>
+
+                <div class="grid gap-1">
+                    <Label>{{ t('Du') }}</Label>
+
+                    <Input v-model="filter.date_from" type="date" />
+                </div>
+
+                <div class="grid gap-1">
+                    <Label>{{ t('Au') }}</Label>
+
+                    <Input v-model="filter.date_to" type="date" />
+                </div>
+
+                <div class="grid gap-1">
+                    <Label>{{ t('Durée min. (s)') }}</Label>
+
+                    <Input v-model="filter.min_duration" type="number" min="0" />
+                </div>
+
                 <div class="md:col-span-5 flex items-center gap-3">
-                    <label class="flex items-center gap-2 text-sm"><input v-model="filter.ungraded" type="checkbox" /> {{ t('Non évalués uniquement') }}</label>
+                    <label class="flex items-center gap-2 text-sm">
+                        <input
+                            v-model="filter.ungraded"
+                            type="checkbox"
+                        />
+
+                        {{ t('Non évalués uniquement') }}
+                    </label>
+
                     <Button @click="applyFilters">{{ t('Appliquer') }}</Button>
                 </div>
             </CardContent>
@@ -118,27 +212,84 @@ function statusVariant(status: string) {
 
         <div class="grid gap-6" :class="canCreate ? 'lg:grid-cols-[2fr_1fr]' : ''">
             <Card>
-                <CardHeader><CardTitle>{{ t('Enregistrements d’appels') }}</CardTitle></CardHeader>
+                <CardHeader>
+                    <CardTitle>{{ t('Enregistrements d’appels') }}</CardTitle>
+                </CardHeader>
                 <CardContent>
                     <Table>
-                        <TableHeader><TableRow><TableHead>{{ t('Date') }}</TableHead><TableHead>{{ t('Appel') }}</TableHead><TableHead>{{ t('Agent') }}</TableHead><TableHead>{{ t('Durée') }}</TableHead><TableHead>{{ t('Évaluation') }}</TableHead><TableHead></TableHead></TableRow></TableHeader>
+                        <TableHeader>
+                            <TableRow>
+                                <TableHead>{{ t('Date') }}</TableHead>
+                                <TableHead>{{ t('Appel') }}</TableHead>
+                                <TableHead>{{ t('Agent') }}</TableHead>
+                                <TableHead>{{ t('Durée') }}</TableHead>
+                                <TableHead>{{ t('Évaluation') }}</TableHead>
+                                <TableHead></TableHead>
+                            </TableRow>
+                        </TableHeader>
                         <TableBody>
                             <TableRow v-for="row in queue" :key="row.id">
-                                <TableCell>{{ row.created_at ? formatDateTime(row.created_at) : '—' }}</TableCell>
-                                <TableCell class="font-mono text-xs">{{ row.uniqueid }}</TableCell>
-                                <TableCell>{{ row.agent?.name ?? row.evaluation?.agent?.name ?? '—' }}</TableCell>
-                                <TableCell>{{ formatDuration(row.duration) }}</TableCell>
                                 <TableCell>
-                                    <div v-if="row.evaluation" class="flex items-center gap-2">
-                                        <Badge :variant="statusVariant(row.evaluation.status) as any">{{ row.evaluation.status_label }}</Badge>
-                                        <span v-if="row.evaluation.total_score !== null" class="text-sm">{{ row.evaluation.total_score }}%</span>
+                                    {{ row.created_at ? formatDateTime(row.created_at) : '—' }}
+                                </TableCell>
+                                <TableCell class="font-mono text-xs">
+                                    {{ row.uniqueid }}
+                                </TableCell>
+                                <TableCell>
+                                    {{ row.agent?.name ?? row.evaluation?.agent?.name ?? '—' }}
+                                </TableCell>
+                                <TableCell>
+                                    {{ formatDuration(row.duration) }}
+                                </TableCell>
+                                <TableCell>
+                                    <div
+                                        v-if="row.evaluation"
+                                        class="flex items-center gap-2"
+                                    >
+                                        <Badge
+                                            :variant="statusVariant(row.evaluation.status) as any"
+                                        >
+                                            {{ row.evaluation.status_label }}
+                                        </Badge>
+
+                                        <span
+                                            v-if="row.evaluation.total_score !== null"
+                                            class="text-sm"
+                                        >
+                                            {{ row.evaluation.total_score }}%
+                                        </span>
                                     </div>
-                                    <span v-else class="text-sm text-muted-foreground">{{ t('Non évalué') }}</span>
+
+                                    <span
+                                        v-else
+                                        class="text-sm text-muted-foreground"
+                                    >
+                                        {{ t('Non évalué') }}
+                                    </span>
                                 </TableCell>
                                 <TableCell class="text-right">
                                     <div class="flex justify-end gap-2">
-                                        <Button v-if="row.evaluation" as-child size="sm" variant="outline"><Link :href="`/${team()}/qa/evaluations/${row.evaluation.id}`">{{ t('Ouvrir') }}</Link></Button>
-                                        <Button v-if="canCreate" size="sm" :variant="row.evaluation ? 'outline' : 'default'" @click="openGrade(row)">{{ row.evaluation ? t('Réévaluer') : t('Évaluer') }}</Button>
+                                        <Button
+                                            v-if="row.evaluation"
+                                            as-child
+                                            size="sm"
+                                            variant="outline"
+                                        >
+                                            <Link
+                                                :href="`/${team()}/qa/evaluations/${row.evaluation.id}`"
+                                            >
+                                                {{ t('Ouvrir') }}
+                                            </Link>
+                                        </Button>
+                                        
+                                        <Button
+                                            v-if="canCreate"
+                                            size="sm"
+                                            :variant="row.evaluation ? 'outline' : 'default'"
+                                            @click="openGrade(row)"
+                                        >
+                                            {{ row.evaluation ? t('Réévaluer') : t('Évaluer') }}
+                                        </Button>
                                     </div>
                                 </TableCell>
                             </TableRow>
@@ -148,27 +299,69 @@ function statusVariant(status: string) {
             </Card>
 
             <Card v-if="canCreate">
-                <CardHeader><CardTitle>{{ t('Évaluer l’appel sélectionné') }}</CardTitle></CardHeader>
+                <CardHeader>
+                    <CardTitle>{{ t('Évaluer l’appel sélectionné') }}</CardTitle>
+                </CardHeader>
                 <CardContent class="space-y-3">
                     <template v-if="selectedRecording">
-                        <p class="text-sm text-muted-foreground">{{ selectedRecording.uniqueid }}</p>
+                        <p class="text-sm text-muted-foreground">
+                            {{ selectedRecording.uniqueid }}
+                        </p>
+
                         <div class="grid gap-1">
                             <Label>{{ t('Scorecard') }}</Label>
-                            <select v-model="createForm.scorecard_id" class="border-input h-9 rounded-md border bg-background px-2 text-sm">
-                                <option value="">{{ t('Choisir une grille') }}</option>
-                                <option v-for="s in scorecards" :key="s.id" :value="s.id">{{ s.name }} (v{{ s.version }})</option>
+
+                            <select
+                                v-model="createForm.scorecard_id"
+                                class="border-input h-9 rounded-md border bg-background px-2 text-sm"
+                            >
+                                <option value="">
+                                    {{ t('Choisir une grille') }}
+                                </option>
+                                <option
+                                    v-for="s in scorecards"
+                                    :key="s.id"
+                                    :value="s.id"
+                                >
+                                    {{ s.name }} (v{{ s.version }})
+                                </option>
                             </select>
                         </div>
+
                         <div class="grid gap-1">
                             <Label>{{ t('Agent') }}</Label>
-                            <select v-model="createForm.agent_id" class="border-input h-9 rounded-md border bg-background px-2 text-sm">
-                                <option value="">{{ t('Choisir un agent') }}</option>
-                                <option v-for="agent in agents" :key="agent.id" :value="String(agent.id)">{{ agent.name }}</option>
+
+                            <select
+                                v-model="createForm.agent_id"
+                                class="border-input h-9 rounded-md border bg-background px-2 text-sm"
+                            >
+                                <option value="">
+                                    {{ t('Choisir un agent') }}
+                                </option>
+                                <option
+                                    v-for="agent in agents"
+                                    :key="agent.id"
+                                    :value="String(agent.id)"
+                                >
+                                    {{ agent.name }}
+                                </option>
                             </select>
                         </div>
-                        <Button :disabled="createForm.processing || !createForm.scorecard_id || !createForm.agent_id" @click="startEvaluation">{{ t('Commencer l’évaluation') }}</Button>
+
+                        <Button
+                            :disabled="createForm.processing || !createForm.scorecard_id || !createForm.agent_id"
+                            @click="startEvaluation"
+                        >
+                            {{ t('Commencer l’évaluation') }}
+                        </Button>
                     </template>
-                    <p v-else class="text-sm text-muted-foreground">{{ t('Sélectionnez un appel à évaluer.') }}</p>
+
+                    <p
+                        v-else
+                        class="text-sm text-muted-foreground"
+                    >
+                        {{ t('Sélectionnez un appel à évaluer.') }}
+                    </p>
                 </CardContent>
             </Card>
         </div>
@@ -176,36 +369,79 @@ function statusVariant(status: string) {
             <DialogContent>
                 <DialogHeader>
                     <DialogTitle>{{ t('Nouvelle évaluation') }}</DialogTitle>
-                    <DialogDescription>{{ t('Sélectionnez un enregistrement, une grille et un agent.') }}</DialogDescription>
+                    <DialogDescription>
+                        {{ t('Sélectionnez un enregistrement, une grille et un agent.') }}
+                    </DialogDescription>
                 </DialogHeader>
                 <div class="space-y-3">
                     <div class="grid gap-1">
                         <Label>{{ t('Appel') }}</Label>
-                        <select v-model.number="createForm.call_recording_id" class="border-input h-9 rounded-md border bg-background px-2 text-sm">
+
+                        <select
+                            v-model.number="createForm.call_recording_id"
+                            class="border-input h-9 rounded-md border bg-background px-2 text-sm"
+                        >
                             <option :value="0">{{ t('Sélectionner un appel') }}</option>
-                            <option v-for="row in queue" :key="row.id" :value="row.id">
+                            <option
+                                v-for="row in queue"
+                                :key="row.id"
+                                :value="row.id"
+                            >
                                 {{ row.created_at ? formatDateTime(row.created_at) : '' }} — {{ row.uniqueid }}{{ row.agent ? ` — ${row.agent.name}` : '' }}{{ row.evaluation ? ` (${t('déjà évalué')})` : '' }}
                             </option>
                         </select>
                     </div>
+
                     <div class="grid gap-1">
                         <Label>{{ t('Scorecard') }}</Label>
-                        <select v-model="createForm.scorecard_id" class="border-input h-9 rounded-md border bg-background px-2 text-sm">
+
+                        <select
+                            v-model="createForm.scorecard_id"
+                            class="border-input h-9 rounded-md border bg-background px-2 text-sm"
+                        >
                             <option value="">{{ t('Choisir une grille') }}</option>
-                            <option v-for="s in scorecards" :key="s.id" :value="s.id">{{ s.name }} (v{{ s.version }})</option>
+                            <option
+                                v-for="s in scorecards"
+                                :key="s.id"
+                                :value="s.id"
+                            >
+                                {{ s.name }} (v{{ s.version }})
+                            </option>
                         </select>
                     </div>
+
                     <div class="grid gap-1">
                         <Label>{{ t('Agent') }}</Label>
-                        <select v-model="createForm.agent_id" class="border-input h-9 rounded-md border bg-background px-2 text-sm">
+
+                        <select
+                            v-model="createForm.agent_id"
+                            class="border-input h-9 rounded-md border bg-background px-2 text-sm"
+                        >
                             <option value="">{{ t('Choisir un agent') }}</option>
-                            <option v-for="agent in agents" :key="agent.id" :value="String(agent.id)">{{ agent.name }}</option>
+                            <option
+                                v-for="agent in agents"
+                                :key="agent.id"
+                                :value="String(agent.id)"
+                            >
+                                {{ agent.name }}
+                            </option>
                         </select>
                     </div>
                 </div>
                 <DialogFooter>
-                    <Button variant="outline" @click="createOpen = false">{{ t('Annuler') }}</Button>
-                    <Button :disabled="createForm.processing || !createForm.call_recording_id || !createForm.scorecard_id || !createForm.agent_id" @click="startEvaluation">{{ t('Commencer l’évaluation') }}</Button>
+                    <Button
+                        variant="outline"
+                        @click="createOpen = false"
+                    >
+                        {{ t('Annuler') }}
+                    </Button>
+                    
+                    <Button
+                        :disabled="createForm.processing || !createForm.call_recording_id || !createForm.scorecard_id || !createForm.agent_id"
+                        @click="startEvaluation"
+                    >
+                        {{ t('Commencer l’évaluation') }}
+                    </Button>
                 </DialogFooter>
             </DialogContent>
         </Dialog>

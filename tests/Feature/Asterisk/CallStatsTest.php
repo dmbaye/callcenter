@@ -12,15 +12,15 @@ beforeEach(function () {
     $this->agent = teamAgent($this->team, '7001');
 });
 
-function cdr(Team $team, string $linkedid, string $ext, string $disposition, ?string $when = null, bool $outbound = false): void
+function cdr(Team $team, string $linkedid, string $ext, string $disposition, ?string $when = null, bool $outbound = false, string $number = '5551234'): void
 {
     $agentChannel = 'PJSIP/'.$team->asterisk_key."_{$ext}-0001";
 
     DB::table('cdr')->insert([
         'uniqueid' => uniqid(),
         'linkedid' => $linkedid,
-        'clid' => '"Alice" <5551234>',
-        'src' => '5551234',
+        'clid' => '"Alice" <'.$number.'>',
+        'src' => $number,
         'dst' => 's',
         'channel' => $outbound ? $agentChannel : 'PJSIP/trunk-0001',
         'dstchannel' => $outbound ? 'PJSIP/trunk-0001' : $agentChannel,
@@ -39,7 +39,7 @@ test('the agent dashboard counts distinct calls of the agent extension in both d
     cdr($this->team, 'L3', '70010', 'ANSWERED'); // different extension (prefix lookalike)
     cdr($this->team, 'L4', '7002', 'ANSWERED');
     cdr($this->team, 'L5', '7001', 'ANSWERED', now()->subDays(2)->toDateTimeString()); // not today
-    cdr($this->team, 'L6', '7001', 'ANSWERED', outbound: true);
+    cdr($this->team, 'L6', '7001', 'ANSWERED', outbound: true, number: '5559999');
 
     $this->actingAs($this->agent)
         ->get(route('dashboard', $this->team).'?view=agent')

@@ -50,6 +50,7 @@ class HandleInertiaRequests extends Middleware
             'sidebarOpen' => ! $request->hasCookie('sidebar_state') || $request->cookie('sidebar_state') === 'true',
             'currentTeam' => fn () => $user?->currentTeam ? $user->toUserTeam($user->currentTeam) : null,
             'teams' => fn () => $user?->toUserTeams(includeCurrent: true) ?? [],
+            'canCreateTeam' => fn () => $user?->ownedTeams()->exists() ?? false,
             // Shared on every page: the global softphone (AppLayout) registers from this.
             // An expired (read-only) team gets none, so no phone registers.
             'sipCredentials' => fn () => $user?->currentTeam && $user->currentTeam->hasUsableSubscription()
@@ -87,8 +88,8 @@ class HandleInertiaRequests extends Middleware
         }
 
         $query = $user->notifications()
-            ->whereRaw("(data::jsonb)->>'kind' = ?", ['qa_evaluation_failed'])
-            ->whereRaw("(data::jsonb)->>'team_id' = ?", [(string) $team->id]);
+            ->where('data->kind', 'qa_evaluation_failed')
+            ->where('data->team_id', $team->id);
 
         $recent = (clone $query)
             ->latest()

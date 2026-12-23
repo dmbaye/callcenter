@@ -8,19 +8,20 @@ use App\Enums\DialMode;
 use App\Enums\DispositionOutcome;
 use App\Enums\TeamRole;
 use App\Http\Controllers\Controller;
+use App\Http\Requests\Campaigns\CampaignRequest;
+use App\Http\Requests\Campaigns\CampaignShowFilterRequest;
 use App\Models\Campaign;
 use App\Models\CampaignContact;
 use App\Models\CampaignDisposition;
 use App\Models\Team;
 use App\Models\User;
-use App\Services\AsteriskQueueMembers;
-use App\Services\CampaignManager;
-use App\Services\CampaignStats;
+use App\Services\Asterisk\AsteriskQueueMembers;
+use App\Services\Campaigns\CampaignManager;
+use App\Services\Campaigns\CampaignStats;
 use App\Services\PlanLimits;
 use App\Services\TeamAgents;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
-use Illuminate\Validation\Rule;
 use Inertia\Inertia;
 use Inertia\Response;
 use Symfony\Component\HttpFoundation\StreamedResponse;
@@ -33,14 +34,21 @@ class CampaignsController extends Controller
 {
     use AuthorizesCampaigns;
 
-    public function __construct(private CampaignManager $manager, private PlanLimits $limits) {}
+    public function __construct(
+        private CampaignManager $manager,
+        private PlanLimits $limits,
+    ) {}
 
-    public function index(Request $request, Team $currentTeam): Response|RedirectResponse
-    {
+    public function index(
+        Request $request,
+        Team $currentTeam,
+    ): Response|RedirectResponse {
         $user = $request->user();
 
         if (! $this->canOperate($user, $currentTeam)) {
-            return to_route('campaigns.workspace', ['current_team' => $currentTeam->slug]);
+            return to_route('campaigns.workspace', [
+                'current_team' => $currentTeam->slug,
+            ]);
         }
 
         $perPage = (int) $request->integer('per_page', 10);
@@ -89,8 +97,11 @@ class CampaignsController extends Controller
         ]);
     }
 
-    public function create(Request $request, Team $currentTeam, TeamAgents $agents): Response
-    {
+    public function create(
+        Request $request,
+        Team $currentTeam,
+        TeamAgents $agents,
+    ): Response {
         $this->authorizeManage($request->user(), $currentTeam);
 
         return Inertia::render('campaigns/Form', [
@@ -99,30 +110,40 @@ class CampaignsController extends Controller
         ]);
     }
 
-    public function store(Request $request, Team $currentTeam): RedirectResponse
-    {
+    public function store(
+        CampaignRequest $request,
+        Team $currentTeam,
+    ): RedirectResponse {
         $this->authorizeManage($request->user(), $currentTeam);
         $this->limits->ensureFeature($currentTeam, 'campaigns', 'name');
 
-        [$data, $agentIds, $dispositions] = $this->validated($request, $currentTeam);
+        [$data, $agentIds, $dispositions] = $request->payload();
 
-        $campaign = $this->manager->create($currentTeam, $request->user(), $data, $agentIds, $dispositions);
+        $campaign = $this->manager
+            ->create($currentTeam, $request->user(), $data, $agentIds, $dispositions);
 
-        Inertia::flash('toast', ['type' => 'success', 'message' => __('Campaign created. Import your contacts to start.')]);
+        Inertia::flash('toast', [
+            'type' => 'success',
+            'message' => __('Campaign created. Import your contacts to start.'),
+        ]);
 
-        return to_route('campaigns.show', ['current_team' => $currentTeam->slug, 'campaign' => $campaign->id]);
+        return to_route('campaigns.show', [
+            'current_team' => $currentTeam->slug,
+            'campaign' => $campaign->id,
+        ]);
     }
 
-    public function show(Request $request, Team $currentTeam, Campaign $campaign, CampaignStats $stats, AsteriskQueueMembers $presence): Response
-    {
+    public function show(
+        CampaignShowFilterRequest $request,
+        Team $currentTeam,
+        Campaign $campaign,
+        CampaignStats $stats,
+        AsteriskQueueMembers $presence,
+    ): Response {
         $this->ensureTeamCampaign($currentTeam, $campaign);
         abort_unless($this->canOperate($request->user(), $currentTeam), 403);
 
-        $filters = $request->validate([
-            'status' => ['nullable', Rule::enum(ContactStatus::class)],
-            'search' => ['nullable', 'string', 'max:60'],
-            'per_page' => ['nullable', 'integer', 'in:10,15,25,50'],
-        ]);
+        $filters = $request->filters();
 
         $contacts = $campaign->contacts()
             ->with('disposition:id,label')
@@ -167,8 +188,12 @@ class CampaignsController extends Controller
         ]);
     }
 
-    public function edit(Request $request, Team $currentTeam, Campaign $campaign, TeamAgents $agents): Response
-    {
+    public function edit(
+        Request $request,
+        Team $currentTeam,
+        Campaign $campaign,
+        TeamAgents $agents,
+    ): Response {
         $this->ensureTeamCampaign($currentTeam, $campaign);
         $this->authorizeManage($request->user(), $currentTeam);
 
@@ -181,8 +206,11 @@ class CampaignsController extends Controller
         ]);
     }
 
-    public function update(Request $request, Team $currentTeam, Campaign $campaign): RedirectResponse
-    {
+    public function update(
+        Request $request,
+        Team $currentTeam,
+        Campaign $campaign,
+    ): RedirectResponse {
         $this->ensureTeamCampaign($currentTeam, $campaign);
         $this->authorizeManage($request->user(), $currentTeam);
         if (! $campaign->isCallbackList()) {
@@ -193,26 +221,44 @@ class CampaignsController extends Controller
 
         $this->manager->update($campaign, $data, $agentIds, $dispositions);
 
-        Inertia::flash('toast', ['type' => 'success', 'message' => __('Campaign saved.')]);
+        Inertia::flash('toast', [
+            'type' => 'success',
+            'message' => __('Campaign saved.'),
+        ]);
 
-        return to_route('campaigns.show', ['current_team' => $currentTeam->slug, 'campaign' => $campaign->id]);
+        return to_route('campaigns.show', [
+            'current_team' => $currentTeam->slug,
+            'campaign' => $campaign->id,
+        ]);
     }
 
-    public function destroy(Request $request, Team $currentTeam, Campaign $campaign): RedirectResponse
-    {
+    public function destroy(
+        Request $request,
+        Team $currentTeam,
+        Campaign $campaign,
+    ): RedirectResponse {
         $this->ensureTeamCampaign($currentTeam, $campaign);
         $this->authorizeManage($request->user(), $currentTeam);
 
         $this->manager->delete($campaign);
 
-        Inertia::flash('toast', ['type' => 'success', 'message' => __('Campaign deleted.')]);
+        Inertia::flash('toast', [
+            'type' => 'success',
+            'message' => __('Campaign deleted.'),
+        ]);
 
-        return to_route('campaigns.index', ['current_team' => $currentTeam->slug]);
+        return to_route('campaigns.index', [
+            'current_team' => $currentTeam->slug,
+        ]);
     }
 
     /** start | pause | complete */
-    public function transition(Request $request, Team $currentTeam, Campaign $campaign, string $action): RedirectResponse
-    {
+    public function transition(
+        Request $request,
+        Team $currentTeam,
+        Campaign $campaign,
+        string $action,
+    ): RedirectResponse {
         $this->ensureTeamCampaign($currentTeam, $campaign);
         abort_unless($this->canOperate($request->user(), $currentTeam), 403);
 
@@ -230,26 +276,38 @@ class CampaignsController extends Controller
             abort(404);
         }
 
-        Inertia::flash('toast', ['type' => 'success', 'message' => $campaign->refresh()->status->label()]);
+        Inertia::flash('toast', [
+            'type' => 'success',
+            'message' => $campaign->refresh()->status->label(),
+        ]);
 
         return back();
     }
 
-    public function recycle(Request $request, Team $currentTeam, Campaign $campaign): RedirectResponse
-    {
+    public function recycle(
+        Request $request,
+        Team $currentTeam,
+        Campaign $campaign,
+    ): RedirectResponse {
         $this->ensureTeamCampaign($currentTeam, $campaign);
         $this->authorizeManage($request->user(), $currentTeam);
 
         $count = $this->manager->recycle($campaign);
 
-        Inertia::flash('toast', ['type' => 'success', 'message' => trans_choice(':count contact back in the list.|:count contacts back in the list.', $count, ['count' => $count])]);
+        Inertia::flash('toast', [
+            'type' => 'success',
+            'message' => trans_choice(':count contact back in the list.|:count contacts back in the list.', $count, ['count' => $count]),
+        ]);
 
         return back();
     }
 
     /** Contacts with their latest result and wrap-up code, as CSV (Excel-friendly). */
-    public function export(Request $request, Team $currentTeam, Campaign $campaign): StreamedResponse
-    {
+    public function export(
+        Request $request,
+        Team $currentTeam,
+        Campaign $campaign,
+    ): StreamedResponse {
         $this->ensureTeamCampaign($currentTeam, $campaign);
         abort_unless($this->canOperate($request->user(), $currentTeam), 403);
 
@@ -333,57 +391,6 @@ class CampaignsController extends Controller
             'teamNumbers' => $team->inboundNumbers()->orderBy('number')->pluck('number')->all(),
             'timezones' => ['Africa/Bamako', 'Africa/Abidjan', 'Africa/Dakar', 'Africa/Ouagadougou', 'Africa/Niamey', 'Africa/Conakry', 'Africa/Lagos', 'Europe/Paris', 'UTC'],
         ];
-    }
-
-    /**
-     * @return array{0: array<string, mixed>, 1: list<int>, 2: list<array<string, mixed>>}
-     */
-    private function validated(Request $request, Team $team): array
-    {
-        $data = $request->validate([
-            'name' => ['required', 'string', 'max:120'],
-            'description' => ['nullable', 'string', 'max:2000'],
-            'dial_mode' => ['required', Rule::enum(DialMode::class)],
-            'dial_ratio' => ['required', 'numeric', 'min:1', 'max:5'],
-            'max_abandon_rate' => ['required', 'numeric', 'min:0', 'max:30'],
-            'max_lines' => ['nullable', 'integer', 'min:1', 'max:500'],
-            'caller_id' => ['nullable', 'string', 'max:40', 'regex:/^\+?[0-9 ]{3,20}$/'],
-            'dial_prefix' => ['nullable', 'string', 'max:10', 'regex:/^[0-9+*#]*$/'],
-            'ring_timeout' => ['required', 'integer', 'min:10', 'max:90'],
-            'queue_timeout' => ['required', 'integer', 'min:2', 'max:120'],
-            'wrapup_seconds' => ['required', 'integer', 'min:0', 'max:600'],
-            'amd_enabled' => ['boolean'],
-            'voicemail_sound' => ['nullable', 'string', 'max:120', 'regex:/^[A-Za-z0-9_\/.-]+$/'],
-            'abandon_sound' => ['nullable', 'string', 'max:120', 'regex:/^[A-Za-z0-9_\/.-]+$/'],
-            'max_attempts' => ['required', 'integer', 'min:1', 'max:20'],
-            'retry_minutes' => ['required', 'array'],
-            'retry_minutes.*' => ['integer', 'min:0', 'max:43200'],
-            'timezone' => ['required', 'timezone'],
-            'schedule.days' => ['required', 'array', 'min:1'],
-            'schedule.days.*' => ['integer', 'between:1,7'],
-            'schedule.start' => ['required', 'date_format:H:i'],
-            'schedule.end' => ['required', 'date_format:H:i', 'after:schedule.start'],
-            'script' => ['nullable', 'string', 'max:20000'],
-            'agent_ids' => ['array'],
-            'agent_ids.*' => ['integer', Rule::exists('team_members', 'user_id')->where('team_id', $team->id)],
-            'dispositions' => ['required', 'array', 'min:1', 'max:30'],
-            'dispositions.*.id' => ['nullable', 'integer'],
-            'dispositions.*.label' => ['required', 'string', 'max:80'],
-            'dispositions.*.outcome' => ['required', Rule::enum(DispositionOutcome::class)],
-            'dispositions.*.retry_minutes' => ['nullable', 'integer', 'min:1', 'max:43200'],
-        ]);
-
-        $fields = collect($data)->except(['agent_ids', 'dispositions', 'retry_minutes', 'schedule'])->all();
-        $fields['retry_minutes'] = array_intersect_key(array_map('intval', $data['retry_minutes']), Campaign::DEFAULT_RETRY_MINUTES);
-        $fields['schedule'] = [
-            'days' => array_values(array_unique(array_map('intval', $data['schedule']['days']))),
-            'start' => $data['schedule']['start'],
-            'end' => $data['schedule']['end'],
-        ];
-        $fields['amd_enabled'] = (bool) ($data['amd_enabled'] ?? false);
-        $fields['caller_id'] = isset($data['caller_id']) ? str_replace(' ', '', $data['caller_id']) : null;
-
-        return [$fields, array_map('intval', $data['agent_ids'] ?? []), $data['dispositions']];
     }
 
     private function authorizeManage(User $user, Team $team): void

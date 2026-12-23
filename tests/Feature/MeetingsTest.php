@@ -41,8 +41,8 @@ function teamMeeting(Team $team, User $creator): Meeting
 }
 
 it('is not available on a plan without video', function () {
-    config(['billing.plans.essentiel.features.video' => false]);
-    $this->team->subscription->update(['plan' => 'essentiel']);
+    config(['billing.plans.starter.features.video' => false]);
+    $this->team->subscription->update(['plan' => 'starter', 'on_trial' => false]);
 
     $this->actingAs($this->owner)
         ->get(route('meetings.index', ['current_team' => $this->team->slug]))
@@ -56,6 +56,8 @@ it('is not available on a plan without video', function () {
 });
 
 it('creates a room capped at the plan size and invites members', function () {
+    $this->team->subscription->update(['plan' => 'pro', 'on_trial' => false, 'ends_at' => now()->addMonth()]);
+
     $this->actingAs($this->owner)
         ->post(route('meetings.store', ['current_team' => $this->team->slug]), [
             'title' => 'Point du matin',
@@ -152,8 +154,6 @@ it('sends the video quality of the plan', function (string $plan, string $qualit
         ->assertJsonPath('quality', $quality);
 })->with([
     'starter' => ['starter', 'sd'],
-    'essentiel' => ['essentiel', 'sd'],
-    'croissance' => ['croissance', 'hd'],
     'pro' => ['pro', 'hd'],
-    'corporate' => ['entreprise', 'full_hd'],
+    'entreprise' => ['entreprise', 'full_hd'],
 ]);

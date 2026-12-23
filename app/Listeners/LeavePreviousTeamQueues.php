@@ -3,9 +3,9 @@
 namespace App\Listeners;
 
 use App\Events\CurrentTeamSwitched;
-use App\Services\AgentStates;
-use App\Services\AsteriskQueueMembers;
+use App\Services\Asterisk\AsteriskQueueMembers;
 use App\Services\MonitoringNotifier;
+use App\Services\Telephony\AgentStates;
 
 /**
  * An agent works in one team at a time: switching teams takes them out of

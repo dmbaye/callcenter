@@ -3,7 +3,7 @@
 namespace App\Console\Commands;
 
 use App\Models\Team;
-use App\Services\AsteriskDialplan;
+use App\Services\Asterisk\AsteriskDialplan;
 use Illuminate\Console\Command;
 
 class AsteriskContextsConfig extends Command

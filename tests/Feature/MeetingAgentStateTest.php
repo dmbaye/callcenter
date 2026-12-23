@@ -6,7 +6,7 @@ use App\Models\AgentStateLog;
 use App\Models\Meeting;
 use App\Models\Team;
 use App\Models\User;
-use App\Services\AgentStates;
+use App\Services\Telephony\AgentStates;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Str;

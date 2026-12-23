@@ -5,7 +5,7 @@ use App\Models\InboundNumber;
 use App\Models\PoolNumber;
 use App\Models\Team;
 use App\Models\User;
-use App\Services\NumberPool;
+use App\Services\Telephony\NumberPool;
 
 beforeEach(function () {
     createAsteriskTables();

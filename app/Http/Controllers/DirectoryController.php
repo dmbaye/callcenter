@@ -5,7 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\AgentStateLog;
 use App\Models\Team;
 use App\Models\User;
-use App\Services\AsteriskQueueMembers;
+use App\Services\Asterisk\AsteriskQueueMembers;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 

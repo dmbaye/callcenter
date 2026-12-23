@@ -1,9 +1,14 @@
 <?php
 
+use App\Enums\ContactStatus;
+use App\Enums\DialMode;
 use App\Enums\TeamRole;
 use App\Models\CallQueue;
+use App\Models\Campaign;
 use App\Models\Team;
 use App\Models\User;
+use App\Services\Campaigns\CampaignManager;
+use App\Services\Concerns\UsesAsteriskConnection;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Schema;
@@ -56,6 +61,7 @@ expect()->extend('toBeOne', function () {
  */
 function createAsteriskTables(): void
 {
+    UsesAsteriskConnection::flushAsteriskColumnCache();
     Schema::create('queue_members', function (Blueprint $table) {
         $table->id('uniqueid');
         $table->string('queue_name');
@@ -85,6 +91,7 @@ function createAsteriskTables(): void
         $table->string('channel')->nullable();
         $table->string('dstchannel')->nullable();
         $table->string('dcontext')->nullable();
+        $table->string('lastapp')->nullable();
         $table->dateTime('start')->nullable();
         $table->integer('duration')->default(0);
         $table->integer('billsec')->default(0);
@@ -99,6 +106,7 @@ function createAsteriskTables(): void
  */
 function createAsteriskProvisioningTables(): void
 {
+    UsesAsteriskConnection::flushAsteriskColumnCache();
     Schema::create('ps_endpoints', function (Blueprint $table) {
         $table->string('id', 40)->primary();
         $table->string('transport')->nullable();
@@ -182,11 +190,11 @@ function teamAgent(Team $team, string $extension = '7001', TeamRole $role = Team
  * @param  list<User>  $agents
  * @param  array<string, mixed>  $attributes
  */
-function teamCampaign(Team $team, User $creator, array $agents = [], array $attributes = []): App\Models\Campaign
+function teamCampaign(Team $team, User $creator, array $agents = [], array $attributes = []): Campaign
 {
-    $campaign = app(App\Services\CampaignManager::class)->create($team, $creator, [
+    $campaign = app(CampaignManager::class)->create($team, $creator, [
         'name' => 'Relance clients',
-        'dial_mode' => App\Enums\DialMode::Progressive,
+        'dial_mode' => DialMode::Progressive,
         'dial_ratio' => 2,
         'max_abandon_rate' => 3,
         'dial_prefix' => '00',
@@ -204,9 +212,9 @@ function teamCampaign(Team $team, User $creator, array $agents = [], array $attr
 }
 
 /** @param  list<string>  $phones */
-function campaignContacts(App\Models\Campaign $campaign, array $phones): void
+function campaignContacts(Campaign $campaign, array $phones): void
 {
     foreach ($phones as $phone) {
-        $campaign->contacts()->create(['phone' => $phone, 'first_name' => 'Client', 'last_name' => $phone, 'status' => App\Enums\ContactStatus::Pending]);
+        $campaign->contacts()->create(['phone' => $phone, 'first_name' => 'Client', 'last_name' => $phone, 'status' => ContactStatus::Pending]);
     }
 }

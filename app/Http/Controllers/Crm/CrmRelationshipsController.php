@@ -3,6 +3,8 @@
 namespace App\Http\Controllers\Crm;
 
 use App\Http\Controllers\Controller;
+use App\Http\Requests\Crm\LinkCrmRecordRequest;
+use App\Http\Requests\Crm\StoreCrmRelationshipRequest;
 use App\Models\CrmObject;
 use App\Models\CrmRecord;
 use App\Models\CrmRecordRelation;
@@ -14,15 +16,11 @@ use Illuminate\Http\Request;
 
 class CrmRelationshipsController extends Controller
 {
-    public function store(Request $request, Team $currentTeam): RedirectResponse
+    public function store(StoreCrmRelationshipRequest $request, Team $currentTeam): RedirectResponse
     {
         abort_unless(CrmAccess::can($request->user(), $currentTeam, 'configure'), 403);
 
-        $data = $request->validate([
-            'from_object_id' => ['required', 'integer'],
-            'to_object_id' => ['required', 'integer', 'different:from_object_id'],
-            'name' => ['required', 'string', 'max:80'],
-        ]);
+        $data = $request->validated();
 
         $from = CrmObject::query()->where('team_id', $currentTeam->id)->findOrFail($data['from_object_id']);
         $to = CrmObject::query()->where('team_id', $currentTeam->id)->findOrFail($data['to_object_id']);
@@ -39,15 +37,12 @@ class CrmRelationshipsController extends Controller
         return back();
     }
 
-    public function linkRecord(Request $request, Team $currentTeam, CrmRecord $record): RedirectResponse
+    public function linkRecord(LinkCrmRecordRequest $request, Team $currentTeam, CrmRecord $record): RedirectResponse
     {
         abort_unless(CrmAccess::can($request->user(), $currentTeam, 'records'), 403);
         abort_unless($record->team_id === $currentTeam->id, 404);
 
-        $data = $request->validate([
-            'relationship_id' => ['required', 'integer'],
-            'to_record_id' => ['required', 'integer'],
-        ]);
+        $data = $request->validated();
 
         $relationship = CrmRelationship::query()->where('team_id', $currentTeam->id)->findOrFail($data['relationship_id']);
         abort_unless($relationship->from_object_id === $record->crm_object_id, 422);

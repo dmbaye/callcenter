@@ -3,9 +3,11 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
+use App\Http\Requests\Admin\UpdateOutboundRateRequest;
+use App\Http\Requests\Admin\UpdateOutboundTrunkRequest;
 use App\Models\OutboundRate;
-use App\Services\OutboundTrunk;
-use App\Services\OutboundUsage;
+use App\Services\Telephony\OutboundTrunk;
+use App\Services\Telephony\OutboundUsage;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
@@ -45,11 +47,9 @@ class PlatformController extends Controller
         ]);
     }
 
-    public function update(Request $request): RedirectResponse
+    public function update(UpdateOutboundTrunkRequest $request): RedirectResponse
     {
-        $data = $request->validate([
-            'trunk' => ['required', 'string', 'max:80', 'regex:/^[A-Za-z0-9_.-]+$/'],
-        ]);
+        $data = $request->validated();
 
         $this->trunk->set($data['trunk']);
 
@@ -62,11 +62,9 @@ class PlatformController extends Controller
     }
 
     /** New price per minute of outside calls, from now on (past calls keep theirs). */
-    public function updateRate(Request $request): RedirectResponse
+    public function updateRate(UpdateOutboundRateRequest $request): RedirectResponse
     {
-        $data = $request->validate([
-            'price_per_minute' => ['required', 'integer', 'min:0', 'max:100000'],
-        ]);
+        $data = $request->validated();
 
         if ((int) $data['price_per_minute'] !== OutboundRate::current()) {
             OutboundRate::query()->create([

@@ -1,211 +1,149 @@
-[2026-12-16 18:46:33] local.INFO: Asterisk AMI listener connected.  
-[2026-12-16 18:46:43] local.DEBUG: AMI event {"event":"UserEvent","user_event":"CcInbound"} 
-[2026-12-16 18:46:43] local.DEBUG: AMI event {"event":"AgentCalled","user_event":null} 
-[2026-12-16 18:47:03] local.DEBUG: AMI event {"event":"AgentCalled","user_event":null} 
-[2026-12-16 18:47:06] local.DEBUG: AMI event {"event":"AgentConnect","user_event":null} 
-[2026-12-16 18:52:57] local.INFO: Asterisk AMI listener connected.  
-[2026-12-16 18:53:42] local.DEBUG: AMI event {"event":"UserEvent","user_event":"CcInbound"} 
-[2026-12-16 18:53:42] local.DEBUG: AMI event {"event":"AgentCalled","user_event":null} 
-[2026-12-16 18:53:47] local.DEBUG: AMI event {"event":"AgentConnect","user_event":null} 
-[2026-12-16 18:54:14] local.DEBUG: AMI event {"event":"UserEvent","user_event":"CcInbound"} 
-[2026-12-16 18:54:14] local.DEBUG: AMI event {"event":"AgentCalled","user_event":null} 
-[2026-12-16 18:54:15] local.DEBUG: AMI event {"event":"AgentConnect","user_event":null} 
-[2026-12-16 18:54:18] local.DEBUG: AMI event {"event":"UserEvent","user_event":"CcInbound"} 
-[2026-12-16 18:54:30] local.DEBUG: AMI event {"event":"AgentCalled","user_event":null} 
-[2026-12-16 18:54:32] local.DEBUG: AMI event {"event":"AgentConnect","user_event":null} 
-[2026-12-16 18:54:53] local.DEBUG: AMI event {"event":"UserEvent","user_event":"CcInbound"} 
-[2026-12-16 18:54:53] local.DEBUG: AMI event {"event":"AgentCalled","user_event":null} 
-[2026-12-16 18:54:54] local.DEBUG: AMI event {"event":"AgentConnect","user_event":null} 
-[2026-12-16 18:54:56] local.DEBUG: AMI event {"event":"UserEvent","user_event":"CcInbound"} 
-[2026-12-16 18:54:59] local.DEBUG: AMI event {"event":"AgentCalled","user_event":null} 
-[2026-12-16 18:55:04] local.DEBUG: AMI event {"event":"AgentConnect","user_event":null} 
-[2026-12-16 19:02:14] local.DEBUG: AMI event {"event":"UserEvent","user_event":"CcInbound"} 
-[2026-12-16 19:02:14] local.DEBUG: AMI event {"event":"AgentCalled","user_event":null} 
-[2026-12-16 19:02:16] local.DEBUG: AMI event {"event":"AgentConnect","user_event":null} 
-[2026-12-16 19:41:11] local.DEBUG: AMI event {"event":"UserEvent","user_event":"CcInbound"} 
-[2026-12-16 19:42:41] local.DEBUG: AMI event {"event":"AgentCalled","user_event":null} 
-[2026-12-16 19:42:43] local.DEBUG: AMI event {"event":"AgentConnect","user_event":null} 
-[2026-12-16 20:25:05] local.DEBUG: AMI event {"event":"UserEvent","user_event":"CcInbound"} 
-[2026-12-16 20:25:06] local.DEBUG: AMI event {"event":"AgentCalled","user_event":null} 
-[2026-12-16 20:25:08] local.DEBUG: AMI event {"event":"AgentConnect","user_event":null} 
-[2026-12-16 22:50:53] local.DEBUG: AMI event {"event":"UserEvent","user_event":"CcInbound"} 
-[2026-12-16 22:50:53] local.DEBUG: AMI event {"event":"AgentCalled","user_event":null} 
-[2026-12-16 22:59:11] local.INFO: Asterisk AMI listener connected.  
-[2026-12-16 23:01:11] local.INFO: Asterisk AMI listener connected.  
-[2026-12-16 23:02:09] local.INFO: Asterisk AMI listener connected.  
-[2026-12-16 23:04:27] local.INFO: Asterisk AMI listener connected.  
-[2026-12-17 00:19:00] local.INFO: Asterisk AMI listener connected.  
-[2026-12-17 00:21:12] local.DEBUG: AMI event {"event":"UserEvent","user_event":"CcInbound"} 
-[2026-12-17 00:21:50] local.DEBUG: AMI event {"event":"UserEvent","user_event":"CcInbound"} 
-[2026-12-17 00:21:51] local.DEBUG: AMI event {"event":"AgentCalled","user_event":null} 
-[2026-12-17 00:21:56] local.DEBUG: AMI event {"event":"AgentCalled","user_event":null} 
-[2026-12-17 00:22:01] local.DEBUG: AMI event {"event":"AgentCalled","user_event":null} 
-[2026-12-17 00:22:06] local.DEBUG: AMI event {"event":"AgentCalled","user_event":null} 
-[2026-12-17 00:22:21] local.DEBUG: AMI event {"event":"AgentCalled","user_event":null} 
-[2026-12-17 00:22:23] local.DEBUG: AMI event {"event":"AgentConnect","user_event":null} 
-[2026-12-17 12:23:47] local.INFO: AMI snapshot refresh took 153.4 s (requests to the listener wait meanwhile).  
-[2026-12-17 15:52:19] local.INFO: AMI connection closed; reconnecting.  
-[2026-12-17 15:52:19] local.INFO: AMI connection failed: Connection refused; retrying.  
-[2026-12-17 15:52:24] local.INFO: Asterisk AMI listener connected.  
-[2026-12-17 17:20:11] local.INFO: AMI snapshot refresh took 1.8 s (requests to the listener wait meanwhile).  
-[2026-12-18 15:03:12] local.INFO: AMI connection failed: Operation timed out; retrying.  
-[2026-12-18 15:03:17] local.INFO: AMI connection failed: Operation timed out; retrying.  
-[2026-12-18 15:03:22] local.INFO: AMI connection failed: Operation timed out; retrying.  
-[2026-12-18 15:03:27] local.INFO: AMI connection failed: Operation timed out; retrying.  
-[2026-12-18 15:03:29] local.INFO: AMI connection failed: Connection refused; retrying.  
-[2026-12-18 15:03:32] local.INFO: AMI connection failed: Connection refused; retrying.  
-[2026-12-18 15:03:34] local.INFO: AMI connection failed: Connection refused; retrying.  
-[2026-12-18 15:03:36] local.INFO: AMI connection failed: Connection refused; retrying.  
-[2026-12-18 15:03:41] local.INFO: Asterisk AMI listener connected.  
-[2026-12-18 15:04:31] local.INFO: Asterisk AMI listener connected.  
-[2026-12-18 15:13:40] local.DEBUG: AMI event {"event":"UserEvent","user_event":"CcInbound"} 
-[2026-12-18 15:13:40] local.DEBUG: AMI event {"event":"AgentCalled","user_event":null} 
-[2026-12-18 15:13:46] local.DEBUG: AMI event {"event":"AgentConnect","user_event":null} 
-[2026-12-18 16:30:42] local.DEBUG: AMI event {"event":"UserEvent","user_event":"CcInbound"} 
-[2026-12-18 16:30:42] local.DEBUG: AMI event {"event":"AgentCalled","user_event":null} 
-[2026-12-18 16:30:46] local.DEBUG: AMI event {"event":"AgentConnect","user_event":null} 
-[2026-12-18 16:37:49] local.DEBUG: AMI event {"event":"UserEvent","user_event":"CcInbound"} 
-[2026-12-18 16:37:49] local.DEBUG: AMI event {"event":"AgentCalled","user_event":null} 
-[2026-12-18 16:38:09] local.DEBUG: AMI event {"event":"AgentCalled","user_event":null} 
-[2026-12-18 16:38:11] local.DEBUG: AMI event {"event":"AgentConnect","user_event":null} 
-[2026-12-19 08:48:35] local.INFO: AMI connection closed; reconnecting.  
-[2026-12-19 08:48:35] local.INFO: AMI connection failed: Connection refused; retrying.  
-[2026-12-19 08:48:37] local.INFO: AMI connection failed: Connection refused; retrying.  
-[2026-12-19 08:48:39] local.INFO: AMI connection failed: Connection refused; retrying.  
-[2026-12-19 08:48:41] local.INFO: AMI connection failed: Connection refused; retrying.  
-[2026-12-19 08:48:44] local.INFO: AMI connection failed: Connection refused; retrying.  
-[2026-12-19 08:48:46] local.INFO: AMI connection failed: Connection refused; retrying.  
-[2026-12-19 08:48:48] local.INFO: AMI connection failed: Connection refused; retrying.  
-[2026-12-19 08:48:50] local.INFO: AMI connection failed: Connection refused; retrying.  
-[2026-12-19 08:48:53] local.INFO: AMI connection failed: Connection refused; retrying.  
-[2026-12-19 08:48:55] local.INFO: AMI connection failed: Connection refused; retrying.  
-[2026-12-19 08:48:57] local.INFO: AMI connection failed: Connection refused; retrying.  
-[2026-12-19 08:48:59] local.INFO: AMI connection failed: Connection refused; retrying.  
-[2026-12-19 08:49:02] local.INFO: AMI connection failed: Connection refused; retrying.  
-[2026-12-19 08:49:04] local.INFO: AMI connection failed: Connection refused; retrying.  
-[2026-12-19 08:49:06] local.INFO: AMI connection failed: Connection refused; retrying.  
-[2026-12-19 08:49:08] local.INFO: AMI connection failed: Connection refused; retrying.  
-[2026-12-19 08:49:11] local.INFO: AMI connection failed: Connection refused; retrying.  
-[2026-12-19 08:49:13] local.INFO: AMI connection failed: Connection refused; retrying.  
-[2026-12-19 08:49:15] local.INFO: AMI connection failed: Connection refused; retrying.  
-[2026-12-19 08:49:17] local.INFO: AMI connection failed: Connection refused; retrying.  
-[2026-12-19 08:49:20] local.INFO: AMI connection failed: Connection refused; retrying.  
-[2026-12-19 08:49:22] local.INFO: AMI connection failed: Connection refused; retrying.  
-[2026-12-19 08:49:24] local.INFO: AMI connection failed: Connection refused; retrying.  
-[2026-12-19 08:49:26] local.INFO: AMI connection failed: Connection refused; retrying.  
-[2026-12-19 08:49:29] local.INFO: AMI connection failed: Connection refused; retrying.  
-[2026-12-19 08:49:31] local.INFO: AMI connection failed: Connection refused; retrying.  
-[2026-12-19 08:49:33] local.INFO: AMI connection failed: Connection refused; retrying.  
-[2026-12-19 08:49:35] local.INFO: AMI connection failed: Connection refused; retrying.  
-[2026-12-19 08:49:38] local.INFO: AMI connection failed: Connection refused; retrying.  
-[2026-12-19 08:49:40] local.INFO: AMI connection failed: Connection refused; retrying.  
-[2026-12-19 08:49:42] local.INFO: AMI connection failed: Connection refused; retrying.  
-[2026-12-19 08:49:44] local.INFO: AMI connection failed: Connection refused; retrying.  
-[2026-12-19 08:49:47] local.INFO: AMI connection failed: Connection refused; retrying.  
-[2026-12-19 08:49:49] local.INFO: AMI connection failed: Connection refused; retrying.  
-[2026-12-19 08:49:51] local.INFO: AMI connection failed: Connection refused; retrying.  
-[2026-12-19 08:49:53] local.INFO: AMI connection failed: Connection refused; retrying.  
-[2026-12-19 08:49:56] local.INFO: AMI connection failed: Connection refused; retrying.  
-[2026-12-19 08:49:58] local.INFO: AMI connection failed: Connection refused; retrying.  
-[2026-12-19 08:50:00] local.INFO: AMI connection failed: Connection refused; retrying.  
-[2026-12-19 08:50:02] local.INFO: AMI connection failed: Connection refused; retrying.  
-[2026-12-19 08:50:05] local.INFO: AMI connection failed: Connection refused; retrying.  
-[2026-12-19 08:50:07] local.INFO: AMI connection failed: Connection refused; retrying.  
-[2026-12-19 08:50:09] local.INFO: AMI connection failed: Connection refused; retrying.  
-[2026-12-19 08:50:11] local.INFO: AMI connection failed: Connection refused; retrying.  
-[2026-12-19 08:50:14] local.INFO: AMI connection failed: Connection refused; retrying.  
-[2026-12-19 08:50:16] local.INFO: AMI connection failed: Connection refused; retrying.  
-[2026-12-19 08:50:18] local.INFO: AMI connection failed: Connection refused; retrying.  
-[2026-12-19 08:50:21] local.INFO: AMI connection failed: Connection refused; retrying.  
-[2026-12-19 08:50:23] local.INFO: AMI connection failed: Connection refused; retrying.  
-[2026-12-19 08:50:25] local.INFO: AMI connection failed: Connection refused; retrying.  
-[2026-12-19 08:50:27] local.INFO: AMI connection failed: Connection refused; retrying.  
-[2026-12-19 08:50:30] local.INFO: AMI connection failed: Connection refused; retrying.  
-[2026-12-19 08:50:32] local.INFO: AMI connection failed: Connection refused; retrying.  
-[2026-12-19 08:50:34] local.INFO: AMI connection failed: Connection refused; retrying.  
-[2026-12-19 08:50:36] local.INFO: AMI connection failed: Connection refused; retrying.  
-[2026-12-19 08:50:39] local.INFO: AMI connection failed: Connection refused; retrying.  
-[2026-12-19 08:50:41] local.INFO: AMI connection failed: Connection refused; retrying.  
-[2026-12-19 08:50:43] local.INFO: AMI connection failed: Connection refused; retrying.  
-[2026-12-19 08:50:45] local.INFO: AMI connection failed: Connection refused; retrying.  
-[2026-12-19 08:50:48] local.INFO: AMI connection failed: Connection refused; retrying.  
-[2026-12-19 08:50:50] local.INFO: AMI connection failed: Connection refused; retrying.  
-[2026-12-19 08:50:52] local.INFO: AMI connection failed: Connection refused; retrying.  
-[2026-12-19 08:50:54] local.INFO: AMI connection failed: Connection refused; retrying.  
-[2026-12-19 08:50:57] local.INFO: AMI connection failed: Connection refused; retrying.  
-[2026-12-19 08:50:59] local.INFO: AMI connection failed: Connection refused; retrying.  
-[2026-12-19 08:51:01] local.INFO: AMI connection failed: Connection refused; retrying.  
-[2026-12-19 08:51:03] local.INFO: AMI connection failed: Connection refused; retrying.  
-[2026-12-19 08:51:06] local.INFO: AMI connection failed: Connection refused; retrying.  
-[2026-12-19 08:51:08] local.INFO: AMI connection failed: Connection refused; retrying.  
-[2026-12-19 08:51:10] local.INFO: AMI connection failed: Connection refused; retrying.  
-[2026-12-19 08:51:12] local.INFO: AMI connection failed: Connection refused; retrying.  
-[2026-12-19 08:51:15] local.INFO: AMI connection failed: Connection refused; retrying.  
-[2026-12-19 08:51:17] local.INFO: AMI connection failed: Connection refused; retrying.  
-[2026-12-19 08:51:19] local.INFO: AMI connection failed: Connection refused; retrying.  
-[2026-12-19 08:51:21] local.INFO: AMI connection failed: Connection refused; retrying.  
-[2026-12-19 08:51:24] local.INFO: AMI connection failed: Connection refused; retrying.  
-[2026-12-19 08:51:26] local.INFO: AMI connection failed: Connection refused; retrying.  
-[2026-12-19 08:51:28] local.INFO: AMI connection failed: Connection refused; retrying.  
-[2026-12-19 08:51:30] local.INFO: AMI connection failed: Connection refused; retrying.  
-[2026-12-19 08:51:33] local.INFO: AMI connection failed: Connection refused; retrying.  
-[2026-12-19 08:51:35] local.INFO: AMI connection failed: Connection refused; retrying.  
-[2026-12-19 08:51:37] local.INFO: AMI connection failed: Connection refused; retrying.  
-[2026-12-19 08:51:42] local.INFO: Asterisk AMI listener connected.  
-[2026-12-19 08:58:32] local.INFO: AMI snapshot refresh took 1.4 s (requests to the listener wait meanwhile).  
-[2026-12-19 10:34:15] local.DEBUG: AMI event {"event":"UserEvent","user_event":"CcInbound"} 
-[2026-12-19 10:34:15] local.DEBUG: AMI event {"event":"AgentCalled","user_event":null} 
-[2026-12-19 10:34:17] local.DEBUG: AMI event {"event":"AgentConnect","user_event":null} 
-[2026-12-19 10:52:02] local.DEBUG: AMI event {"event":"UserEvent","user_event":"CcInbound"} 
-[2026-12-19 10:52:02] local.DEBUG: AMI event {"event":"AgentCalled","user_event":null} 
-[2026-12-19 10:52:04] local.DEBUG: AMI event {"event":"AgentConnect","user_event":null} 
-[2026-12-19 11:16:18] local.DEBUG: AMI event {"event":"UserEvent","user_event":"CcInbound"} 
-[2026-12-19 11:16:18] local.DEBUG: AMI event {"event":"AgentCalled","user_event":null} 
-[2026-12-19 11:16:23] local.DEBUG: AMI event {"event":"AgentConnect","user_event":null} 
-[2026-12-19 11:17:15] local.DEBUG: AMI event {"event":"UserEvent","user_event":"CcInbound"} 
-[2026-12-19 11:17:37] local.DEBUG: AMI event {"event":"AgentCalled","user_event":null} 
-[2026-12-19 11:17:38] local.DEBUG: AMI event {"event":"AgentConnect","user_event":null} 
-[2026-12-19 12:29:59] local.DEBUG: AMI event {"event":"UserEvent","user_event":"CcInbound"} 
-[2026-12-19 12:29:59] local.DEBUG: AMI event {"event":"AgentCalled","user_event":null} 
-[2026-12-19 12:30:04] local.DEBUG: AMI event {"event":"AgentConnect","user_event":null} 
-[2026-12-19 15:45:42] local.DEBUG: AMI event {"event":"UserEvent","user_event":"CcInbound"} 
-[2026-12-19 15:45:42] local.DEBUG: AMI event {"event":"AgentCalled","user_event":null} 
-[2026-12-19 15:45:44] local.DEBUG: AMI event {"event":"AgentConnect","user_event":null} 
-[2026-12-19 15:45:58] local.DEBUG: AMI event {"event":"UserEvent","user_event":"CcInbound"} 
-[2026-12-19 15:46:11] local.DEBUG: AMI event {"event":"AgentCalled","user_event":null} 
-[2026-12-19 15:46:12] local.DEBUG: AMI event {"event":"AgentConnect","user_event":null} 
-[2026-12-19 15:46:25] local.DEBUG: AMI event {"event":"UserEvent","user_event":"CcInbound"} 
-[2026-12-19 15:46:25] local.DEBUG: AMI event {"event":"AgentCalled","user_event":null} 
-[2026-12-19 15:46:28] local.DEBUG: AMI event {"event":"AgentConnect","user_event":null} 
-[2026-12-19 15:46:35] local.DEBUG: AMI event {"event":"UserEvent","user_event":"CcInbound"} 
-[2026-12-19 15:46:35] local.DEBUG: AMI event {"event":"AgentCalled","user_event":null} 
-[2026-12-19 15:46:37] local.DEBUG: AMI event {"event":"AgentConnect","user_event":null} 
-[2026-12-19 15:46:48] local.DEBUG: AMI event {"event":"UserEvent","user_event":"CcInbound"} 
-[2026-12-19 15:46:49] local.DEBUG: AMI event {"event":"AgentCalled","user_event":null} 
-[2026-12-19 15:46:50] local.DEBUG: AMI event {"event":"AgentConnect","user_event":null} 
-[2026-12-19 15:47:02] local.DEBUG: AMI event {"event":"UserEvent","user_event":"CcInbound"} 
-[2026-12-19 15:47:02] local.DEBUG: AMI event {"event":"AgentCalled","user_event":null} 
-[2026-12-19 15:47:04] local.DEBUG: AMI event {"event":"AgentConnect","user_event":null} 
-[2026-12-19 15:47:23] local.DEBUG: AMI event {"event":"UserEvent","user_event":"CcInbound"} 
-[2026-12-19 15:47:23] local.DEBUG: AMI event {"event":"AgentCalled","user_event":null} 
-[2026-12-19 15:47:24] local.DEBUG: AMI event {"event":"AgentConnect","user_event":null} 
-[2026-12-19 15:47:42] local.DEBUG: AMI event {"event":"UserEvent","user_event":"CcInbound"} 
-[2026-12-19 15:47:42] local.DEBUG: AMI event {"event":"AgentCalled","user_event":null} 
-[2026-12-19 15:48:02] local.DEBUG: AMI event {"event":"AgentCalled","user_event":null} 
-[2026-12-19 16:45:56] local.DEBUG: AMI event {"event":"UserEvent","user_event":"CcInbound"} 
-[2026-12-19 16:45:56] local.DEBUG: AMI event {"event":"AgentCalled","user_event":null} 
-[2026-12-19 16:45:58] local.DEBUG: AMI event {"event":"AgentConnect","user_event":null} 
-[2026-12-19 17:26:43] local.DEBUG: AMI event {"event":"UserEvent","user_event":"CcInbound"} 
-[2026-12-19 17:26:43] local.DEBUG: AMI event {"event":"AgentCalled","user_event":null} 
-[2026-12-19 17:26:45] local.DEBUG: AMI event {"event":"AgentConnect","user_event":null} 
-[2026-12-19 17:53:32] local.DEBUG: AMI event {"event":"UserEvent","user_event":"CcInbound"} 
-[2026-12-19 17:53:32] local.DEBUG: AMI event {"event":"AgentCalled","user_event":null} 
-[2026-12-19 17:53:34] local.DEBUG: AMI event {"event":"AgentConnect","user_event":null} 
-[2026-12-19 18:42:57] local.DEBUG: AMI event {"event":"UserEvent","user_event":"CcInbound"} 
-[2026-12-19 18:42:58] local.DEBUG: AMI event {"event":"AgentCalled","user_event":null} 
-[2026-12-19 18:43:00] local.DEBUG: AMI event {"event":"AgentConnect","user_event":null} 
-[2026-12-19 18:52:41] local.DEBUG: AMI event {"event":"UserEvent","user_event":"CcInbound"} 
-[2026-12-19 18:52:41] local.DEBUG: AMI event {"event":"AgentCalled","user_event":null} 
-[2026-12-19 18:53:08] local.DEBUG: AMI event {"event":"UserEvent","user_event":"CcInbound"} 
-[2026-12-19 18:53:08] local.DEBUG: AMI event {"event":"AgentCalled","user_event":null} 
-[2026-12-19 18:53:10] local.DEBUG: AMI event {"event":"AgentConnect","user_event":null} 
+[2026-12-21 15:03:38] local.INFO: Asterisk AMI listener connected.  
+[2026-12-21 15:27:52] local.INFO: Asterisk AMI listener connected.  
+[2026-12-21 16:04:17] local.INFO: Asterisk AMI listener connected.  
+[2026-12-21 16:49:00] local.INFO: Asterisk AMI listener connected.  
+[2026-12-21 18:01:52] local.INFO: Asterisk AMI listener connected.  
+[2026-12-21 22:39:17] local.INFO: Asterisk AMI listener connected.  
+[2026-12-22 09:20:06] local.DEBUG: AMI event {"event":"UserEvent","user_event":"CcInbound"} 
+[2026-12-22 09:20:07] local.DEBUG: AMI event {"event":"AgentCalled","user_event":null} 
+[2026-12-22 09:20:09] local.DEBUG: AMI event {"event":"AgentConnect","user_event":null} 
+[2026-12-22 13:30:44] local.INFO: AMI snapshot refresh took 1.4 s (requests to the listener wait meanwhile).  
+[2026-12-22 18:44:34] local.INFO: Asterisk AMI listener connected.  
+[2026-12-22 18:44:57] local.INFO: Asterisk AMI listener connected.  
+[2026-12-22 19:08:45] local.INFO: Asterisk AMI listener connected.  
+[2026-12-22 19:53:12] local.INFO: AMI snapshot refresh took 1.0 s (requests to the listener wait meanwhile).  
+[2026-12-22 19:54:35] local.INFO: AMI snapshot refresh took 1.2 s (requests to the listener wait meanwhile).  
+[2026-12-22 19:54:36] local.INFO: AMI snapshot refresh took 1.1 s (requests to the listener wait meanwhile).  
+[2026-12-22 19:54:38] local.INFO: AMI snapshot refresh took 1.5 s (requests to the listener wait meanwhile).  
+[2026-12-22 19:54:38] local.INFO: AMI snapshot refresh took 2.0 s (requests to the listener wait meanwhile).  
+[2026-12-22 20:25:42] local.INFO: AMI snapshot refresh took 1.2 s (requests to the listener wait meanwhile).  
+[2026-12-22 20:25:43] local.INFO: AMI snapshot refresh took 1.6 s (requests to the listener wait meanwhile).  
+[2026-12-22 20:26:34] local.INFO: AMI snapshot refresh took 1.1 s (requests to the listener wait meanwhile).  
+[2026-12-22 20:35:10] local.INFO: AMI snapshot refresh took 1.1 s (requests to the listener wait meanwhile).  
+[2026-12-22 20:35:56] local.INFO: AMI snapshot refresh took 2.4 s (requests to the listener wait meanwhile).  
+[2026-12-22 20:35:56] local.INFO: AMI snapshot refresh took 1.5 s (requests to the listener wait meanwhile).  
+[2026-12-22 20:37:05] local.INFO: AMI snapshot refresh took 1.2 s (requests to the listener wait meanwhile).  
+[2026-12-22 20:37:07] local.INFO: AMI snapshot refresh took 1.1 s (requests to the listener wait meanwhile).  
+[2026-12-22 20:39:07] local.INFO: AMI snapshot refresh took 1.5 s (requests to the listener wait meanwhile).  
+[2026-12-22 20:39:11] local.INFO: AMI snapshot refresh took 1.5 s (requests to the listener wait meanwhile).  
+[2026-12-22 20:39:11] local.INFO: AMI snapshot refresh took 2.4 s (requests to the listener wait meanwhile).  
+[2026-12-22 20:39:13] local.INFO: AMI snapshot refresh took 1.4 s (requests to the listener wait meanwhile).  
+[2026-12-22 20:39:13] local.INFO: AMI snapshot refresh took 1.6 s (requests to the listener wait meanwhile).  
+[2026-12-22 20:42:42] local.INFO: AMI snapshot refresh took 1.5 s (requests to the listener wait meanwhile).  
+[2026-12-22 20:44:11] local.INFO: AMI snapshot refresh took 1.3 s (requests to the listener wait meanwhile).  
+[2026-12-22 20:44:16] local.INFO: AMI snapshot refresh took 1.2 s (requests to the listener wait meanwhile).  
+[2026-12-22 20:45:52] local.INFO: AMI snapshot refresh took 1.2 s (requests to the listener wait meanwhile).  
+[2026-12-22 20:46:30] local.INFO: AMI snapshot refresh took 1.1 s (requests to the listener wait meanwhile).  
+[2026-12-22 20:46:31] local.INFO: AMI snapshot refresh took 1.5 s (requests to the listener wait meanwhile).  
+[2026-12-22 20:46:48] local.INFO: AMI snapshot refresh took 1.5 s (requests to the listener wait meanwhile).  
+[2026-12-22 20:48:58] local.INFO: AMI snapshot refresh took 1.3 s (requests to the listener wait meanwhile).  
+[2026-12-22 20:51:03] local.INFO: AMI snapshot refresh took 2.5 s (requests to the listener wait meanwhile).  
+[2026-12-22 20:51:04] local.INFO: AMI snapshot refresh took 2.2 s (requests to the listener wait meanwhile).  
+[2026-12-22 20:51:32] local.INFO: AMI snapshot refresh took 1.2 s (requests to the listener wait meanwhile).  
+[2026-12-22 20:53:22] local.INFO: AMI snapshot refresh took 1.2 s (requests to the listener wait meanwhile).  
+[2026-12-22 21:03:39] local.INFO: AMI snapshot refresh took 1.0 s (requests to the listener wait meanwhile).  
+[2026-12-22 21:03:44] local.INFO: AMI snapshot refresh took 1.1 s (requests to the listener wait meanwhile).  
+[2026-12-22 21:04:45] local.INFO: AMI snapshot refresh took 2.0 s (requests to the listener wait meanwhile).  
+[2026-12-22 21:04:45] local.INFO: AMI snapshot refresh took 1.4 s (requests to the listener wait meanwhile).  
+[2026-12-22 21:06:08] local.INFO: AMI snapshot refresh took 1.3 s (requests to the listener wait meanwhile).  
+[2026-12-22 21:06:34] local.INFO: AMI snapshot refresh took 1.6 s (requests to the listener wait meanwhile).  
+[2026-12-22 21:07:27] local.INFO: AMI snapshot refresh took 1.2 s (requests to the listener wait meanwhile).  
+[2026-12-22 21:07:28] local.INFO: AMI snapshot refresh took 1.6 s (requests to the listener wait meanwhile).  
+[2026-12-22 21:09:33] local.INFO: AMI snapshot refresh took 1.8 s (requests to the listener wait meanwhile).  
+[2026-12-22 21:09:35] local.INFO: AMI snapshot refresh took 1.2 s (requests to the listener wait meanwhile).  
+[2026-12-22 21:10:20] local.INFO: AMI snapshot refresh took 1.3 s (requests to the listener wait meanwhile).  
+[2026-12-22 21:10:23] local.INFO: AMI snapshot refresh took 1.1 s (requests to the listener wait meanwhile).  
+[2026-12-22 21:10:28] local.INFO: AMI snapshot refresh took 1.0 s (requests to the listener wait meanwhile).  
+[2026-12-22 21:18:32] local.INFO: AMI snapshot refresh took 1.1 s (requests to the listener wait meanwhile).  
+[2026-12-22 21:18:33] local.INFO: AMI snapshot refresh took 1.3 s (requests to the listener wait meanwhile).  
+[2026-12-22 21:20:12] local.INFO: AMI snapshot refresh took 2.7 s (requests to the listener wait meanwhile).  
+[2026-12-22 21:20:13] local.INFO: AMI snapshot refresh took 1.0 s (requests to the listener wait meanwhile).  
+[2026-12-22 21:20:14] local.INFO: AMI snapshot refresh took 3.1 s (requests to the listener wait meanwhile).  
+[2026-12-22 21:22:11] local.INFO: AMI snapshot refresh took 1.5 s (requests to the listener wait meanwhile).  
+[2026-12-22 21:22:11] local.INFO: AMI snapshot refresh took 1.4 s (requests to the listener wait meanwhile).  
+[2026-12-22 21:23:45] local.INFO: AMI snapshot refresh took 1.3 s (requests to the listener wait meanwhile).  
+[2026-12-22 21:23:45] local.INFO: AMI snapshot refresh took 1.7 s (requests to the listener wait meanwhile).  
+[2026-12-22 21:23:57] local.INFO: AMI snapshot refresh took 1.3 s (requests to the listener wait meanwhile).  
+[2026-12-22 21:23:57] local.INFO: AMI snapshot refresh took 1.3 s (requests to the listener wait meanwhile).  
+[2026-12-22 21:24:27] local.INFO: AMI snapshot refresh took 1.2 s (requests to the listener wait meanwhile).  
+[2026-12-22 21:24:27] local.INFO: AMI snapshot refresh took 1.2 s (requests to the listener wait meanwhile).  
+[2026-12-22 21:24:29] local.INFO: AMI snapshot refresh took 1.0 s (requests to the listener wait meanwhile).  
+[2026-12-22 21:24:41] local.INFO: AMI snapshot refresh took 1.4 s (requests to the listener wait meanwhile).  
+[2026-12-22 21:24:41] local.INFO: AMI snapshot refresh took 1.4 s (requests to the listener wait meanwhile).  
+[2026-12-22 21:25:01] local.INFO: AMI snapshot refresh took 1.6 s (requests to the listener wait meanwhile).  
+[2026-12-22 21:25:03] local.INFO: AMI snapshot refresh took 3.3 s (requests to the listener wait meanwhile).  
+[2026-12-22 21:25:03] local.INFO: AMI snapshot refresh took 1.4 s (requests to the listener wait meanwhile).  
+[2026-12-22 21:28:54] local.INFO: AMI snapshot refresh took 2.0 s (requests to the listener wait meanwhile).  
+[2026-12-22 21:28:54] local.INFO: AMI snapshot refresh took 1.2 s (requests to the listener wait meanwhile).  
+[2026-12-22 21:29:17] local.INFO: AMI snapshot refresh took 1.8 s (requests to the listener wait meanwhile).  
+[2026-12-22 21:29:18] local.INFO: AMI snapshot refresh took 1.2 s (requests to the listener wait meanwhile).  
+[2026-12-22 21:29:21] local.INFO: AMI snapshot refresh took 1.1 s (requests to the listener wait meanwhile).  
+[2026-12-22 21:29:32] local.INFO: AMI snapshot refresh took 2.2 s (requests to the listener wait meanwhile).  
+[2026-12-22 21:29:32] local.INFO: AMI snapshot refresh took 1.3 s (requests to the listener wait meanwhile).  
+[2026-12-22 21:31:17] local.INFO: AMI snapshot refresh took 1.7 s (requests to the listener wait meanwhile).  
+[2026-12-22 21:35:07] local.INFO: AMI snapshot refresh took 1.6 s (requests to the listener wait meanwhile).  
+[2026-12-22 21:38:19] local.INFO: AMI snapshot refresh took 1.5 s (requests to the listener wait meanwhile).  
+[2026-12-22 21:39:13] local.INFO: AMI snapshot refresh took 1.9 s (requests to the listener wait meanwhile).  
+[2026-12-22 21:39:49] local.INFO: AMI snapshot refresh took 2.6 s (requests to the listener wait meanwhile).  
+[2026-12-22 21:40:32] local.INFO: AMI connection closed; reconnecting.  
+[2026-12-22 21:40:32] local.INFO: AMI connection failed: Connection refused; retrying.  
+[2026-12-22 21:40:34] local.INFO: AMI connection failed: Connection refused; retrying.  
+[2026-12-22 21:40:36] local.INFO: AMI connection failed: Connection refused; retrying.  
+[2026-12-22 21:40:39] local.INFO: AMI connection failed: Connection refused; retrying.  
+[2026-12-22 21:40:41] local.INFO: AMI connection failed: Connection refused; retrying.  
+[2026-12-22 21:40:43] local.INFO: AMI connection failed: Connection refused; retrying.  
+[2026-12-22 21:40:45] local.INFO: AMI connection failed: Connection refused; retrying.  
+[2026-12-22 21:40:48] local.INFO: AMI connection failed: Connection refused; retrying.  
+[2026-12-22 21:40:50] local.INFO: AMI connection failed: Connection refused; retrying.  
+[2026-12-22 21:40:52] local.INFO: AMI connection failed: Connection refused; retrying.  
+[2026-12-22 21:40:54] local.INFO: AMI connection failed: Connection refused; retrying.  
+[2026-12-22 21:40:57] local.INFO: AMI connection failed: Connection refused; retrying.  
+[2026-12-22 21:40:59] local.INFO: AMI connection failed: Connection refused; retrying.  
+[2026-12-22 21:41:01] local.INFO: AMI connection failed: Connection refused; retrying.  
+[2026-12-22 21:41:03] local.INFO: AMI connection failed: Connection refused; retrying.  
+[2026-12-22 21:41:06] local.INFO: AMI connection failed: Connection refused; retrying.  
+[2026-12-22 21:41:08] local.INFO: AMI connection failed: Connection refused; retrying.  
+[2026-12-22 21:41:10] local.INFO: AMI connection failed: Connection refused; retrying.  
+[2026-12-22 21:41:12] local.INFO: AMI connection failed: Connection refused; retrying.  
+[2026-12-22 21:41:15] local.INFO: AMI connection failed: Connection refused; retrying.  
+[2026-12-22 21:41:17] local.INFO: AMI connection failed: Connection refused; retrying.  
+[2026-12-22 21:41:19] local.INFO: AMI connection failed: Connection refused; retrying.  
+[2026-12-22 21:41:22] local.INFO: AMI connection failed: Connection refused; retrying.  
+[2026-12-22 21:41:24] local.INFO: AMI connection failed: Connection refused; retrying.  
+[2026-12-22 21:41:26] local.INFO: AMI connection failed: Connection refused; retrying.  
+[2026-12-22 21:41:28] local.INFO: AMI connection failed: Connection refused; retrying.  
+[2026-12-22 21:41:31] local.INFO: AMI connection failed: Connection refused; retrying.  
+[2026-12-22 21:41:33] local.INFO: AMI connection failed: Connection refused; retrying.  
+[2026-12-22 21:41:35] local.INFO: AMI connection failed: Connection refused; retrying.  
+[2026-12-22 21:41:40] local.INFO: AMI connection failed: Operation timed out; retrying.  
+[2026-12-22 21:41:46] local.INFO: AMI connection failed: Operation timed out; retrying.  
+[2026-12-22 21:41:51] local.INFO: AMI connection failed: Operation timed out; retrying.  
+[2026-12-22 21:41:56] local.INFO: AMI connection failed: Operation timed out; retrying.  
+[2026-12-22 21:42:01] local.INFO: AMI connection failed: Operation timed out; retrying.  
+[2026-12-22 21:42:07] local.INFO: AMI connection failed: Operation timed out; retrying.  
+[2026-12-22 21:42:12] local.INFO: AMI connection failed: Operation timed out; retrying.  
+[2026-12-22 21:42:17] local.INFO: AMI connection failed: Operation timed out; retrying.  
+[2026-12-22 21:42:22] local.INFO: AMI connection failed: Operation timed out; retrying.  
+[2026-12-22 21:42:28] local.INFO: AMI connection failed: Operation timed out; retrying.  
+[2026-12-22 21:42:33] local.INFO: AMI connection failed: Operation timed out; retrying.  
+[2026-12-22 21:42:38] local.INFO: AMI connection failed: Operation timed out; retrying.  
+[2026-12-22 21:42:43] local.INFO: AMI connection failed: Operation timed out; retrying.  
+[2026-12-22 21:42:49] local.INFO: AMI connection failed: Operation timed out; retrying.  
+[2026-12-22 21:42:54] local.INFO: AMI connection failed: Operation timed out; retrying.  
+[2026-12-22 21:42:59] local.INFO: AMI connection failed: Operation timed out; retrying.  
+[2026-12-22 21:43:04] local.INFO: AMI connection failed: Operation timed out; retrying.  
+[2026-12-22 21:43:10] local.INFO: AMI connection failed: Operation timed out; retrying.  
+[2026-12-22 21:43:15] local.INFO: AMI connection failed: Operation timed out; retrying.  
+[2026-12-22 21:43:20] local.INFO: AMI connection failed: Operation timed out; retrying.  
+[2026-12-22 21:43:25] local.INFO: AMI connection failed: Operation timed out; retrying.  
+[2026-12-22 21:43:31] local.INFO: AMI connection failed: Operation timed out; retrying.  
+[2026-12-22 21:43:36] local.INFO: AMI connection failed: Operation timed out; retrying.  
+[2026-12-22 21:43:41] local.INFO: AMI connection failed: Operation timed out; retrying.  
+[2026-12-22 21:43:46] local.INFO: AMI connection failed: Operation timed out; retrying.  
+[2026-12-22 21:43:52] local.INFO: AMI connection failed: Operation timed out; retrying.  
+[2026-12-22 21:43:57] local.INFO: AMI connection failed: Operation timed out; retrying.  
+[2026-12-22 21:44:02] local.INFO: AMI connection failed: Operation timed out; retrying.  
+[2026-12-22 22:32:18] local.INFO: Asterisk AMI listener connected.  
+[2026-12-22 23:11:59] local.DEBUG: AMI event {"event":"UserEvent","user_event":"CcInbound"} 
+[2026-12-22 23:11:59] local.DEBUG: AMI event {"event":"AgentCalled","user_event":null} 
+[2026-12-22 23:12:08] local.DEBUG: AMI event {"event":"AgentConnect","user_event":null} 

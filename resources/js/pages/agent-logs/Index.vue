@@ -14,6 +14,7 @@ import { Label } from '@/components/ui/label';
 import PaginationBar from '@/components/PaginationBar.vue';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { SlidersHorizontal } from '@lucide/vue';
 import { formatDateTime, formatDuration } from '@/lib/format';
@@ -43,12 +44,14 @@ type AgentTotals = {
 };
 
 type ReasonTotals = { reason: string; count: number; seconds: number };
+type RingNoAnswer = { id:number; occurred_at:string|null; call_id:string|null; caller:string|null; queue_name:string|null; agent:string|null; agent_name:string|null; ring_seconds:number|null };
 
 const props = defineProps<{
     logs: Paginated<LogRow>;
     summary: { pause_seconds: number; pauses: number; longest_pause: number; agents: number };
     perAgent: AgentTotals[];
     reasons: ReasonTotals[];
+    ringNoAnswers: Paginated<RingNoAnswer>;
     filters: { from: string; to: string; agent: number | null; state: StateValue | null; per_page?: number | string | null };
     agents: { id: number; name: string }[];
     states: { value: StateValue; label: string }[];
@@ -73,6 +76,8 @@ const stateColumns: { value: StateValue; label: string }[] = [
 
 const today = new Date().toISOString().slice(0, 10);
 const filtersOpen = ref(false);
+const activeTab = ref<'no-answer' | 'logs'>('no-answer');
+const noAnswerPerPage = ref(String(props.ringNoAnswers.per_page ?? 10));
 const form = reactive({
     from: props.filters.from,
     to: props.filters.to,
@@ -81,7 +86,7 @@ const form = reactive({
     per_page: String(props.filters.per_page ?? props.logs.per_page ?? 10),
 });
 
-function buildQuery(page?: number) {
+function buildQuery(page?: number, noAnswerPage?: number) {
     return {
         ...(form.from && { from: form.from }),
         ...(form.to && { to: form.to }),
@@ -89,19 +94,21 @@ function buildQuery(page?: number) {
         ...(form.state !== 'all' && { state: form.state }),
         ...(form.per_page !== '10' && { per_page: form.per_page }),
         ...(page && page > 1 && { page }),
+        ...(noAnswerPerPage.value !== '10' && { no_answer_per_page: noAnswerPerPage.value }),
+        ...(noAnswerPage && noAnswerPage > 1 && { no_answer_page: noAnswerPage }),
     };
 }
 
 function setPerPage(perPage: number): void {
     form.per_page = String(perPage);
-    applyFilters();
+    applyFilters(1, props.ringNoAnswers.current_page);
 }
 
-function applyFilters(page?: number): void {
-    router.get(props.logs.path, buildQuery(page), { preserveState: true, preserveScroll: true, replace: true });
+function applyFilters(page?: number, noAnswerPage?: number): void {
+    router.get(props.logs.path, buildQuery(page, noAnswerPage), { preserveState: true, preserveScroll: true, replace: true });
 }
 
-watch(() => [form.from, form.to, form.agent, form.state], () => applyFilters());
+watch(() => [form.from, form.to, form.agent, form.state], () => applyFilters(1, 1));
 
 function setRange(days: number): void {
     const end = new Date();
@@ -270,54 +277,100 @@ function formatMoment(value: string | null): string {
             </Card>
         </div>
 
-        <Card class="overflow-hidden border-slate-200/80 shadow-sm">
-            <CardHeader class="border-b bg-white/60 dark:bg-transparent">
-                <div class="flex items-center justify-between gap-3">
-                    <div>
-                        <CardTitle>{{ t('Journal détaillé') }}</CardTitle>
-                        <CardDescription>{{ t('Chaque changement d’état, du plus récent au plus ancien.') }}</CardDescription>
+        <Tabs v-model="activeTab" class="gap-4">
+            <Card class="overflow-hidden border-slate-200/80 shadow-sm">
+                <CardHeader class="border-b bg-white/60 dark:bg-transparent">
+                    <div class="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+                        <div>
+                            <CardTitle>{{ t('Journal des agents') }}</CardTitle>
+                            <CardDescription>{{ t('Suivez les appels sonnés sans réponse et les changements d’état des agents.') }}</CardDescription>
+                        </div>
+                        <TabsList class="w-full justify-start overflow-x-auto sm:w-fit">
+                            <TabsTrigger value="no-answer">
+                                {{ t('Appels non répondus') }}
+                                <Badge variant="secondary" class="ml-2 rounded-full">{{ ringNoAnswers.total }}</Badge>
+                            </TabsTrigger>
+                            <TabsTrigger value="logs">
+                                {{ t('Journal des états') }}
+                                <Badge variant="secondary" class="ml-2 rounded-full">{{ logs.total }}</Badge>
+                            </TabsTrigger>
+                        </TabsList>
                     </div>
-                    <Badge variant="secondary" class="rounded-full">{{ logs.total }}</Badge>
-                </div>
-            </CardHeader>
-            <CardContent class="p-0">
-                <div class="overflow-x-auto">
-                    <Table>
-                        <TableHeader>
-                            <TableRow class="bg-muted/30 hover:bg-muted/30">
-                                <TableHead>{{ t('Agent') }}</TableHead>
-                                <TableHead>{{ t('État') }}</TableHead>
-                                <TableHead>{{ t('Motif') }}</TableHead>
-                                <TableHead>{{ t('Début') }}</TableHead>
-                                <TableHead>{{ t('Fin') }}</TableHead>
-                                <TableHead class="text-right">{{ t('Durée') }}</TableHead>
-                            </TableRow>
-                        </TableHeader>
-                        <TableBody>
-                            <TableRow v-for="log in logs.data" :key="log.id" class="hover:bg-muted/20">
-                                <TableCell class="font-medium">{{ log.user_name ?? `#${log.user_id}` }}</TableCell>
-                                <TableCell>
-                                    <span class="inline-flex items-center gap-2">
-                                        <StatusLight :variant="stateVariant[log.state]" />
-                                        <span>{{ log.state_label }}</span>
-                                        <Badge v-if="log.ongoing" variant="outline" class="rounded-full text-[10px]">{{ t('en cours') }}</Badge>
-                                    </span>
-                                </TableCell>
-                                <TableCell class="text-muted-foreground">{{ log.reason ?? '—' }}</TableCell>
-                                <TableCell class="text-muted-foreground whitespace-nowrap">{{ formatMoment(log.started_at) }}</TableCell>
-                                <TableCell class="text-muted-foreground whitespace-nowrap">{{ log.ended_at ? formatMoment(log.ended_at) : '—' }}</TableCell>
-                                <TableCell class="text-right tabular-nums font-medium">{{ formatDuration(log.duration) }}</TableCell>
-                            </TableRow>
-                            <TableRow v-if="logs.data.length === 0">
-                                <TableCell colspan="6" class="py-10 text-center text-sm text-muted-foreground">{{ t('Aucun changement d’état sur cette période.') }}</TableCell>
-                            </TableRow>
-                        </TableBody>
-                    </Table>
-                </div>
-                <div class="border-t p-4">
-                    <PaginationBar :pagination="logs" :item-label="t('entrées')" @update:page="applyFilters" @update:per-page="setPerPage" />
-                </div>
-            </CardContent>
-        </Card>
+                </CardHeader>
+                <CardContent class="p-0">
+                    <TabsContent value="no-answer" class="m-0">
+                        <div class="overflow-x-auto">
+                            <Table>
+                                <TableHeader>
+                                    <TableRow class="bg-muted/30 hover:bg-muted/30">
+                                        <TableHead>{{ t('Date') }}</TableHead>
+                                        <TableHead>{{ t('Agent') }}</TableHead>
+                                        <TableHead>{{ t('Numéro') }}</TableHead>
+                                        <TableHead>{{ t('File') }}</TableHead>
+                                        <TableHead>{{ t('Call ID') }}</TableHead>
+                                        <TableHead class="text-right">{{ t('Sonnerie') }}</TableHead>
+                                    </TableRow>
+                                </TableHeader>
+                                <TableBody>
+                                    <TableRow v-for="row in ringNoAnswers.data" :key="row.id" class="hover:bg-muted/20">
+                                        <TableCell class="text-muted-foreground whitespace-nowrap">{{ formatMoment(row.occurred_at) }}</TableCell>
+                                        <TableCell class="font-medium">{{ row.agent_name ?? row.agent ?? '—' }}</TableCell>
+                                        <TableCell class="font-mono text-xs">{{ row.caller || '—' }}</TableCell>
+                                        <TableCell class="text-muted-foreground">{{ row.queue_name ?? '—' }}</TableCell>
+                                        <TableCell class="font-mono text-xs text-muted-foreground">{{ row.call_id ?? '—' }}</TableCell>
+                                        <TableCell class="text-right tabular-nums">{{ row.ring_seconds !== null ? formatDuration(row.ring_seconds) : '—' }}</TableCell>
+                                    </TableRow>
+                                    <TableRow v-if="ringNoAnswers.data.length === 0">
+                                        <TableCell colspan="6" class="py-10 text-center text-sm text-muted-foreground">{{ t('Aucun appel sonné sans réponse sur cette période.') }}</TableCell>
+                                    </TableRow>
+                                </TableBody>
+                            </Table>
+                        </div>
+                        <div class="border-t p-4">
+                            <PaginationBar :pagination="ringNoAnswers" :item-label="t('appels')" @update:page="(page) => applyFilters(undefined, page)" @update:per-page="(n) => { noAnswerPerPage = String(n); applyFilters(undefined, 1); }" />
+                        </div>
+                    </TabsContent>
+
+                    <TabsContent value="logs" class="m-0">
+                        <div class="overflow-x-auto">
+                            <Table>
+                                <TableHeader>
+                                    <TableRow class="bg-muted/30 hover:bg-muted/30">
+                                        <TableHead>{{ t('Agent') }}</TableHead>
+                                        <TableHead>{{ t('État') }}</TableHead>
+                                        <TableHead>{{ t('Motif') }}</TableHead>
+                                        <TableHead>{{ t('Début') }}</TableHead>
+                                        <TableHead>{{ t('Fin') }}</TableHead>
+                                        <TableHead class="text-right">{{ t('Durée') }}</TableHead>
+                                    </TableRow>
+                                </TableHeader>
+                                <TableBody>
+                                    <TableRow v-for="log in logs.data" :key="log.id" class="hover:bg-muted/20">
+                                        <TableCell class="font-medium">{{ log.user_name ?? `#${log.user_id}` }}</TableCell>
+                                        <TableCell>
+                                            <span class="inline-flex items-center gap-2">
+                                                <StatusLight :variant="stateVariant[log.state]" />
+                                                <span>{{ log.state_label }}</span>
+                                                <Badge v-if="log.ongoing" variant="outline" class="rounded-full text-[10px]">{{ t('en cours') }}</Badge>
+                                            </span>
+                                        </TableCell>
+                                        <TableCell class="text-muted-foreground">{{ log.reason ?? '—' }}</TableCell>
+                                        <TableCell class="text-muted-foreground whitespace-nowrap">{{ formatMoment(log.started_at) }}</TableCell>
+                                        <TableCell class="text-muted-foreground whitespace-nowrap">{{ log.ended_at ? formatMoment(log.ended_at) : '—' }}</TableCell>
+                                        <TableCell class="text-right tabular-nums font-medium">{{ formatDuration(log.duration) }}</TableCell>
+                                    </TableRow>
+                                    <TableRow v-if="logs.data.length === 0">
+                                        <TableCell colspan="6" class="py-10 text-center text-sm text-muted-foreground">{{ t('Aucun changement d’état sur cette période.') }}</TableCell>
+                                    </TableRow>
+                                </TableBody>
+                            </Table>
+                        </div>
+                        <div class="border-t p-4">
+                            <PaginationBar :pagination="logs" :item-label="t('entrées')" @update:page="applyFilters" @update:per-page="setPerPage" />
+                        </div>
+                    </TabsContent>
+                </CardContent>
+            </Card>
+        </Tabs>
     </div>
 </template>

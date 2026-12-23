@@ -3,6 +3,12 @@
 namespace App\Http\Controllers\Crm;
 
 use App\Http\Controllers\Controller;
+use App\Http\Requests\Crm\InstallCrmTemplateRequest;
+use App\Http\Requests\Crm\StoreCrmAutomationRequest;
+use App\Http\Requests\Crm\StoreCrmObjectFullRequest;
+use App\Http\Requests\Crm\StoreCrmObjectRequest;
+use App\Http\Requests\Crm\UpdateCrmObjectFullRequest;
+use App\Http\Requests\Crm\UpdateCrmPermissionsRequest;
 use App\Models\CrmAuditLog;
 use App\Models\CrmAutomation;
 use App\Models\CrmAutomationRun;
@@ -58,17 +64,10 @@ class CrmObjectsController extends Controller
         ]);
     }
 
-    public function storeAutomation(Request $request, Team $currentTeam): RedirectResponse
+    public function storeAutomation(StoreCrmAutomationRequest $request, Team $currentTeam): RedirectResponse
     {
         abort_unless(CrmAccess::can($request->user(), $currentTeam, 'configure'), 403);
-        $data = $request->validate([
-            'name' => ['required', 'string', 'max:80'],
-            'trigger' => ['required', 'string', 'in:record_created,call_outcome'],
-            'action' => ['required', 'string', 'in:create_activity'],
-            'crm_object_id' => ['nullable', 'integer'],
-            'title' => ['nullable', 'string', 'max:120'],
-            'outcome_equals' => ['nullable', 'string', 'max:60'],
-        ]);
+        $data = $request->validated();
 
         $objectId = $data['crm_object_id'] ?? null;
         if ($objectId) {
@@ -107,10 +106,10 @@ class CrmObjectsController extends Controller
         ]);
     }
 
-    public function updatePermissions(Request $request, Team $currentTeam): RedirectResponse
+    public function updatePermissions(UpdateCrmPermissionsRequest $request, Team $currentTeam): RedirectResponse
     {
         abort_unless(CrmAccess::can($request->user(), $currentTeam, 'configure'), 403);
-        $data = $request->validate(['permissions' => ['required', 'array']]);
+        $data = $request->validated();
         $currentTeam->forceFill(['crm_permissions' => $data['permissions']])->save();
 
         return back();
@@ -166,10 +165,10 @@ class CrmObjectsController extends Controller
         return redirect()->route('crm-settings.edit');
     }
 
-    public function installTemplate(Request $request, Team $currentTeam, CrmSchemaService $schema): RedirectResponse
+    public function installTemplate(InstallCrmTemplateRequest $request, Team $currentTeam, CrmSchemaService $schema): RedirectResponse
     {
         abort_unless(CrmAccess::can($request->user(), $currentTeam, 'configure'), 403);
-        $data = $request->validate(['template' => ['required', 'string', 'in:support,sales']]);
+        $data = $request->validated();
 
         $templates = [
             'support' => [
@@ -230,17 +229,11 @@ class CrmObjectsController extends Controller
         return back();
     }
 
-    public function store(Request $request, Team $currentTeam, CrmSchemaService $schema): RedirectResponse
+    public function store(StoreCrmObjectRequest $request, Team $currentTeam, CrmSchemaService $schema): RedirectResponse
     {
         abort_unless(CrmAccess::can($request->user(), $currentTeam, 'configure'), 403);
 
-        $data = $request->validate([
-            'name' => ['required', 'string', 'max:80'],
-            'singular_name' => ['nullable', 'string', 'max:80'],
-            'plural_name' => ['nullable', 'string', 'max:80'],
-            'icon' => ['nullable', 'string', 'max:60'],
-            'description' => ['nullable', 'string', 'max:255'],
-        ]);
+        $data = $request->validated();
 
         $slug = $schema->slugify($data['name']);
         $base = $slug;
@@ -293,32 +286,11 @@ class CrmObjectsController extends Controller
         ]);
     }
 
-    public function storeFull(Request $request, Team $currentTeam, CrmSchemaService $schema): RedirectResponse
+    public function storeFull(StoreCrmObjectFullRequest $request, Team $currentTeam, CrmSchemaService $schema): RedirectResponse
     {
         abort_unless(CrmAccess::can($request->user(), $currentTeam, 'configure'), 403);
 
-        $data = $request->validate([
-            'name' => ['required', 'string', 'max:80'],
-            'singular_name' => ['nullable', 'string', 'max:80'],
-            'plural_name' => ['nullable', 'string', 'max:80'],
-            'icon' => ['nullable', 'string', 'max:60'],
-            'description' => ['nullable', 'string', 'max:255'],
-            'fields' => ['required', 'array', 'min:1'],
-            'fields.*.label' => ['required', 'string', 'max:80'],
-            'fields.*.name' => ['nullable', 'string', 'max:80'],
-            'fields.*.type' => ['required', 'string', 'in:'.implode(',', CrmField::TYPES)],
-            'fields.*.description' => ['nullable', 'string', 'max:255'],
-            'fields.*.placeholder' => ['nullable', 'string', 'max:120'],
-            'fields.*.is_required' => ['sometimes', 'boolean'],
-            'fields.*.is_unique' => ['sometimes', 'boolean'],
-            'fields.*.default_value' => ['nullable'],
-            'fields.*.options' => ['nullable', 'array'],
-            'fields.*.options.*' => ['nullable', 'string', 'max:120'],
-            'fields.*.config' => ['nullable', 'array'],
-            'relations' => ['nullable', 'array'],
-            'relations.*.name' => ['required', 'string', 'max:80'],
-            'relations.*.to_object_id' => ['required', 'integer'],
-        ]);
+        $data = $request->validated();
 
         $slug = $schema->slugify($data['name']);
         $base = $slug;
@@ -475,35 +447,12 @@ class CrmObjectsController extends Controller
         ]);
     }
 
-    public function updateFull(Request $request, Team $currentTeam, CrmObject $object, CrmSchemaService $schema): RedirectResponse
+    public function updateFull(UpdateCrmObjectFullRequest $request, Team $currentTeam, CrmObject $object, CrmSchemaService $schema): RedirectResponse
     {
         abort_unless($object->team_id === $currentTeam->id, 404);
         abort_unless(CrmAccess::can($request->user(), $currentTeam, 'configure'), 403);
 
-        $data = $request->validate([
-            'name' => ['required', 'string', 'max:80'],
-            'singular_name' => ['nullable', 'string', 'max:80'],
-            'plural_name' => ['nullable', 'string', 'max:80'],
-            'icon' => ['nullable', 'string', 'max:60'],
-            'description' => ['nullable', 'string', 'max:255'],
-            'fields' => ['required', 'array', 'min:1'],
-            'fields.*.id' => ['nullable', 'integer'],
-            'fields.*.label' => ['required', 'string', 'max:80'],
-            'fields.*.name' => ['nullable', 'string', 'max:80'],
-            'fields.*.type' => ['required', 'string', 'in:'.implode(',', CrmField::TYPES)],
-            'fields.*.description' => ['nullable', 'string', 'max:255'],
-            'fields.*.placeholder' => ['nullable', 'string', 'max:120'],
-            'fields.*.is_required' => ['sometimes', 'boolean'],
-            'fields.*.is_unique' => ['sometimes', 'boolean'],
-            'fields.*.default_value' => ['nullable'],
-            'fields.*.options' => ['nullable', 'array'],
-            'fields.*.options.*' => ['nullable', 'string', 'max:120'],
-            'fields.*.config' => ['nullable', 'array'],
-            'relations' => ['nullable', 'array'],
-            'relations.*.id' => ['nullable', 'integer'],
-            'relations.*.name' => ['required', 'string', 'max:80'],
-            'relations.*.to_object_id' => ['required', 'integer'],
-        ]);
+        $data = $request->validated();
 
         $seen = [];
         $fieldPayloads = [];
@@ -637,18 +586,12 @@ class CrmObjectsController extends Controller
         return redirect()->route('crm.objects.show', ['current_team' => $currentTeam->slug, 'objectSlug' => $object->slug]);
     }
 
-    public function update(Request $request, Team $currentTeam, CrmObject $object): RedirectResponse
+    public function update(StoreCrmObjectRequest $request, Team $currentTeam, CrmObject $object): RedirectResponse
     {
         abort_unless($object->team_id === $currentTeam->id, 404);
         abort_unless(CrmAccess::can($request->user(), $currentTeam, 'configure'), 403);
 
-        $data = $request->validate([
-            'name' => ['required', 'string', 'max:80'],
-            'singular_name' => ['nullable', 'string', 'max:80'],
-            'plural_name' => ['nullable', 'string', 'max:80'],
-            'icon' => ['nullable', 'string', 'max:60'],
-            'description' => ['nullable', 'string', 'max:255'],
-        ]);
+        $data = $request->validated();
 
         $object->update([
             'name' => $data['name'],

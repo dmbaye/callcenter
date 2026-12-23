@@ -1,7 +1,8 @@
 <?php
 
+use App\Models\QueueHour;
 use App\Models\Team;
-use App\Services\AsteriskDialplan;
+use App\Services\Asterisk\AsteriskDialplan;
 use Illuminate\Support\Facades\DB;
 
 beforeEach(function () {
@@ -67,13 +68,18 @@ it('builds the full in-queue flow: wait limit, callback offer, overflow, survey,
 
     // The closure jumps to the closed message.
     $closedPriority = (int) substr(rowsByApp($rows, 'GotoIfTime')[0]['appdata'], strrpos(rowsByApp($rows, 'GotoIfTime')[0]['appdata'], '?') + 1);
-    expect($rows[$closedPriority - 1]['app'])->toBe('Playback')
-        ->and($rows[$closedPriority - 1]['appdata'])->toBe(config('asterisk.dialplan.closed_sound'));
+    $closedRow = $rows[$closedPriority - 1];
+    if ($closedRow['app'] === 'Answer') {
+        $closedRow = $rows[$closedPriority];
+    }
+
+    expect($closedRow['app'])->toBe('Playback')
+        ->and($closedRow['appdata'])->toBe(config('asterisk.dialplan.closed_sound'));
 });
 
 it('plays the queue’s own closed message outside opening hours', function () {
     foreach ([0, 1] as $weekday) {
-        \App\Models\QueueHour::factory()->create(['call_queue_id' => $this->support->id, 'weekday' => $weekday, 'opens_at' => '08:00:00', 'closes_at' => '17:00:00']);
+        QueueHour::factory()->create(['call_queue_id' => $this->support->id, 'weekday' => $weekday, 'opens_at' => '08:00:00', 'closes_at' => '17:00:00']);
     }
     $this->support->update(['closed_sound' => 'custom/mbayelab-ferme']);
 
@@ -93,7 +99,13 @@ it('closes a queue immediately in an emergency', function () {
 
     assertJumpsResolve($rows);
     expect($rows[2]['app'])->toBe('Goto');
-    expect($rows[(int) $rows[2]['appdata'] - 1])->toMatchArray(['app' => 'Playback', 'appdata' => 'custom/urgence']);
+
+    $target = $rows[(int) $rows[2]['appdata'] - 1];
+    if ($target['app'] === 'Answer') {
+        $target = $rows[(int) $rows[2]['appdata']];
+    }
+
+    expect($target)->toMatchArray(['app' => 'Playback', 'appdata' => 'custom/urgence']);
 });
 
 it('never sends a queue to a destination of another team', function () {

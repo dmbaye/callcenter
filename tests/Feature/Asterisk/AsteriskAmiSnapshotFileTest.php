@@ -1,6 +1,6 @@
 <?php
 
-use App\Services\AsteriskAmi;
+use App\Services\Asterisk\AsteriskAmi;
 
 beforeEach(function () {
     $this->file = sys_get_temp_dir().'/ami-snapshot-'.uniqid().'.json';

@@ -3,6 +3,9 @@
 namespace App\Http\Controllers\Crm;
 
 use App\Http\Controllers\Controller;
+use App\Http\Requests\Crm\ReorderCrmFieldsRequest;
+use App\Http\Requests\Crm\StoreCrmFieldRequest;
+use App\Http\Requests\Crm\UpdateCrmFieldRequest;
 use App\Models\CrmField;
 use App\Models\CrmObject;
 use App\Models\Team;
@@ -12,27 +15,15 @@ use App\Services\Crm\CrmSchemaService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Str;
-use Illuminate\Validation\Rule;
 
 class CrmFieldsController extends Controller
 {
-    public function store(Request $request, Team $currentTeam, CrmObject $object, CrmSchemaService $schema): RedirectResponse
+    public function store(StoreCrmFieldRequest $request, Team $currentTeam, CrmObject $object, CrmSchemaService $schema): RedirectResponse
     {
         abort_unless(CrmAccess::can($request->user(), $currentTeam, 'configure'), 403);
         abort_unless($object->team_id === $currentTeam->id, 404);
 
-        $data = $request->validate([
-            'name' => ['required', 'string', 'max:80'],
-            'type' => ['required', 'string', Rule::in(CrmField::TYPES)],
-            'is_required' => ['boolean'],
-            'is_unique' => ['boolean'],
-            'is_searchable' => ['boolean'],
-            'show_in_list' => ['boolean'],
-            'options' => ['nullable', 'array'],
-            'options.*' => ['string', 'max:80'],
-            'visible_when' => ['nullable', 'string', 'max:120'],
-            'section' => ['nullable', 'string', 'max:60'],
-        ]);
+        $data = $request->validated();
 
         $slug = $schema->slugify($data['name']);
         $base = $slug;
@@ -76,22 +67,12 @@ class CrmFieldsController extends Controller
         return back();
     }
 
-    public function update(Request $request, Team $currentTeam, CrmObject $object, CrmField $field): RedirectResponse
+    public function update(UpdateCrmFieldRequest $request, Team $currentTeam, CrmObject $object, CrmField $field): RedirectResponse
     {
         abort_unless(CrmAccess::can($request->user(), $currentTeam, 'configure'), 403);
         abort_unless($object->team_id === $currentTeam->id && $field->crm_object_id === $object->id, 404);
 
-        $data = $request->validate([
-            'name' => ['required', 'string', 'max:80'],
-            'is_required' => ['boolean'],
-            'is_unique' => ['boolean'],
-            'is_searchable' => ['boolean'],
-            'show_in_list' => ['boolean'],
-            'options' => ['nullable', 'array'],
-            'options.*' => ['string', 'max:80'],
-            'visible_when' => ['nullable', 'string', 'max:120'],
-            'section' => ['nullable', 'string', 'max:60'],
-        ]);
+        $data = $request->validated();
 
         $config = $field->config ?? [];
         if (array_key_exists('visible_when', $data)) {
@@ -138,15 +119,12 @@ class CrmFieldsController extends Controller
         return back();
     }
 
-    public function reorder(Request $request, Team $currentTeam, CrmObject $object): RedirectResponse
+    public function reorder(ReorderCrmFieldsRequest $request, Team $currentTeam, CrmObject $object): RedirectResponse
     {
         abort_unless(CrmAccess::can($request->user(), $currentTeam, 'configure'), 403);
         abort_unless($object->team_id === $currentTeam->id, 404);
 
-        $data = $request->validate([
-            'ids' => ['required', 'array'],
-            'ids.*' => ['integer'],
-        ]);
+        $data = $request->validated();
 
         foreach (array_values($data['ids']) as $index => $id) {
             $object->fields()->where('id', $id)->update(['sort_order' => $index]);

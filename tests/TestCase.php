@@ -2,7 +2,7 @@
 
 namespace Tests;
 
-use App\Services\AsteriskPjsip;
+use App\Services\Asterisk\AsteriskPjsip;
 use Illuminate\Foundation\Testing\TestCase as BaseTestCase;
 use Laravel\Fortify\Features;
 

@@ -14,8 +14,8 @@ class QaNotificationController extends Controller
         $notification = $request->user()
             ->notifications()
             ->where('id', $id)
-            ->whereRaw("(data::jsonb)->>'team_id' = ?", [(string) $currentTeam->id])
-            ->whereRaw("(data::jsonb)->>'kind' = ?", ['qa_evaluation_failed'])
+            ->where('data->team_id', $currentTeam->id)
+            ->where('data->kind', 'qa_evaluation_failed')
             ->firstOrFail();
 
         $notification->markAsRead();
@@ -27,8 +27,8 @@ class QaNotificationController extends Controller
     {
         $request->user()
             ->unreadNotifications()
-            ->whereRaw("(data::jsonb)->>'team_id' = ?", [(string) $currentTeam->id])
-            ->whereRaw("(data::jsonb)->>'kind' = ?", ['qa_evaluation_failed'])
+            ->where('data->team_id', $currentTeam->id)
+            ->where('data->kind', 'qa_evaluation_failed')
             ->get()
             ->markAsRead();
 

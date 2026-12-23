@@ -3,6 +3,7 @@
 use App\Enums\TeamRole;
 use App\Models\Team;
 use App\Models\User;
+use App\Services\Asterisk\AsteriskDialplan;
 use Illuminate\Support\Facades\DB;
 use Inertia\Testing\AssertableInertia as Assert;
 
@@ -122,6 +123,10 @@ it('makes routes that pointed at a deleted queue hang up', function () {
 
 it('saves only the fields a tab sends', function () {
     $this->support->update(['max_wait' => 60, 'survey_enabled' => true]);
+    DB::connection(config('asterisk.connection', 'asterisk'))->table('queues')->insert([
+        'name' => $this->support->asterisk_name,
+        'strategy' => 'ringall',
+    ]);
 
     $this->actingAs($this->admin)->put('/settings/asterisk/queues', [
         'id' => $this->support->id, 'name' => 'Support', 'strategy' => 'leastrecent',
@@ -130,7 +135,7 @@ it('saves only the fields a tab sends', function () {
     expect($this->support->fresh())
         ->max_wait->toBe(60)
         ->survey_enabled->toBeTrue();
-    expect(DB::table('queues')->where('name', $this->support->asterisk_name)->value('strategy'))->toBe('leastrecent');
+    expect(DB::connection(config('asterisk.connection', 'asterisk'))->table('queues')->where('name', $this->support->asterisk_name)->value('strategy'))->toBe('leastrecent');
 });
 
 it('assigns agents to a queue with a level and refuses outsiders', function () {
@@ -157,7 +162,7 @@ it('assigns agents to a queue with a level and refuses outsiders', function () {
 
 it('shows the call plan in plain words and locks the lines the app writes', function () {
     $this->team->inboundNumbers()->create(['number' => '22320202020', 'label' => 'Standard', 'destination_type' => 'queue', 'destination_target' => (string) $this->support->id]);
-    app(App\Services\AsteriskDialplan::class)->syncTeamRouting($this->team);
+    app(AsteriskDialplan::class)->syncTeamRouting($this->team);
 
     $this->actingAs($this->admin)
         ->get('/settings/asterisk/dialplan')

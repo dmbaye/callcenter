@@ -5,7 +5,7 @@ namespace App\Http\Controllers;
 use App\Enums\TeamPermission;
 use App\Models\CallRecording;
 use App\Models\Team;
-use App\Services\CallRecordings;
+use App\Services\Telephony\CallRecordings;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
 use Symfony\Component\HttpFoundation\StreamedResponse;

@@ -7,8 +7,8 @@ use App\Enums\TeamRole;
 use App\Models\CampaignAttempt;
 use App\Models\Team;
 use App\Models\User;
-use App\Services\AsteriskAmi;
-use App\Services\CampaignCallEvents;
+use App\Services\Asterisk\AsteriskAmi;
+use App\Services\Campaigns\CampaignCallEvents;
 use Inertia\Testing\AssertableInertia as Assert;
 
 beforeEach(function () {

@@ -1,9 +1,9 @@
 <?php
 
 use App\Models\Team;
-use App\Services\CallReportService;
-use App\Services\CallStats;
+use App\Services\Reporting\CallReportService;
 use App\Services\Reporting\ReportingSettings;
+use App\Services\Telephony\CallStats;
 
 it('denies report access when role is not allowed by reporting settings', function () {
     $team = new Team;
@@ -30,6 +30,7 @@ it('returns paginated call report shape', function () {
             ['id' => '2', 'call_id' => 'c2', 'extension' => '1001', 'direction' => 'outbound', 'is_campaign' => false, 'name' => 'B', 'number' => '200', 'start' => now()->subMinute()->toDateTimeString(), 'answered' => false, 'billsec' => 0, 'duration' => 20, 'answer_seconds' => null],
         ]);
         $mock->shouldReceive('legs')->andReturn($legs);
+        $mock->shouldReceive('abandonedCallIds')->andReturn([]);
         $mock->shouldReceive('perAgentDetails')->andReturn([]);
     });
 

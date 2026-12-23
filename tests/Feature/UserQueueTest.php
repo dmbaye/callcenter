@@ -1,16 +1,20 @@
 <?php
 
 use App\Models\Team;
-use App\Services\AsteriskQueueMembers;
+use App\Services\Asterisk\AsteriskQueueMembers;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Notification;
 
 beforeEach(function () {
     createAsteriskTables();
 });
 
 it('redirects a newly registered user to their personal team dashboard', function () {
+    Notification::fake();
+
     $this->post('/register', [
         'name' => 'Queue Agent',
+        'company' => 'Queue Agents Team',
         'email' => 'agent@example.com',
         'password' => 'super-secret-password',
         'password_confirmation' => 'super-secret-password',

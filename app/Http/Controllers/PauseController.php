@@ -3,14 +3,14 @@
 namespace App\Http\Controllers;
 
 use App\Enums\AgentState;
+use App\Http\Requests\UpdateAgentStateRequest;
 use App\Models\Team;
-use App\Services\AgentStates;
-use App\Services\AsteriskQueueMembers;
+use App\Services\Asterisk\AsteriskQueueMembers;
 use App\Services\MonitoringNotifier;
+use App\Services\Telephony\AgentStates;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
-use Illuminate\Validation\Rule;
 
 /**
  * The agent status menu (Prêt, Non prêt + motif, Post-appel, Ne pas
@@ -35,16 +35,9 @@ class PauseController extends Controller
     }
 
     /** Choose a state from the status menu. */
-    public function update(Request $request, Team $currentTeam): JsonResponse
+    public function update(UpdateAgentStateRequest $request, Team $currentTeam): JsonResponse
     {
-        $data = $request->validate([
-            'state' => ['required', Rule::enum(AgentState::class)],
-            'reason_id' => [
-                'nullable',
-                'integer',
-                Rule::exists('pause_reasons', 'id')->where('team_id', $currentTeam->id),
-            ],
-        ]);
+        $data = $request->validated();
 
         $state = AgentState::from($data['state']);
         $reason = isset($data['reason_id']) ? $currentTeam->pauseReasons()->find($data['reason_id']) : null;

@@ -4,7 +4,7 @@ namespace App\Console\Commands;
 
 use App\Models\Team;
 use App\Models\User;
-use App\Services\AsteriskProvisioner;
+use App\Services\Asterisk\AsteriskProvisioner;
 use Illuminate\Console\Command;
 use Illuminate\Support\Str;
 use RuntimeException;

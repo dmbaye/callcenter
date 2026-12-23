@@ -8,7 +8,7 @@ use App\Models\Payment;
 use App\Models\Subscription;
 use App\Notifications\Billing\SubscriptionEndingSoon;
 use App\Notifications\Billing\SubscriptionExpired;
-use App\Services\AsteriskQueueMembers;
+use App\Services\Asterisk\AsteriskQueueMembers;
 use App\Services\Billing;
 use App\Services\Payments\PaymentGateways;
 use Illuminate\Console\Command;

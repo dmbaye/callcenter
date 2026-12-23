@@ -8,30 +8,30 @@ Le profil est demandé une première fois par l'assistant de bienvenue, à la cr
 
 ## Les formules
 
-Cinq formules, en francs CFA (FCFA) par mois. En paiement annuel, vous payez 10 mois pour 12.
+Trois formules, en francs CFA (FCFA) par mois. En paiement annuel, vous payez 10 mois pour 12.
 
-| | Starter | Essentiel | Croissance | Pro | Corporate |
-| --- | --- | --- | --- | --- | --- |
-| Prix mensuel | 10 000 | 45 000 | 85 000 | 150 000 | 450 000 |
-| Agents inclus | 2 | 5 | 10 | 20 | 50 |
-| Agent supplémentaire (par mois) | | | 8 500 | | 10 000 |
-| Superviseurs | 1 | 1 | 2 | 3 | illimité |
-| Appels entrants, softphone, SVI | ✓ | ✓ | ✓ | ✓ | ✓ |
+| | Essentiel | Pro | Entreprise |
+| --- | --- | --- | --- |
+| Prix mensuel | 50 000 | 150 000 | 400 000 |
+| Agents inclus | 5 | 15 | 50 |
+| Agent supplémentaire (par mois) | 8 000 | 12 000 | 12 000 |
+| Superviseurs | 1 | 3 | illimité |
+| Appels entrants, softphone, SVI | ✓ | ✓ | ✓ |
 <!-- centre-appels -->
-| Files d'attente | 1 | 2 | 5 | 10 | illimité |
-| Supervision en direct et journal des agents | | ✓ | ✓ | ✓ | ✓ |
-| Campagnes d'appels sortants | | | | ✓ | ✓ |
+| Files d'attente | 2 | 10 | illimité |
+| Supervision en direct et journal des agents | ✓ | ✓ | ✓ |
+| Campagnes d'appels sortants | | ✓ | ✓ |
 <!-- /centre-appels -->
-| Historique des appels conservé | 1 mois | 3 mois | 6 mois | 12 mois | 24 mois |
-| Enregistrement des appels (conservation) | | | 30 jours | 90 jours | 365 jours |
-| Planning, pointage, feuilles de temps et congés | ✓ | ✓ | ✓ | ✓ | ✓ |
-| Réunions vidéo : participants | 3 | 5 | 8 | 10 | 50 |
-| Réunions vidéo : durée maximale | 20 min | 40 min | 2 h | 4 h | 24 h |
-| Qualité vidéo (caméra et partage d'écran) | Standard | Standard | HD 720p | HD 720p | Full HD 1080p |
-| Réunions planifiées, invitations agenda, notes partagées | ✓ | ✓ | ✓ | ✓ | ✓ |
-| Enregistrement des réunions | | | | | ✓ |
+| Historique des appels conservé | 3 mois | 6 mois | 12 mois |
+| Enregistrement des appels (conservation) | | 30 jours | 90 jours |
+| Planning, pointage, feuilles de temps et congés | ✓ | ✓ | ✓ |
+| Réunions vidéo : participants | 5 | 10 | 50 |
+| Réunions vidéo : durée maximale | 40 min | 4 h | 24 h |
+| Qualité vidéo (caméra et partage d'écran) | Standard | HD 720p | Full HD 1080p |
+| Réunions planifiées, invitations agenda, notes partagées | ✓ | ✓ | ✓ |
+| Enregistrement des réunions | | | ✓ |
 
-Les appels sortants vers l'extérieur ne sont pas inclus : ils sont facturés à la minute par l'opérateur. Les appels entre postes de l'organisation sont gratuits.
+Les appels sortants vers l'extérieur ne sont pas inclus dans les formules : ils sont facturés à la minute par l'opérateur, en plus de l'abonnement. Les appels entre postes de l'organisation sont gratuits.
 
 ## L'essai gratuit
 

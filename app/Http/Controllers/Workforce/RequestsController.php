@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Workforce;
 
 use App\Http\Controllers\Controller;
+use App\Http\Requests\Workforce\ReviewDecisionRequest;
 use App\Models\LeaveRequest;
 use App\Models\ShiftSwap;
 use App\Models\Team;
@@ -88,38 +89,26 @@ class RequestsController extends Controller
         ]);
     }
 
-    public function reviewSwap(Request $request, Team $currentTeam, ShiftSwap $swap): RedirectResponse
+    public function reviewSwap(ReviewDecisionRequest $request, Team $currentTeam, ShiftSwap $swap): RedirectResponse
     {
-        $data = $this->decision($request);
         $this->planner->ensureSetup($currentTeam);
-        $this->swaps->review($currentTeam, $swap, $request->user(), $data['approve'], $data['review_note'] ?? null);
+        $this->swaps->review($currentTeam, $swap, $request->user(), $request->approved(), $request->note());
 
         return back();
     }
 
-    public function reviewLeave(Request $request, Team $currentTeam, LeaveRequest $leave): RedirectResponse
+    public function reviewLeave(ReviewDecisionRequest $request, Team $currentTeam, LeaveRequest $leave): RedirectResponse
     {
-        $data = $this->decision($request);
-        $this->leaves->review($currentTeam, $leave, $request->user(), $data['approve'], $data['review_note'] ?? null);
+        $this->leaves->review($currentTeam, $leave, $request->user(), $request->approved(), $request->note());
 
         return back();
     }
 
-    public function reviewAdjustment(Request $request, Team $currentTeam, TimeAdjustment $adjustment): RedirectResponse
+    public function reviewAdjustment(ReviewDecisionRequest $request, Team $currentTeam, TimeAdjustment $adjustment): RedirectResponse
     {
-        $data = $this->decision($request);
-        $this->timesheets->reviewAdjustment($currentTeam, $adjustment, $request->user(), $data['approve'], $data['review_note'] ?? null);
+        $this->timesheets->reviewAdjustment($currentTeam, $adjustment, $request->user(), $request->approved(), $request->note());
 
         return back();
-    }
-
-    /** @return array{approve: bool, review_note?: string|null} */
-    private function decision(Request $request): array
-    {
-        return $request->validate([
-            'approve' => ['required', 'boolean'],
-            'review_note' => ['nullable', 'string', 'max:500'],
-        ]);
     }
 
     /** @return list<string> */

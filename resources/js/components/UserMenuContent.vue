@@ -2,6 +2,8 @@
 import { locale, t } from '@/lib/i18n';
 import { Link, router } from '@inertiajs/vue3';
 import { Languages, LogOut, Settings } from '@lucide/vue';
+import { useAgentQueue } from '@/composables/useAgentQueue';
+import { useWebRTC } from '@/composables/useWebRTC';
 import {
     DropdownMenuGroup,
     DropdownMenuItem,
@@ -27,6 +29,15 @@ function toggleLocale(): void {
 }
 
 const handleLogout = () => {
+    try {
+        const { leaveQueues } = useAgentQueue();
+        const { disconnect } = useWebRTC();
+        leaveQueues();
+        disconnect();
+    } catch {
+        // Best effort: logout should still proceed.
+    }
+
     router.flushAll();
 };
 

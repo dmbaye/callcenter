@@ -2,7 +2,7 @@
 
 namespace App\Console\Commands;
 
-use App\Services\CallRecordings;
+use App\Services\Telephony\CallRecordings;
 use Illuminate\Console\Command;
 
 class PruneCallRecordings extends Command

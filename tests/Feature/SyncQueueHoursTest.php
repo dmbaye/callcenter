@@ -2,7 +2,7 @@
 
 use App\Models\QueueHour;
 use App\Models\Team;
-use App\Services\AsteriskDialplan;
+use App\Services\Asterisk\AsteriskDialplan;
 use App\Services\QueueOpeningHours;
 use Illuminate\Support\Facades\DB;
 
@@ -61,11 +61,12 @@ it('writes the queue entry in the team context with accountcode, hours check and
         ['context' => "t_{$this->key}", 'exten' => $name, 'priority' => 3, 'app' => 'GotoIfTime', 'appdata' => '08:00-16:00,mon&tue&wed&thu&fri,*,*?4:6'],
         ['context' => "t_{$this->key}", 'exten' => $name, 'priority' => 4, 'app' => 'Queue', 'appdata' => "{$name},Tr"],
         ['context' => "t_{$this->key}", 'exten' => $name, 'priority' => 5, 'app' => 'Hangup', 'appdata' => ''],
-        ['context' => "t_{$this->key}", 'exten' => $name, 'priority' => 6, 'app' => 'Playback', 'appdata' => 'callcenter-closed'],
-        ['context' => "t_{$this->key}", 'exten' => $name, 'priority' => 7, 'app' => 'Hangup', 'appdata' => ''],
+        ['context' => "t_{$this->key}", 'exten' => $name, 'priority' => 6, 'app' => 'Answer', 'appdata' => ''],
+        ['context' => "t_{$this->key}", 'exten' => $name, 'priority' => 7, 'app' => 'Playback', 'appdata' => 'callcenter-closed'],
+        ['context' => "t_{$this->key}", 'exten' => $name, 'priority' => 8, 'app' => 'Hangup', 'appdata' => ''],
     ]);
 
-    expect(DB::table('extensions')->where('exten', $name)->count())->toBe(7);
+    expect(DB::table('extensions')->where('exten', $name)->count())->toBe(8);
 });
 
 it('chains one GotoIfTime check per distinct hours group', function () {
@@ -81,8 +82,9 @@ it('chains one GotoIfTime check per distinct hours group', function () {
         [4, 'GotoIfTime', '09:00-12:00,sat,*,*?5:7'],
         [5, 'Queue', $this->queue->asterisk_name.',Tr'],
         [6, 'Hangup', ''],
-        [7, 'Playback', 'callcenter-closed'],
-        [8, 'Hangup', ''],
+        [7, 'Answer', ''],
+        [8, 'Playback', 'callcenter-closed'],
+        [9, 'Hangup', ''],
     ]);
 });
 
@@ -97,7 +99,7 @@ it('does not touch the extensions table in dry run mode', function () {
 
     $rows = app(AsteriskDialplan::class)->syncQueue($this->queue, dryRun: true);
 
-    expect($rows)->toHaveCount(7)
+    expect($rows)->toHaveCount(8)
         ->and(DB::table('extensions')->count())->toBe(0);
 });
 

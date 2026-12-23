@@ -3,6 +3,11 @@
 namespace App\Http\Controllers\Crm;
 
 use App\Http\Controllers\Controller;
+use App\Http\Requests\Crm\BulkDestroyCrmRecordsRequest;
+use App\Http\Requests\Crm\FindOrCreateCrmRecordRequest;
+use App\Http\Requests\Crm\ImportCrmRecordsRequest;
+use App\Http\Requests\Crm\MergeCrmRecordsRequest;
+use App\Http\Requests\Crm\StoreCrmViewRequest;
 use App\Models\CallOutcome;
 use App\Models\CrmActivity;
 use App\Models\CrmField;
@@ -27,15 +32,12 @@ use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class CrmRecordsController extends Controller
 {
-    public function findOrCreate(Request $request, Team $currentTeam, CrmSchemaService $schema, CrmRecordService $records): JsonResponse
+    public function findOrCreate(FindOrCreateCrmRecordRequest $request, Team $currentTeam, CrmSchemaService $schema, CrmRecordService $records): JsonResponse
     {
         abort_unless(CrmAccess::can($request->user(), $currentTeam, 'records'), 403);
         $object = $schema->ensureDefaultObject($currentTeam);
 
-        $data = $request->validate([
-            'phone' => ['required', 'string', 'max:40'],
-            'name' => ['nullable', 'string', 'max:120'],
-        ]);
+        $data = $request->validated();
 
         $phone = $records->normalizePhone($data['phone']);
         if (! $phone) {
@@ -96,15 +98,10 @@ class CrmRecordsController extends Controller
         ]);
     }
 
-    public function storeView(Request $request, Team $currentTeam): RedirectResponse
+    public function storeView(StoreCrmViewRequest $request, Team $currentTeam): RedirectResponse
     {
         abort_unless(CrmAccess::can($request->user(), $currentTeam, 'view'), 403);
-        $data = $request->validate([
-            'name' => ['required', 'string', 'max:60'],
-            'object_id' => ['required', 'integer'],
-            'is_shared' => ['boolean'],
-            'config' => ['nullable', 'array'],
-        ]);
+        $data = $request->validated();
 
         $object = $currentTeam->crmObjects()->findOrFail($data['object_id']);
 
@@ -128,14 +125,10 @@ class CrmRecordsController extends Controller
         return back();
     }
 
-    public function import(Request $request, Team $currentTeam, CrmSchemaService $schema, CrmRecordService $service): RedirectResponse
+    public function import(ImportCrmRecordsRequest $request, Team $currentTeam, CrmSchemaService $schema, CrmRecordService $service): RedirectResponse
     {
         $object = $this->resolveObject($request, $currentTeam, $schema);
         abort_unless(CrmAccess::can($request->user(), $currentTeam, 'records', $object), 403);
-
-        $request->validate([
-            'file' => ['required', 'file', 'mimes:csv,txt', 'max:10240'],
-        ]);
 
         $handle = fopen($request->file('file')->getRealPath(), 'r');
         if (! $handle) {
@@ -653,14 +646,11 @@ class CrmRecordsController extends Controller
         return to_route('crm.objects.show', ['current_team' => $currentTeam->slug, 'objectSlug' => $object->slug]);
     }
 
-    public function bulkDestroy(Request $request, Team $currentTeam): RedirectResponse
+    public function bulkDestroy(BulkDestroyCrmRecordsRequest $request, Team $currentTeam): RedirectResponse
     {
         abort_unless(CrmAccess::can($request->user(), $currentTeam, 'records'), 403);
 
-        $data = $request->validate([
-            'ids' => ['required', 'array', 'min:1'],
-            'ids.*' => ['integer'],
-        ]);
+        $data = $request->validated();
 
         $records = CrmRecord::query()
             ->where('team_id', $currentTeam->id)
@@ -703,16 +693,12 @@ class CrmRecordsController extends Controller
         ]);
     }
 
-    public function merge(Request $request, Team $currentTeam, CrmRecord $record): RedirectResponse
+    public function merge(MergeCrmRecordsRequest $request, Team $currentTeam, CrmRecord $record): RedirectResponse
     {
         abort_unless(CrmAccess::can($request->user(), $currentTeam, 'records'), 403);
         abort_unless($record->team_id === $currentTeam->id, 404);
 
-        $data = $request->validate([
-            'target_id' => ['required', 'integer'],
-            'fields' => ['nullable', 'array'],
-            'fields.*' => ['in:source,target'],
-        ]);
+        $data = $request->validated();
         $target = CrmRecord::query()->where('team_id', $currentTeam->id)->findOrFail($data['target_id']);
         abort_unless($target->id !== $record->id, 422);
         abort_unless($target->crm_object_id === $record->crm_object_id, 422);

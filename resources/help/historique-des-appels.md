@@ -13,7 +13,7 @@ Un agent voit ses propres appels ; les superviseurs et administrateurs voient ce
 ## Réécouter un enregistrement
 
 <!-- centre-appels -->
-Quand l'enregistrement est activé sur la file, la colonne **Enregistrement** propose un lecteur. Les enregistrements sont inclus dans les formules Croissance, Pro et Corporate et conservés pendant la durée prévue par votre formule. Ils sont activés file par file par l'administrateur (voir [Les files d'attente](/help/files-d-attente)).
+Quand l'enregistrement est activé sur la file, la colonne **Enregistrement** propose un lecteur. Les enregistrements sont inclus dans les formules Pro et Entreprise et conservés pendant la durée prévue par votre formule. Ils sont activés file par file par l'administrateur (voir [Les files d'attente](/help/files-d-attente)).
 <!-- /centre-appels -->
 
 ## Mes résultats d'appels

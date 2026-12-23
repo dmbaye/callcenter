@@ -81,7 +81,32 @@ const sanitizeDomain = (rawDomain?: string): string => {
         .split('/')[0];
 };
 
+let ringbackAudio: HTMLAudioElement | null = null;
+
+const stopRingback = (): void => {
+    if (!ringbackAudio) {
+        return;
+    }
+
+    ringbackAudio.pause();
+    ringbackAudio.currentTime = 0;
+    ringbackAudio = null;
+};
+
+const startRingback = (): void => {
+    if (ringbackAudio || typeof window === 'undefined') {
+        return;
+    }
+
+    ringbackAudio = new Audio('/sounds/ring.mp3');
+    ringbackAudio.loop = true;
+    void ringbackAudio.play().catch(() => {
+        // Autoplay can be blocked; the visual ringing state still updates.
+    });
+};
+
 const resetCallState = () => {
+    stopRingback();
     callState.inCall = false;
     callState.incomingCall = false;
     callState.session = null;
@@ -143,6 +168,7 @@ const setupRemoteMedia = (session: any) => {
         }
 
         if (newState === SessionState.Established) {
+            stopRingback();
             callState.inCall = true;
             callState.incomingCall = false;
             callState.status = 'active';
@@ -397,7 +423,19 @@ export function useWebRTC() {
         try {
             await session.invite({
                 requestDelegate: {
+                    onProgress: (response) => {
+                        const code = response.message.statusCode ?? 0;
+
+                        if (code >= 180 && code < 200 && callState.status !== 'active') {
+                            callState.status = 'ringing';
+                            startRingback();
+                        }
+                    },
+                    onAccept: () => {
+                        stopRingback();
+                    },
                     onReject: (response) => {
+                        stopRingback();
                         callState.callFailure = {
                             code: response.message.statusCode ?? 0,
                             at: Date.now(),

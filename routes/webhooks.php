@@ -1,8 +1,8 @@
 <?php
 
-use App\Http\Controllers\AsteriskHoldMusicController;
-use App\Http\Controllers\AsteriskRecordingWebhookController;
-use App\Http\Controllers\AsteriskWebhookController;
+use App\Http\Controllers\Asterisk\AsteriskHoldMusicController;
+use App\Http\Controllers\Asterisk\AsteriskRecordingWebhookController;
+use App\Http\Controllers\Asterisk\AsteriskWebhookController;
 use App\Http\Controllers\Billing\CinetPayWebhookController;
 use App\Http\Controllers\Billing\PayDunyaWebhookController;
 use App\Http\Controllers\LiveKitWebhookController;

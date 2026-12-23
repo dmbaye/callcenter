@@ -87,6 +87,13 @@ return [
             'replace_placeholders' => true,
         ],
 
+        'scheduler' => [
+            'driver' => 'single',
+            'path' => storage_path('logs/scheduler.log'),
+            'level' => env('LOG_LEVEL', 'debug'),
+            'replace_placeholders' => true,
+        ],
+
         'reverb' => [
             'driver' => 'daily',
             'path' => storage_path('logs/reverb.log'),

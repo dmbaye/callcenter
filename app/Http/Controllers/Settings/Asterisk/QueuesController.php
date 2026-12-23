@@ -5,20 +5,23 @@ namespace App\Http\Controllers\Settings\Asterisk;
 use App\Data\Plan;
 use App\Enums\RouteDestination;
 use App\Http\Controllers\Controller;
+use App\Http\Requests\Settings\QueueAgentsRequest;
+use App\Http\Requests\Settings\QueueIdRequest;
+use App\Http\Requests\Settings\QueueRequest;
+use App\Http\Requests\Settings\QueueServiceLevelRequest;
 use App\Models\CallQueue;
 use App\Models\Campaign;
 use App\Models\QueueClosure;
 use App\Models\QueueHour;
 use App\Models\User;
-use App\Services\AsteriskDialplan;
-use App\Services\AsteriskQueueMembers;
-use App\Services\AsteriskQueues;
-use App\Services\NumberPool;
+use App\Services\Asterisk\AsteriskDialplan;
+use App\Services\Asterisk\AsteriskQueueMembers;
+use App\Services\Asterisk\AsteriskQueues;
 use App\Services\PlanLimits;
 use App\Services\TeamAgents;
+use App\Services\Telephony\NumberPool;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
-use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -121,10 +124,10 @@ class QueuesController extends Controller
         ]);
     }
 
-    public function store(Request $request, AsteriskQueues $queues, PlanLimits $limits, NumberPool $numbers): RedirectResponse
+    public function store(QueueRequest $request, AsteriskQueues $queues, PlanLimits $limits, NumberPool $numbers): RedirectResponse
     {
         $team = $this->authorizedTeam($request);
-        $data = $this->validated($request);
+        $data = $request->payload();
 
         $limits->ensureCanAddQueue($team);
 
@@ -153,10 +156,10 @@ class QueuesController extends Controller
      * One save for every queue setting. Only the fields sent are changed,
      * so each tab of the page can save its own part.
      */
-    public function update(Request $request, AsteriskQueues $queues, AsteriskDialplan $dialplan): RedirectResponse
+    public function update(QueueRequest $request, AsteriskQueues $queues, AsteriskDialplan $dialplan): RedirectResponse
     {
         $team = $this->authorizedTeam($request);
-        $data = $this->validated($request);
+        $data = $request->payload();
 
         abort_unless(isset($data['id']), 404);
 
@@ -200,17 +203,13 @@ class QueuesController extends Controller
     }
 
     /** Who answers the queue, and at which level (0 = primary, 1 = backup, 2 = last resort). */
-    public function agents(Request $request, CallQueue $queue, AsteriskQueueMembers $members): RedirectResponse
+    public function agents(QueueAgentsRequest $request, CallQueue $queue, AsteriskQueueMembers $members): RedirectResponse
     {
         $team = $this->authorizedTeam($request);
         abort_unless($queue->team_id === $team->id, 404);
 
-        $data = $request->validate([
-            'agents' => ['present', 'array'],
-            'agents.*' => ['integer', 'between:0,9'],
-        ]);
-
-        $ids = array_map('intval', array_keys($data['agents']));
+        $agents = $request->agents();
+        $ids = array_map('intval', array_keys($agents));
         $valid = $team->members()->whereIn('users.id', $ids)->pluck('users.id')->all();
 
         if (count($valid) !== count($ids)) {
@@ -218,21 +217,17 @@ class QueuesController extends Controller
         }
 
         $queue->setRelation('team', $team);
-        $members->syncQueueAgents($queue, array_map('intval', $data['agents']));
+        $members->syncQueueAgents($queue, $agents);
 
         Inertia::flash('toast', ['type' => 'success', 'message' => __('Queue agents saved.')]);
 
         return back();
     }
 
-    public function destroy(Request $request, AsteriskQueues $queues, AsteriskDialplan $dialplan): RedirectResponse
+    public function destroy(QueueIdRequest $request, AsteriskQueues $queues, AsteriskDialplan $dialplan): RedirectResponse
     {
         $team = $this->authorizedTeam($request);
-        $data = $request->validate([
-            'id' => ['required', 'integer'],
-        ]);
-
-        $campaigns = Campaign::query()->where('team_id', $team->id)->where('call_queue_id', (int) $data['id']);
+        $campaigns = Campaign::query()->where('team_id', $team->id)->where('call_queue_id', $request->queueId());
 
         if ((clone $campaigns)->where('kind', Campaign::KIND_OUTBOUND)->exists()) {
             throw ValidationException::withMessages(['name' => __('This queue belongs to a campaign: delete the campaign instead.')]);
@@ -241,7 +236,7 @@ class QueuesController extends Controller
         // The queue's callback list goes with it.
         (clone $campaigns)->where('kind', Campaign::KIND_CALLBACK)->delete();
 
-        $queues->delete($team, (int) $data['id']);
+        $queues->delete($team, $request->queueId());
 
         // Overflows, IVR options and numbers pointing at it now hang up cleanly.
         $dialplan->syncTeamRouting($team);
@@ -251,64 +246,11 @@ class QueuesController extends Controller
         return back();
     }
 
-    /** @return array<string, mixed> */
-    private function validated(Request $request): array
-    {
-        $data = $request->validate([
-            'id' => ['nullable', 'integer'],
-            'name' => ['required', 'string', 'max:60'],
-            // Asterisk queue settings
-            'strategy' => ['nullable', Rule::in(self::STRATEGIES)],
-            'servicelevel' => ['nullable', 'integer', 'min:0', 'max:9999'],
-            'timeout' => ['nullable', 'integer', 'min:0', 'max:9999'],
-            'retry' => ['nullable', 'integer', 'min:0', 'max:99'],
-            'wrapuptime' => ['nullable', 'integer', 'min:0', 'max:9999'],
-            'maxlen' => ['nullable', 'integer', 'min:0', 'max:9999'],
-            'weight' => ['nullable', 'integer', 'min:0', 'max:99'],
-            'musiconhold' => ['nullable', 'string', 'max:60', 'regex:/^[\w-]+$/', function (string $attribute, mixed $value, \Closure $fail) use ($request) {
-                // Team classes are moh_{key}: never another team's music.
-                $own = 'moh_'.$request->user()?->currentTeam?->asterisk_key;
-
-                if (is_string($value) && str_starts_with($value, 'moh_') && $value !== $own) {
-                    $fail(__('This hold music belongs to another organization.'));
-                }
-            }],
-            'joinempty' => ['nullable', Rule::in(['yes', 'no'])],
-            'leavewhenempty' => ['nullable', Rule::in(['yes', 'no'])],
-            'ringinuse' => ['nullable', Rule::in(['yes', 'no'])],
-            // Announcements (Asterisk queue settings too)
-            'announce_position' => ['nullable', Rule::in(['yes', 'no', 'more', 'limit'])],
-            'announce_holdtime' => ['nullable', Rule::in(['yes', 'no', 'once'])],
-            'announce_frequency' => ['nullable', 'integer', 'min:0', 'max:9999'],
-            'periodic_announce' => self::SOUND,
-            'periodic_announce_frequency' => ['nullable', 'integer', 'min:0', 'max:3600'],
-            'announce' => self::SOUND,
-            // Routing around the queue
-            'max_wait' => ['nullable', 'integer', 'min:10', 'max:3600'],
-            'overflow_type' => ['nullable', Rule::enum(RouteDestination::class)],
-            'overflow_target' => ['nullable'],
-            'callback_offer' => ['boolean'],
-            'survey_enabled' => ['boolean'],
-            'emergency_closed' => ['boolean'],
-            'emergency_sound' => self::SOUND,
-            'closed_sound' => self::SOUND,
-            'record_calls' => ['boolean'],
-            'recording_notice' => ['boolean'],
-        ]);
-
-        // Keep only the keys that were actually sent (partial saves per tab).
-        return array_intersect_key($data, $request->all());
-    }
-
     /** Turn service level tracking on or off for the team, with its target. */
-    public function serviceLevel(Request $request, AsteriskQueues $queues): RedirectResponse
+    public function serviceLevel(QueueServiceLevelRequest $request, AsteriskQueues $queues): RedirectResponse
     {
         $team = $this->authorizedTeam($request);
-
-        $data = $request->validate([
-            'enabled' => ['required', 'boolean'],
-            'target' => ['required', 'integer', 'min:1', 'max:100'],
-        ]);
+        $data = $request->validated();
 
         $team->update([
             'service_level_enabled' => $data['enabled'],

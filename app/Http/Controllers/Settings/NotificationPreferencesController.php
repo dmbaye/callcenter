@@ -4,16 +4,13 @@ namespace App\Http\Controllers\Settings;
 
 use App\Enums\TeamRole;
 use App\Http\Controllers\Controller;
+use App\Http\Requests\Settings\UpdateNotificationPreferencesRequest;
 use App\Support\NotificationPreferences;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
 use Inertia\Response;
 
-/**
- * What the user receives in the app (bell + live toast) and by e-mail,
- * per category.
- */
 class NotificationPreferencesController extends Controller
 {
     public function edit(Request $request): Response
@@ -37,26 +34,16 @@ class NotificationPreferencesController extends Controller
         ]);
     }
 
-    public function update(Request $request): RedirectResponse
+    public function update(UpdateNotificationPreferencesRequest $request): RedirectResponse
     {
-        $keys = array_keys(NotificationPreferences::categories());
-        $rules = [];
-
-        foreach ($keys as $key) {
-            $rules["preferences.{$key}.".NotificationPreferences::IN_APP] = ['sometimes', 'boolean'];
-            $rules["preferences.{$key}.".NotificationPreferences::EMAIL] = ['sometimes', 'boolean'];
-        }
-
-        $data = $request->validate(['preferences' => ['required', 'array'], ...$rules]);
         $user = $request->user();
-
-        // Only known categories and channels are kept.
         $merged = NotificationPreferences::resolve($user->notification_preferences);
 
         foreach ($merged as $key => $channels) {
             foreach (array_keys($channels) as $channel) {
-                if (isset($data['preferences'][$key][$channel])) {
-                    $merged[$key][$channel] = (bool) $data['preferences'][$key][$channel];
+                $input = $request->preferences();
+                if (isset($input[$key][$channel])) {
+                    $merged[$key][$channel] = (bool) $input[$key][$channel];
                 }
             }
         }

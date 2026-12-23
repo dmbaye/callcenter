@@ -1,6 +1,6 @@
 # Créer et piloter une campagne
 
-Les campagnes d'appels sortants sont incluses dans les formules Pro et Corporate. Les superviseurs, administrateurs et le propriétaire les créent et les pilotent depuis le menu **Campagnes**.
+Les campagnes d'appels sortants sont incluses dans les formules Pro et Entreprise. Les superviseurs, administrateurs et le propriétaire les créent et les pilotent depuis le menu **Campagnes**.
 
 ## Créer une campagne
 
@@ -84,4 +84,4 @@ La page de la campagne suit les contacts par état : *À appeler*, *En appel*, *
 
 **Campagnes → Ne pas appeler** : ces numéros ne sont jamais composés, quelle que soit la campagne. Les contacts qualifiés *Ne plus appeler* y sont ajoutés automatiquement ; vous pouvez aussi en ajouter à la main.
 
-> **Coût des appels :** les appels sortants sont facturés à la minute par l'opérateur, en plus de l'abonnement, sauf minutes incluses dans votre formule.
+> **Coût des appels :** les appels sortants sont facturés à la minute par l'opérateur, en plus de l'abonnement.

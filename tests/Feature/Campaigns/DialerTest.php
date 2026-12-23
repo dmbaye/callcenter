@@ -10,9 +10,9 @@ use App\Models\AgentStatus;
 use App\Models\CampaignAttempt;
 use App\Models\Team;
 use App\Models\User;
-use App\Services\AsteriskAmi;
-use App\Services\CampaignCallEvents;
-use App\Services\CampaignDialer;
+use App\Services\Asterisk\AsteriskAmi;
+use App\Services\Campaigns\CampaignCallEvents;
+use App\Services\Campaigns\CampaignDialer;
 
 beforeEach(function () {
     createAsteriskTables();
