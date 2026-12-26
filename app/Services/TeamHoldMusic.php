@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Models\HoldMusicTrack;
 use App\Models\Team;
+use App\Models\TeamAudioFile;
 use App\Models\User;
 use App\Services\Asterisk\AsteriskAmi;
 use App\Services\Concerns\UsesAsteriskConnection;
@@ -155,6 +156,42 @@ class TeamHoldMusic
         $class = $team->holdMusicTracks()->exists() ? $this->className($team) : 'default';
 
         $this->connection()->table('ps_endpoints')->where('id', $endpointId)->update(['moh_suggest' => $class]);
+    }
+
+    /**
+     * Provision a single-file realtime MOH class for a tenant audio file.
+     * Used when a queue selects a tenant audio as its music-on-hold source.
+     */
+    public function syncAudioFile(TeamAudioFile $file): ?string
+    {
+        if (! $this->available()) {
+            return null;
+        }
+
+        $class = $file->mohClassName();
+        $entry = $file->playUrl();
+
+        $this->connection()->transaction(function () use ($class, $entry): void {
+            $this->connection()->table('musiconhold_entry')->where('name', $class)->delete();
+
+            $columns = $this->asteriskColumns('musiconhold');
+            $row = array_intersect_key([
+                'name' => $class,
+                'mode' => 'playlist',
+                'sort' => 'alpha',
+            ], array_flip($columns));
+
+            $this->connection()->table('musiconhold')->upsert($row, ['name'], array_keys($row));
+            $this->connection()->table('musiconhold_entry')->insert([
+                'name' => $class,
+                'position' => 1,
+                'entry' => $entry,
+            ]);
+        });
+
+        rescue(fn () => $this->ami->reloadMusicOnHold(), report: false);
+
+        return $class;
     }
 
     public function deleteTeam(Team $team): void

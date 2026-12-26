@@ -23,8 +23,11 @@ class AgentReportService
      * @param  array<string,mixed>  $filters
      * @return array{summary:array<string,mixed>,agents:list<array<string,mixed>>}
      */
-    public function overview(Team $team, array $filters, ?User $viewer = null): array
-    {
+    public function overview(
+        Team $team,
+        array $filters,
+        ?User $viewer = null,
+    ): array {
         [$from, $to] = $this->range($filters);
         $canViewTeam = $viewer?->hasTeamPermission($team, TeamPermission::MonitorAgents) ?? false;
         $requestedExtension = is_string($filters['agent'] ?? null) ? $filters['agent'] : null;
@@ -105,8 +108,12 @@ class AgentReportService
     /**
      * @return array<string,int>
      */
-    private function stateSeconds(int $teamId, int $userId, Carbon $from, Carbon $to): array
-    {
+    private function stateSeconds(
+        int $teamId,
+        int $userId,
+        Carbon $from,
+        Carbon $to,
+    ): array {
         $logs = AgentStateLog::query()
             ->where('team_id', $teamId)
             ->where('user_id', $userId)
@@ -125,7 +132,9 @@ class AgentReportService
                 continue;
             }
 
-            $key = $log->state instanceof AgentState ? $log->state->value : (string) $log->state;
+            $key = $log->state instanceof AgentState
+                ? $log->state->value
+                : (string) $log->state;
             $seconds[$key] = ($seconds[$key] ?? 0) + $start->diffInSeconds($end);
         }
 
@@ -138,10 +147,17 @@ class AgentReportService
      */
     private function range(array $filters): array
     {
-        $to = ! empty($filters['to']) ? Carbon::parse((string) $filters['to'])->endOfDay() : now();
-        $from = ! empty($filters['from']) ? Carbon::parse((string) $filters['from'])->startOfDay() : $to->copy()->subDays(6)->startOfDay();
+        $to = ! empty($filters['to'])
+            ? Carbon::parse((string) $filters['to'])->endOfDay()
+            : now();
+        $from = ! empty($filters['from'])
+            ? Carbon::parse((string) $filters['from'])->startOfDay()
+            : $to->copy()->subDays(6)->startOfDay();
         if ($from->gt($to)) {
-            [$from, $to] = [$to->copy()->startOfDay(), $from->copy()->endOfDay()];
+            [$from, $to] = [
+                $to->copy()->startOfDay(),
+                $from->copy()->endOfDay(),
+            ];
         }
 
         return [$from, $to];

@@ -58,6 +58,8 @@ const emptyForm = {
     allow: 'opus,ulaw,alaw',
     password: '',
     max_contacts: '1',
+    allow_outbound: true,
+    outbound_quota_minutes: '' as string | number,
 };
 
 const form = useForm({ ...emptyForm });
@@ -83,6 +85,8 @@ function editRow(endpoint: PjsipEndpoint): void {
     form.allow = endpoint.allow ?? '';
     form.password = '';
     form.max_contacts = String(endpoint.max_contacts ?? 1);
+    form.allow_outbound = endpoint.allow_outbound ?? true;
+    form.outbound_quota_minutes = endpoint.outbound_quota_minutes ?? '';
     form.clearErrors();
     dialogOpen.value = true;
 }
@@ -98,6 +102,8 @@ function submit(): void {
     const payload = (data: typeof emptyForm) => ({
         ...data,
         user_id: data.user_id === 'none' ? null : Number(data.user_id),
+        allow_outbound: !!data.allow_outbound,
+        outbound_quota_minutes: data.outbound_quota_minutes === '' || data.outbound_quota_minutes === null ? null : Number(data.outbound_quota_minutes),
     });
 
     if (editingRow.value) {
@@ -242,6 +248,36 @@ function confirmDeleteRow(): void {
                             />
                             <InputError :message="form.errors.max_contacts" />
                         </div>
+                        <div class="flex items-start gap-3 md:col-span-2">
+                            <input
+                                id="allow_outbound"
+                                v-model="form.allow_outbound"
+                                type="checkbox"
+                                class="mt-1 h-4 w-4 rounded border-input"
+                            />
+                            <div class="grid gap-1">
+                                <Label for="allow_outbound">{{ t('Autoriser les appels sortants') }}</Label>
+                                <p class="text-xs text-muted-foreground">
+                                    {{ t("Permet à ce poste de passer des appels externes (hors campagnes). Les appels internes restent autorisés.") }}
+                                </p>
+                                <InputError :message="form.errors.allow_outbound" />
+                            </div>
+                        </div>
+                        <div class="grid gap-2 md:col-span-2">
+                            <Label for="outbound_quota_minutes">{{ t('Quota sortant mensuel (minutes)') }}</Label>
+                            <Input
+                                id="outbound_quota_minutes"
+                                v-model="form.outbound_quota_minutes"
+                                type="number"
+                                min="0"
+                                max="525600"
+                                :placeholder="t('Illimité')"
+                            />
+                            <p class="text-xs text-muted-foreground">
+                                {{ t("Durée totale des appels sortants autorisée par mois (hors campagnes). Laissez vide pour illimité.") }}
+                            </p>
+                            <InputError :message="form.errors.outbound_quota_minutes" />
+                        </div>
                     </div>
 
                     <DialogFooter>
@@ -264,6 +300,8 @@ function confirmDeleteRow(): void {
                         <TableHead>{{ t('Contexte') }}</TableHead>
                         <TableHead>{{ t('Codecs') }}</TableHead>
                         <TableHead>{{ t('Contacts max.') }}</TableHead>
+                        <TableHead>{{ t('Sortant') }}</TableHead>
+                        <TableHead>{{ t('Quota mensuel') }}</TableHead>
                         <TableHead class="w-32 text-right">{{
                             t('Actions')
                         }}</TableHead>
@@ -310,6 +348,14 @@ function confirmDeleteRow(): void {
                         <TableCell class="font-mono text-xs">{{
                             endpoint.max_contacts ?? '–'
                         }}</TableCell>
+                        <TableCell class="text-xs">
+                            <span :class="endpoint.allow_outbound === false ? 'text-muted-foreground' : 'text-foreground'">
+                                {{ endpoint.allow_outbound === false ? t('Interdit') : t('Autorisé') }}
+                            </span>
+                        </TableCell>
+                        <TableCell class="text-xs">
+                            {{ endpoint.outbound_quota_minutes == null ? t('Illimité') : `${endpoint.outbound_quota_minutes} min` }}
+                        </TableCell>
                         <TableCell class="space-x-2 text-right">
                             <Button
                                 size="sm"

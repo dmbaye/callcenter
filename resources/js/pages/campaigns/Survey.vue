@@ -199,8 +199,8 @@ function save() {
     form.put(`${base.value}/survey`, { preserveScroll: true });
 }
 
-/** Ready-made start: customer satisfaction after a service. */
-function useTemplate() {
+/** Ready-made starts. */
+function templateSatisfaction() {
     const satisfied = blank('rating');
     satisfied.label = 'Sur 5, êtes-vous satisfait de notre service ?';
     satisfied.required = true;
@@ -223,6 +223,99 @@ function useTemplate() {
     callback.label = 'Souhaitez-vous être rappelé par un conseiller ?';
 
     form.questions = [satisfied, why, recommend, callback];
+}
+
+function templateLeadQualification() {
+    const interest = blank('yes_no');
+    interest.label = 'Le prospect est-il intéressé par notre offre ?';
+    interest.required = true;
+
+    const need = blank('single');
+    need.label = 'Quel est son besoin principal ?';
+    need.options = [
+        { label: 'Nouveau service', value: optionValue() },
+        { label: 'Support / assistance', value: optionValue() },
+        { label: 'Tarifs / devis', value: optionValue() },
+        { label: 'Autre', value: optionValue() },
+    ];
+
+    const budget = blank('single');
+    budget.label = 'Quel est le budget estimé ?';
+    budget.options = [
+        { label: 'Faible', value: optionValue() },
+        { label: 'Moyen', value: optionValue() },
+        { label: 'Élevé', value: optionValue() },
+        { label: 'À définir', value: optionValue() },
+    ];
+
+    const timing = blank('single');
+    timing.label = 'Quand souhaite-t-il démarrer ?';
+    timing.options = [
+        { label: 'Immédiatement', value: optionValue() },
+        { label: 'Ce mois-ci', value: optionValue() },
+        { label: 'Plus tard', value: optionValue() },
+    ];
+
+    const followup = blank('yes_no');
+    followup.label = 'Planifier un rappel commercial ?';
+
+    form.questions = [interest, need, budget, timing, followup];
+}
+
+function templatePaymentReminder() {
+    const reached = blank('yes_no');
+    reached.label = 'Le client a-t-il confirmé être au courant du paiement dû ?';
+    reached.required = true;
+
+    const status = blank('single');
+    status.label = 'Statut du paiement';
+    status.options = [
+        { label: 'Déjà payé', value: optionValue() },
+        { label: 'Paiement prévu', value: optionValue() },
+        { label: 'Difficulté de paiement', value: optionValue() },
+        { label: 'Litige / contestation', value: optionValue() },
+    ];
+
+    const date = blank('text');
+    date.label = 'Date de paiement prévue (si applicable)';
+
+    const note = blank('long_text');
+    note.label = 'Notes / engagement du client';
+
+    form.questions = [reached, status, date, note];
+}
+
+function templateDeliveryFeedback() {
+    const received = blank('yes_no');
+    received.label = 'Avez-vous bien reçu votre commande/livraison ?';
+    received.required = true;
+
+    const condition = blank('single');
+    condition.label = 'État de la commande';
+    condition.options = [
+        { label: 'Conforme', value: optionValue() },
+        { label: 'Partiellement conforme', value: optionValue() },
+        { label: 'Non conforme / endommagée', value: optionValue() },
+    ];
+
+    const rating = blank('rating');
+    rating.label = 'Note de l’expérience de livraison';
+    rating.settings = { min: 1, max: 5, min_label: 'Mauvaise', max_label: 'Excellente' };
+
+    const comment = blank('long_text');
+    comment.label = 'Commentaire du client';
+
+    form.questions = [received, condition, rating, comment];
+}
+
+function applyTemplate(kind: string) {
+    if (form.questions.length > 0 && !confirm(t('Remplacer les questions actuelles par ce modèle ?'))) {
+        return;
+    }
+    if (kind === 'lead') return templateLeadQualification();
+    if (kind === 'payment') return templatePaymentReminder();
+    if (kind === 'delivery') return templateDeliveryFeedback();
+    return templateSatisfaction();
 }
 
 /* Preview */
@@ -301,10 +394,12 @@ const previewQuestions = computed(() =>
                             )
                         }}
                     </p>
-                    <Button class="mt-4" variant="outline" @click="useTemplate"
-                        ><Sparkles />
-                        {{ t('Modèle : satisfaction client') }}</Button
-                    >
+                    <div class="mt-4 flex flex-wrap justify-center gap-2">
+                        <Button variant="outline" @click="applyTemplate('satisfaction')"><Sparkles /> {{ t('Satisfaction client') }}</Button>
+                        <Button variant="outline" @click="applyTemplate('lead')"><Sparkles /> {{ t('Qualification prospect') }}</Button>
+                        <Button variant="outline" @click="applyTemplate('payment')"><Sparkles /> {{ t('Suivi de paiement') }}</Button>
+                        <Button variant="outline" @click="applyTemplate('delivery')"><Sparkles /> {{ t('Feedback livraison') }}</Button>
+                    </div>
                 </div>
 
                 <section
@@ -636,6 +731,15 @@ const previewQuestions = computed(() =>
                             @click="add(type.value)"
                             ><Plus /> {{ type.label }}</Button
                         >
+                    </div>
+                    <div class="mt-4 border-t pt-4">
+                        <p class="mb-2 text-sm font-medium">{{ t('Ou partir d’un modèle') }}</p>
+                        <div class="flex flex-wrap gap-2">
+                            <Button variant="ghost" size="sm" @click="applyTemplate('satisfaction')">{{ t('Satisfaction client') }}</Button>
+                            <Button variant="ghost" size="sm" @click="applyTemplate('lead')">{{ t('Qualification prospect') }}</Button>
+                            <Button variant="ghost" size="sm" @click="applyTemplate('payment')">{{ t('Suivi de paiement') }}</Button>
+                            <Button variant="ghost" size="sm" @click="applyTemplate('delivery')">{{ t('Feedback livraison') }}</Button>
+                        </div>
                     </div>
                 </div>
             </div>

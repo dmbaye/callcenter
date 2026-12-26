@@ -470,20 +470,6 @@ const presenceVariant: Record<string, 'positive' | 'notice' | 'neutral'> = {
             <StatCard :label="t('Conversions')" :value="`${stats.attempts.conversionRate} %`" tone="good" :hint="t('Succès / joints')" />
         </section>
 
-        <Card class="overflow-hidden">
-            <CardContent class="flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between">
-                <div>
-                    <p class="text-sm font-medium">{{ t('Progression de la campagne') }}</p>
-                    <p class="text-xs text-muted-foreground">{{ stats.contacts.penetration }}% {{ t('traités') }} · {{ stats.contacts.callableNow }} {{ t('appelables maintenant') }}</p>
-                </div>
-                <div class="w-full sm:max-w-md">
-                    <div class="h-2 overflow-hidden rounded-full bg-muted">
-                        <div class="h-full rounded-full bg-primary transition-all" :style="{ width: `${Math.min(stats.contacts.penetration, 100)}%` }" />
-                    </div>
-                </div>
-            </CardContent>
-        </Card>
-
         <div class="inline-flex w-fit max-w-full items-center gap-1 overflow-x-auto rounded-full border bg-muted/40 p-1">
             <button
                 v-for="tab in tabs"
@@ -533,7 +519,7 @@ const presenceVariant: Record<string, 'positive' | 'notice' | 'neutral'> = {
         </Card>
 
         <div v-if="activeTab === 'overview' || activeTab === 'results' || activeTab === 'agents'" class="grid gap-6 xl:grid-cols-3">
-            <Card>
+            <Card v-if="activeTab === 'overview' || activeTab === 'results'">
                 <CardHeader
                     ><CardTitle>{{
                         t('Résultats des appels')
@@ -583,7 +569,7 @@ const presenceVariant: Record<string, 'positive' | 'notice' | 'neutral'> = {
                 </CardContent>
             </Card>
 
-            <Card>
+            <Card v-if="activeTab === 'overview' || activeTab === 'results'">
                 <CardHeader
                     ><CardTitle>{{
                         t('Qualifications')
@@ -615,7 +601,7 @@ const presenceVariant: Record<string, 'positive' | 'notice' | 'neutral'> = {
                 </CardContent>
             </Card>
 
-            <Card>
+            <Card v-if="activeTab === 'overview' || activeTab === 'agents'">
                 <CardHeader
                     ><CardTitle>{{ t('Agents') }}</CardTitle></CardHeader
                 >
@@ -815,6 +801,7 @@ const presenceVariant: Record<string, 'positive' | 'notice' | 'neutral'> = {
                                     t('Dernier résultat')
                                 }}</TableHead>
                                 <TableHead>{{ t('Qualification') }}</TableHead>
+                                <TableHead>{{ t('Agent') }}</TableHead>
                                 <TableHead>{{ t('Prochain appel') }}</TableHead>
                                 <TableHead v-if="canManage" />
                             </TableRow>
@@ -858,6 +845,9 @@ const presenceVariant: Record<string, 'positive' | 'notice' | 'neutral'> = {
                                 }}</TableCell>
                                 <TableCell class="text-sm">{{
                                     contact.disposition ?? '—'
+                                }}</TableCell>
+                                <TableCell class="text-sm">{{
+                                    (contact as any).agent ?? '—'
                                 }}</TableCell>
                                 <TableCell class="text-sm">{{
                                     formatDateTime(contact.nextAttemptAt)

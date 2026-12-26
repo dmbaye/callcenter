@@ -19,7 +19,8 @@ class AsteriskAmi
      */
     public function snapshot(): array
     {
-        return $this->publishedSnapshot() ?? $this->request('snapshot')['snapshot'];
+        return $this->publishedSnapshot()
+            ?? $this->request('snapshot')['snapshot'];
     }
 
     /**

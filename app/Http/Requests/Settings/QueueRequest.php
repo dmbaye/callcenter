@@ -56,6 +56,9 @@ class QueueRequest extends FormRequest
             'closed_sound' => self::SOUND,
             'record_calls' => ['boolean'],
             'recording_notice' => ['boolean'],
+            'recording_notice_sound' => ['nullable', 'string', 'max:160', 'regex:/^[A-Za-z0-9_\/.\-]+$/'],
+            'survey_prompt_sound' => ['nullable', 'string', 'max:160', 'regex:/^[A-Za-z0-9_\/.\-]+$/'],
+            'survey_thanks_sound' => ['nullable', 'string', 'max:160', 'regex:/^[A-Za-z0-9_\/.\-]+$/'],
         ];
     }
 

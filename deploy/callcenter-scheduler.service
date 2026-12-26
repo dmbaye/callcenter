@@ -1,5 +1,5 @@
 [Unit]
-Description=Callcenter scheduler (agents:prune-presence, invitation cleanup)
+Description=BaroHub scheduler (agents:prune-presence, invitation cleanup)
 After=network-online.target
 
 [Service]

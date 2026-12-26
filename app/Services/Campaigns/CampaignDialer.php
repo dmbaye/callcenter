@@ -104,14 +104,18 @@ class CampaignDialer
      * @param  Collection<int, array<string, string>>|null  $members  AMI QueueMember entries (null = AMI unreachable)
      * @return list<string>
      */
-    public function diagnose(Campaign $campaign, ?Collection $members): array
-    {
+    public function diagnose(
+        Campaign $campaign,
+        ?Collection $members,
+    ): array {
         $campaign->loadMissing(['team.subscription', 'queue']);
         $reasons = [];
         $team = $campaign->team;
 
         if ($campaign->status !== CampaignStatus::Running) {
-            $reasons[] = __('The campaign is not started (status: :status).', ['status' => $campaign->status->label()]);
+            $reasons[] = __('The campaign is not started (status: :status).', [
+                'status' => $campaign->status->label(),
+            ]);
         }
 
         if (! $campaign->dial_mode->dialsAutomatically()) {
@@ -129,7 +133,9 @@ class CampaignDialer
         }
 
         if (! $campaign->isWithinCallingHours()) {
-            $reasons[] = __('Outside the calling hours of the campaign (:tz).', ['tz' => $campaign->timezone]);
+            $reasons[] = __('Outside the calling hours of the campaign (:tz).', [
+                'tz' => $campaign->timezone,
+            ]);
         }
 
         if ($campaign->queue === null) {
@@ -150,10 +156,14 @@ class CampaignDialer
             $inQueue = $members->filter(fn (array $m) => ($m['Queue'] ?? null) === $campaign->queue->asterisk_name);
 
             if ($inQueue->isEmpty()) {
-                $reasons[] = __('No agent is logged into queue :queue (agents join it when their softphone is online and they are a member of the queue).', ['queue' => $campaign->queue->asterisk_name]);
+                $reasons[] = __('No agent is logged into queue :queue (agents join it when their softphone is online and they are a member of the queue).', [
+                    'queue' => $campaign->queue->asterisk_name,
+                ]);
             } elseif ($this->freeAgents($campaign, $members) === 0) {
                 $states = $inQueue->map(fn (array $m) => ($m['Name'] ?? $m['Interface'] ?? '?').': '.$this->memberState($m))->implode(', ');
-                $reasons[] = __('No free agent in the queue (:states).', ['states' => $states]);
+                $reasons[] = __('No free agent in the queue (:states).', [
+                    'states' => $states,
+                ]);
             }
         }
 
@@ -232,7 +242,10 @@ class CampaignDialer
 
                 if ($rest !== []) {
                     CampaignContact::query()->whereIn('id', $rest)->where('status', ContactStatus::Dialing->value)
-                        ->update(['status' => ContactStatus::Pending, 'updated_at' => now()]);
+                        ->update([
+                            'status' => ContactStatus::Pending,
+                            'updated_at' => now(),
+                        ]);
                 }
 
                 break;
@@ -308,7 +321,10 @@ class CampaignDialer
 
     private function activeCalls(Campaign $campaign): int
     {
-        return $campaign->attempts()->where('status', '!=', CampaignAttempt::ENDED)->count();
+        return $campaign
+            ->attempts()
+            ->where('status', '!=', CampaignAttempt::ENDED)
+            ->count();
     }
 
     /** Abandoned / (connected + abandoned) over the last hour, in %. */
@@ -416,8 +432,10 @@ class CampaignDialer
     }
 
     /** Progressive / power: call the customer; answered calls enter the campaign queue. */
-    public function placeCustomerCall(Campaign $campaign, CampaignContact $contact): CampaignAttempt
-    {
+    public function placeCustomerCall(
+        Campaign $campaign,
+        CampaignContact $contact,
+    ): CampaignAttempt {
         $attempt = $this->newAttempt($campaign, $contact, null);
 
         $this->originate($attempt, [
@@ -456,7 +474,9 @@ class CampaignDialer
         $extension = $agent->phoneExtensionFor($campaign->team);
 
         if ($extension === null) {
-            throw ValidationException::withMessages(['contact' => __('No SIP extension assigned to your account.')]);
+            throw ValidationException::withMessages([
+                'contact' => __('No SIP extension assigned to your account.'),
+            ]);
         }
 
         $attempt = $this->newAttempt($campaign, $contact, $agent);
@@ -537,7 +557,9 @@ class CampaignDialer
             DB::transaction(function () use ($attempt, $contact): void {
                 $attempt->delete();
                 $contact->update([
-                    'status' => $contact->callback_user_id ? ContactStatus::Callback : ContactStatus::Pending,
+                    'status' => $contact->callback_user_id
+                        ? ContactStatus::Callback
+                        : ContactStatus::Pending,
                     'attempts' => max(0, $contact->attempts - 1),
                 ]);
             });
@@ -546,8 +568,10 @@ class CampaignDialer
         }
     }
 
-    private function customerChannel(Campaign $campaign, CampaignContact $contact): string
-    {
+    private function customerChannel(
+        Campaign $campaign,
+        CampaignContact $contact,
+    ): string {
         // Every campaign goes out through the platform's single trunk.
         $trunk = app(OutboundTrunk::class)->name();
 
@@ -555,7 +579,8 @@ class CampaignDialer
             throw new RuntimeException('No outbound trunk configured (Administration → Plateforme).');
         }
 
-        $prefix = $campaign->dial_prefix ?? (string) config('asterisk.campaigns.dial_prefix', '');
+        $prefix = $campaign->dial_prefix
+            ?? (string) config('asterisk.campaigns.dial_prefix', '');
 
         return 'PJSIP/'.PhoneNumbers::dialable($contact->phone, $prefix).'@'.$trunk;
     }
@@ -568,9 +593,11 @@ class CampaignDialer
 
     private function callerName(CampaignContact $contact): string
     {
-        $name = $contact->fullName() ?: ($contact->company ?? '');
+        $name = $contact->fullName()
+            ?: ($contact->company ?? '');
 
-        return trim((string) preg_replace('/[^\pL\pN .\'-]/u', '', $name)) ?: $contact->phone;
+        return trim((string) preg_replace('/[^\pL\pN .\'-]/u', '', $name))
+            ?: $contact->phone;
     }
 
     /**

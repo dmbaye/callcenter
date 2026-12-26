@@ -11,6 +11,7 @@ import { toUrl } from '@/lib/utils';
 import { index as dialplan } from '@/routes/asterisk/dialplan';
 import { index as asteriskIvr } from '@/routes/asterisk/ivr';
 import { index as pjsip } from '@/routes/asterisk/pjsip';
+import { index as audioFiles } from '@/routes/asterisk/audio';
 import { index as holdMusic } from '@/routes/asterisk/hold-music';
 import { index as voicemail } from '@/routes/asterisk/voicemail';
 import { index as asteriskQueues } from '@/routes/asterisk/queues';
@@ -77,6 +78,7 @@ const sidebarNavGroups = computed<{ title: string; items: NavItemWithMatch[] }[]
                 { title: t('Postes SIP'), href: pjsip() },
                 { title: t('Messagerie vocale'), href: voicemail() },
                 { title: t("Musique d'attente"), href: holdMusic() },
+                { title: t('Fichiers audio'), href: audioFiles() },
             ],
         });
 

@@ -48,7 +48,7 @@ export const solutions: Solution[] = [
         summary:
             'Désengorgez les agences, traitez les oppositions de carte sans délai et contrôlez la qualité de chaque échange.',
         title: 'Des clients bien reçus, même quand les agences débordent.',
-        intro: "Questions sur un dossier de crédit, opposition de carte, horaires d'agence : vos clients appellent avant de se déplacer. Callcenter oriente chaque appel vers le bon service et donne à vos conseillers les outils d'un vrai centre de relation client.",
+        intro: "Questions sur un dossier de crédit, opposition de carte, horaires d'agence : vos clients appellent avant de se déplacer. BaroHub oriente chaque appel vers le bon service et donne à vos conseillers les outils d'un vrai centre de relation client.",
         pains: [
             {
                 title: 'Des lignes saturées aux heures de pointe',
@@ -121,7 +121,7 @@ export const solutions: Solution[] = [
         summary:
             "Organisez les rappels d'échéance, gardez une trace de chaque promesse de paiement et suivez toutes vos agences.",
         title: 'Le recouvrement et le suivi des membres, enfin organisés.',
-        intro: "Rappels d'échéance, information des membres, suivi des agents de crédit : dans une institution de microfinance, beaucoup se joue au téléphone. Callcenter remplace les téléphones personnels par un outil commun, suivi et mesurable.",
+        intro: "Rappels d'échéance, information des membres, suivi des agents de crédit : dans une institution de microfinance, beaucoup se joue au téléphone. BaroHub remplace les téléphones personnels par un outil commun, suivi et mesurable.",
         pains: [
             {
                 title: 'Des relances faites depuis des téléphones personnels',
@@ -181,7 +181,7 @@ export const solutions: Solution[] = [
         summary:
             "Libérez l'accueil, orientez les urgences sans attente et réduisez les rendez-vous manqués.",
         title: 'Un accueil téléphonique qui soulage vos équipes soignantes.',
-        intro: "Prises de rendez-vous, résultats d'analyses, questions des familles : le standard d'une clinique ne s'arrête jamais. Callcenter trie les appels, garde la ligne d'urgence libre et rappelle les patients à votre place.",
+        intro: "Prises de rendez-vous, résultats d'analyses, questions des familles : le standard d'une clinique ne s'arrête jamais. BaroHub trie les appels, garde la ligne d'urgence libre et rappelle les patients à votre place.",
         pains: [
             {
                 title: 'Un standard débordé toute la journée',
@@ -241,7 +241,7 @@ export const solutions: Solution[] = [
         summary:
             'Ne perdez plus une réservation ni une commande, même aux heures de rush, et suivez la satisfaction de vos clients.',
         title: 'Plus aucune réservation perdue au téléphone.',
-        intro: 'Quand la réception est occupée ou que la cuisine est en plein service, le téléphone sonne dans le vide. Callcenter fait patienter, oriente et rappelle vos clients, pour un ou plusieurs établissements.',
+        intro: 'Quand la réception est occupée ou que la cuisine est en plein service, le téléphone sonne dans le vide. BaroHub fait patienter, oriente et rappelle vos clients, pour un ou plusieurs établissements.',
         pains: [
             {
                 title: 'Des appels perdus pendant le service',
@@ -301,7 +301,7 @@ export const solutions: Solution[] = [
         summary:
             'Accueillez les déclarations de sinistre en priorité et relancez les renouvellements de contrats.',
         title: "Être là au moment où l'assuré en a besoin.",
-        intro: 'Un assuré qui déclare un sinistre attend une réponse rapide et humaine. Callcenter donne la priorité à ces appels, garde une trace de chaque échange et automatise les relances de renouvellement.',
+        intro: 'Un assuré qui déclare un sinistre attend une réponse rapide et humaine. BaroHub donne la priorité à ces appels, garde une trace de chaque échange et automatise les relances de renouvellement.',
         pains: [
             {
                 title: 'Des sinistres déclarés dans la précipitation',
@@ -360,7 +360,7 @@ export const solutions: Solution[] = [
         summary:
             'Confirmez les commandes avant livraison, répondez au service après-vente et rappelez les clients.',
         title: 'Moins de livraisons refusées, plus de clients satisfaits.',
-        intro: "Quand le paiement se fait à la livraison, une commande non confirmée coûte un trajet pour rien. Callcenter appelle vos clients avant l'envoi et organise votre service après-vente.",
+        intro: "Quand le paiement se fait à la livraison, une commande non confirmée coûte un trajet pour rien. BaroHub appelle vos clients avant l'envoi et organise votre service après-vente.",
         pains: [
             {
                 title: 'Des commandes refusées à la livraison',

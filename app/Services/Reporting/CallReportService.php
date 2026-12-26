@@ -31,8 +31,11 @@ class CallReportService
      *   outcomes: list<array<string,mixed>>
      * }
      */
-    public function overview(Team $team, array $filters, ?User $viewer = null): array
-    {
+    public function overview(
+        Team $team,
+        array $filters,
+        ?User $viewer = null,
+    ): array {
         [$from, $to, $interval] = $this->range($filters);
         $legs = $this->legs($team, $filters, $viewer, $from, $to);
 
@@ -108,11 +111,17 @@ class CallReportService
      * @param  array<string,mixed>  $filters
      * @return Collection<int,array<string,mixed>>
      */
-    public function legs(Team $team, array $filters, ?User $viewer, Carbon $from, Carbon $to): Collection
-    {
+    public function legs(
+        Team $team,
+        array $filters,
+        ?User $viewer,
+        Carbon $from,
+        Carbon $to,
+    ): Collection {
         $extension = $this->visibleExtension($team, $filters, $viewer);
 
-        $legs = $this->sessionLegs($team, $from, $to, $extension) ?? $this->callStats->legs($team, $from, $to, $extension);
+        $legs = $this->sessionLegs($team, $from, $to, $extension)
+            ?? $this->callStats->legs($team, $from, $to, $extension);
 
         $direction = $filters['direction'] ?? null;
         if (in_array($direction, ['inbound', 'outbound'], true)) {
@@ -141,8 +150,12 @@ class CallReportService
      * @param  Collection<int,array<string,mixed>>  $calls
      * @return list<array<string,mixed>>
      */
-    private function byInterval(Collection $calls, string $interval, Carbon $from, Carbon $to): array
-    {
+    private function byInterval(
+        Collection $calls,
+        string $interval,
+        Carbon $from,
+        Carbon $to,
+    ): array {
         $format = match ($interval) {
             'hour' => 'Y-m-d H:00',
             'week' => 'o-W',
@@ -189,8 +202,12 @@ class CallReportService
      * @param  array<string,mixed>  $filters
      * @return list<array<string,mixed>>
      */
-    private function byAgent(Team $team, Collection $legs, array $filters, ?User $viewer): array
-    {
+    private function byAgent(
+        Team $team,
+        Collection $legs,
+        array $filters,
+        ?User $viewer,
+    ): array {
         $agents = $this->teamAgents->for($team)->map(fn (User $member) => [
             'id' => $member->id,
             'name' => $member->name,
@@ -209,8 +226,13 @@ class CallReportService
      * @param  array<string,mixed>  $filters
      * @return list<array<string,mixed>>
      */
-    private function outcomes(Team $team, Carbon $from, Carbon $to, array $filters, ?User $viewer): array
-    {
+    private function outcomes(
+        Team $team,
+        Carbon $from,
+        Carbon $to,
+        array $filters,
+        ?User $viewer,
+    ): array {
         $query = CallOutcome::query()
             ->where('team_id', $team->id)
             ->whereBetween('started_at', [$from, $to]);
@@ -240,10 +262,17 @@ class CallReportService
      */
     public function range(array $filters): array
     {
-        $to = ! empty($filters['to']) ? Carbon::parse((string) $filters['to'])->endOfDay() : now();
-        $from = ! empty($filters['from']) ? Carbon::parse((string) $filters['from'])->startOfDay() : $to->copy()->subDays(6)->startOfDay();
+        $to = ! empty($filters['to'])
+            ? Carbon::parse((string) $filters['to'])->endOfDay()
+            : now();
+        $from = ! empty($filters['from'])
+            ? Carbon::parse((string) $filters['from'])->startOfDay()
+            : $to->copy()->subDays(6)->startOfDay();
         if ($from->gt($to)) {
-            [$from, $to] = [$to->copy()->startOfDay(), $from->copy()->endOfDay()];
+            [$from, $to] = [
+                $to->copy()->startOfDay(),
+                $from->copy()->endOfDay(),
+            ];
         }
 
         $interval = (string) ($filters['interval'] ?? 'day');
@@ -258,8 +287,11 @@ class CallReportService
      * @param  array<string, mixed>  $filters
      * @return Collection<int, array<string, mixed>>
      */
-    public function exportRows(Team $team, array $filters, ?User $viewer = null): Collection
-    {
+    public function exportRows(
+        Team $team,
+        array $filters,
+        ?User $viewer = null,
+    ): Collection {
         [$from, $to, $interval] = $this->range($filters);
         $legs = $this->legs($team, $filters, $viewer, $from, $to);
 
@@ -285,8 +317,12 @@ class CallReportService
      *
      * @return Collection<int,array<string,mixed>>|null
      */
-    private function sessionLegs(Team $team, Carbon $from, Carbon $to, ?string $extension): ?Collection
-    {
+    private function sessionLegs(
+        Team $team,
+        Carbon $from,
+        Carbon $to,
+        ?string $extension,
+    ): ?Collection {
         try {
             if (! Schema::hasTable('call_sessions')) {
                 return null;
@@ -323,10 +359,14 @@ class CallReportService
     /**
      * @param  array<string,mixed>  $filters
      */
-    private function visibleExtension(Team $team, array $filters, ?User $viewer): ?string
-    {
+    private function visibleExtension(
+        Team $team,
+        array $filters,
+        ?User $viewer,
+    ): ?string {
         $requested = $filters['agent'] ?? null;
-        $canViewTeam = $viewer?->hasTeamPermission($team, TeamPermission::MonitorAgents) ?? false;
+        $canViewTeam = $viewer?->hasTeamPermission($team, TeamPermission::MonitorAgents)
+            ?? false;
 
         if ($canViewTeam) {
             if (is_string($requested) && $requested !== '' && $requested !== 'all') {

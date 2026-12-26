@@ -18,7 +18,7 @@ Seuls les membres qui ont un **poste SIP** dans l'organisation reçoivent des ap
 
 ## Se repérer
 
-- **Le menu de gauche** donne accès aux pages : Tableau de bord, Historique, Supervision et Journal des agents (superviseurs), Campagnes, Planning, Réunions et Aide. Voir [Planning, échanges, pointage et congés](/help/planning).
+- **Le menu de gauche** donne accès aux pages : Tableau de bord, Historique, Supervision et Journal des agents (superviseurs), Campagnes, Planning, Réunions, Messagerie et Aide. Voir [Planning, échanges, pointage et congés](/help/planning) et [Messagerie sociale](/help/messagerie-sociale).
 - **Le sélecteur d'organisation**, en haut du menu, sert si vous travaillez pour plusieurs organisations.
 - **En haut à droite**, le bouton **soleil / lune** passe du thème clair au thème sombre, puis au réglage de votre appareil, et la **cloche** rassemble vos notifications (réunions, planning, abonnement). Les messages de confirmation s'affichent juste en dessous, sans cacher la carte d'appel.
 - **Le menu de statut**, en haut à droite, indique si vous recevez les appels (*Prêt*) ou non. Voir [Les statuts agent](/help/statuts-agent).

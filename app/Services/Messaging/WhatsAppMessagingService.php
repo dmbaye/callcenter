@@ -8,6 +8,7 @@ use App\Enums\MessagingMessageStatus;
 use App\Enums\MessagingProvider;
 use App\Enums\TeamPermission;
 use App\Events\Messaging\MessagingMessageReceived;
+use App\Models\CrmRecordValue;
 use App\Models\MessagingChannel;
 use App\Models\MessagingConversation;
 use App\Models\MessagingMessage;
@@ -29,9 +30,12 @@ class WhatsAppMessagingService
         return is_string($token) && $token !== '' ? $token : null;
     }
 
-    public function isValidSignature(string $payload, ?string $signatureHeader): bool
-    {
-        $secret = config('services.whatsapp.app_secret') ?: config('services.meta.app_secret');
+    public function isValidSignature(
+        string $payload,
+        ?string $signatureHeader,
+    ): bool {
+        $secret = config('services.whatsapp.app_secret')
+            ?: config('services.meta.app_secret');
 
         if (! is_string($secret) || $secret === '' || ! is_string($signatureHeader) || ! str_starts_with($signatureHeader, 'sha256=')) {
             return false;
@@ -93,8 +97,11 @@ class WhatsAppMessagingService
      * @param  array<string, mixed>  $value
      * @param  array<string, mixed>  $message
      */
-    private function handleInboundMessage(MessagingChannel $channel, array $value, array $message): void
-    {
+    private function handleInboundMessage(
+        MessagingChannel $channel,
+        array $value,
+        array $message,
+    ): void {
         $from = (string) ($message['from'] ?? '');
         $externalMessageId = (string) ($message['id'] ?? '');
         if ($from === '' || $externalMessageId === '') {
@@ -118,6 +125,7 @@ class WhatsAppMessagingService
                     'contact_name' => $contactName !== '' ? $contactName : null,
                     'contact_handle' => $from,
                     'status' => MessagingConversationStatus::Open,
+                    'crm_record_id' => $this->matchCrmRecordId($channel->team_id, $from),
                 ]
             );
 
@@ -165,6 +173,7 @@ class WhatsAppMessagingService
 
             if ($messageModel->wasRecentlyCreated) {
                 $this->notifyTeam($channel, $messageModel);
+                DB::afterCommit(fn () => app(MessagingAutoReplyService::class)->maybeReply($messageModel));
             }
         });
     }
@@ -172,13 +181,22 @@ class WhatsAppMessagingService
     /**
      * @param  array<string, mixed>  $message
      */
-    private function extractBody(array $message, string $type): ?string
-    {
+    private function extractBody(
+        array $message,
+        string $type,
+    ): ?string {
         return match ($type) {
-            'text' => isset($message['text']['body']) ? (string) $message['text']['body'] : null,
-            'image', 'video', 'audio', 'document' => isset($message[$type]['caption']) ? (string) $message[$type]['caption'] : null,
-            'button' => isset($message['button']['text']) ? (string) $message['button']['text'] : null,
-            'interactive' => Arr::get($message, 'interactive.button_reply.title') ?? Arr::get($message, 'interactive.list_reply.title'),
+            'text' => isset($message['text']['body'])
+                ? (string) $message['text']['body']
+                : null,
+            'image', 'video', 'audio', 'document' => isset($message[$type]['caption'])
+                ? (string) $message[$type]['caption']
+                : null,
+            'button' => isset($message['button']['text'])
+                ? (string) $message['button']['text']
+                : null,
+            'interactive' => Arr::get($message, 'interactive.button_reply.title')
+                ?? Arr::get($message, 'interactive.list_reply.title'),
             default => null,
         };
     }
@@ -186,8 +204,12 @@ class WhatsAppMessagingService
     /**
      * @param  array<string, mixed>  $message
      */
-    private function storeMediaAttachment(MessagingChannel $channel, MessagingMessage $messageModel, array $message, string $type): void
-    {
+    private function storeMediaAttachment(
+        MessagingChannel $channel,
+        MessagingMessage $messageModel,
+        array $message,
+        string $type,
+    ): void {
         if (! in_array($type, ['image', 'video', 'audio', 'document'], true)) {
             return;
         }
@@ -197,8 +219,9 @@ class WhatsAppMessagingService
             return;
         }
 
-        $version = config('services.whatsapp.graph_version', config('services.meta.graph_version', 'v23.0'));
-        $media = Http::withToken($channel->access_token)->get("https://graph.facebook.com/{$version}/{$mediaId}");
+        $version = config('services.whatsapp.graph_version', config('services.meta.graph_version', 'v27.0'));
+        $media = Http::withToken($channel->access_token)
+            ->get("https://graph.facebook.com/{$version}/{$mediaId}");
         if (! $media->successful()) {
             return;
         }
@@ -239,8 +262,10 @@ class WhatsAppMessagingService
     /**
      * @param  array<string, mixed>  $status
      */
-    private function handleStatus(MessagingChannel $channel, array $status): void
-    {
+    private function handleStatus(
+        MessagingChannel $channel,
+        array $status,
+    ): void {
         $id = (string) ($status['id'] ?? '');
         $state = (string) ($status['status'] ?? '');
         if ($id === '' || $state === '') {
@@ -275,8 +300,44 @@ class WhatsAppMessagingService
         ])->save();
     }
 
-    private function notifyTeam(MessagingChannel $channel, MessagingMessage $message): void
-    {
+    private function matchCrmRecordId(
+        int $teamId,
+        string $identifier,
+    ): ?int {
+        $identifier = trim($identifier);
+        if ($identifier === '') {
+            return null;
+        }
+
+        $digits = preg_replace('/\D+/', '', $identifier) ?: '';
+        $phoneMatch = strlen($digits) >= 6 ? substr($digits, -8) : '';
+        $email = filter_var($identifier, FILTER_VALIDATE_EMAIL) ? strtolower($identifier) : null;
+
+        $match = CrmRecordValue::query()
+            ->where('team_id', $teamId)
+            ->where(function ($query) use ($identifier, $phoneMatch, $email): void {
+                $query->where('value_string', $identifier)
+                    ->orWhere('value_text', $identifier);
+
+                if ($phoneMatch !== '') {
+                    $query->orWhere('value_string', 'like', '%'.$phoneMatch.'%')
+                        ->orWhere('value_text', 'like', '%'.$phoneMatch.'%');
+                }
+
+                if ($email) {
+                    $query->orWhere('value_string', $email)
+                        ->orWhere('value_text', $email);
+                }
+            })
+            ->value('crm_record_id');
+
+        return is_numeric($match) ? (int) $match : null;
+    }
+
+    private function notifyTeam(
+        MessagingChannel $channel,
+        MessagingMessage $message,
+    ): void {
         $channel->loadMissing('team.members');
         $team = $channel->team;
         if (! $team) {
@@ -304,6 +365,7 @@ class WhatsAppMessagingService
             conversationId: (int) $message->messaging_conversation_id,
             conversationUrl: '/'.$team->slug.'/messaging/inbox?conversation='.$message->messaging_conversation_id,
             senderName: $conversation?->contact_name ?: $conversation?->contact_handle ?: __('Contact'),
+            channelName: $channel->type?->label() ?? $channel->name,
             preview: mb_strimwidth((string) ($message->body ?? '[attachment]'), 0, 120, '…'),
         ));
     }

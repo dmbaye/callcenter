@@ -11,6 +11,7 @@ use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
@@ -65,6 +66,7 @@ use LogicException;
     'country', 'city', 'address', 'phone', 'contact_email', 'website',
     'rccm', 'nif', 'acquisition_source', 'marketing_opt_in',
     'service_level_enabled', 'service_level_target', 'crm_permissions', 'crm_enabled', 'reporting_settings',
+    'messaging_hours_queue_id', 'messaging_auto_reply_enabled', 'messaging_closed_message', 'messaging_holiday_message', 'messaging_emergency_message', 'messaging_auto_reply_cooldown_hours',
 ])]
 class Team extends Model
 {
@@ -322,6 +324,12 @@ class Team extends Model
         return $this->hasMany(HoldMusicTrack::class)->orderBy('position')->orderBy('id');
     }
 
+    /** @return HasMany<TeamAudioFile, $this> */
+    public function audioFiles(): HasMany
+    {
+        return $this->hasMany(TeamAudioFile::class)->latest();
+    }
+
     public function callRecordings(): HasMany
     {
         return $this->hasMany(CallRecording::class);
@@ -473,6 +481,9 @@ class Team extends Model
             'wrap_up_outcomes' => 'array',
             'crm_enabled' => 'boolean',
             'reporting_settings' => 'array',
+            'messaging_hours_queue_id' => 'integer',
+            'messaging_auto_reply_enabled' => 'boolean',
+            'messaging_auto_reply_cooldown_hours' => 'integer',
             'profile_completed_at' => 'datetime',
             'onboarded_at' => 'datetime',
         ];
@@ -481,6 +492,11 @@ class Team extends Model
     /**
      * Get the route key for the model.
      */
+    public function messagingHoursQueue(): BelongsTo
+    {
+        return $this->belongsTo(CallQueue::class, 'messaging_hours_queue_id');
+    }
+
     public function getRouteKeyName(): string
     {
         return 'slug';

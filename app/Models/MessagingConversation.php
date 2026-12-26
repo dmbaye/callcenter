@@ -18,6 +18,9 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
     'contact_handle',
     'assigned_to_user_id',
     'status',
+    'outcome',
+    'outcome_note',
+    'closed_at',
     'last_message_at',
     'last_message_preview',
     'unread_count',
@@ -31,6 +34,7 @@ class MessagingConversation extends Model
         return [
             'status' => MessagingConversationStatus::class,
             'last_message_at' => 'datetime',
+            'closed_at' => 'datetime',
             'metadata' => 'array',
             'unread_count' => 'integer',
         ];

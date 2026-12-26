@@ -25,7 +25,7 @@ const sections = [
 </script>
 
 <template>
-    <Head title="Fonctionnalités — Callcenter" />
+    <Head title="Fonctionnalités — BaroHub" />
 
     <section class="px-4 pt-14 pb-10 sm:px-6 md:pt-20">
         <div class="mx-auto max-w-7xl">
@@ -188,6 +188,23 @@ const sections = [
         reverse
     >
         <MeetingIllustration />
+    </FeatureSpotlight>
+
+    <FeatureSpotlight
+        id="messagerie"
+        eyebrow="Messagerie sociale"
+        title="WhatsApp, Facebook et Instagram dans la même boîte."
+        description="Recevez et répondez aux messages clients depuis une boîte de réception partagée. Les conversations restent dans l'équipe, avec historique et affectation."
+        :points="[
+            'Connexion des canaux Meta (WhatsApp, Facebook, Instagram)',
+            'Boîte de réception partagée avec historique des conversations',
+            'Affectation, statut et notifications en temps réel',
+            'Pièces jointes, notes vocales et contexte client (CRM/appels)',
+        ]"
+    >
+        <div class="rounded-2xl border bg-card p-8 text-sm text-muted-foreground">
+            Centralisez les messages sociaux au même endroit que vos appels et votre équipe.
+        </div>
     </FeatureSpotlight>
 
     <section

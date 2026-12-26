@@ -29,8 +29,10 @@ class MetaMessagingService
         return is_string($token) && $token !== '' ? $token : null;
     }
 
-    public function isValidSignature(string $payload, ?string $signatureHeader): bool
-    {
+    public function isValidSignature(
+        string $payload,
+        ?string $signatureHeader,
+    ): bool {
         $secret = config('services.meta.app_secret');
 
         if (! is_string($secret) || $secret === '' || ! is_string($signatureHeader) || ! str_starts_with($signatureHeader, 'sha256=')) {
@@ -64,8 +66,11 @@ class MetaMessagingService
     /**
      * @param  array<string, mixed>  $event
      */
-    private function handleMessagingEvent(string $object, string $pageId, array $event): void
-    {
+    private function handleMessagingEvent(
+        string $object,
+        string $pageId,
+        array $event,
+    ): void {
         $senderId = (string) Arr::get($event, 'sender.id', '');
         $recipientId = (string) Arr::get($event, 'recipient.id', '');
         $message = $event['message'] ?? null;
@@ -207,6 +212,7 @@ class MetaMessagingService
 
             if ($messageModel->wasRecentlyCreated) {
                 $this->notifyTeam($channel, $messageModel);
+                DB::afterCommit(fn () => app(MessagingAutoReplyService::class)->maybeReply($messageModel));
             }
         });
     }
@@ -215,8 +221,11 @@ class MetaMessagingService
      * @param  array<string, mixed>  $event
      * @param  array<string, mixed>  $message
      */
-    private function handleEcho(string $pageId, array $event, array $message): void
-    {
+    private function handleEcho(
+        string $pageId,
+        array $event,
+        array $message,
+    ): void {
         $channel = MessagingChannel::query()
             ->where('provider', 'meta')
             ->where('external_id', $pageId)
@@ -245,8 +254,10 @@ class MetaMessagingService
     /**
      * @param  array<string, mixed>  $event
      */
-    private function handleStatusEvent(string $pageId, array $event): void
-    {
+    private function handleStatusEvent(
+        string $pageId,
+        array $event,
+    ): void {
         $channel = MessagingChannel::query()
             ->where('provider', 'meta')
             ->where('external_id', $pageId)
@@ -291,7 +302,7 @@ class MetaMessagingService
             return;
         }
 
-        $version = config('services.meta.graph_version', 'v23.0');
+        $version = config('services.meta.graph_version', 'v27.0');
         $response = Http::get("https://graph.facebook.com/{$version}/oauth/access_token", [
             'grant_type' => 'fb_exchange_token',
             'client_id' => $appId,
@@ -316,8 +327,10 @@ class MetaMessagingService
         ])->save();
     }
 
-    private function notifyTeam(MessagingChannel $channel, MessagingMessage $message): void
-    {
+    private function notifyTeam(
+        MessagingChannel $channel,
+        MessagingMessage $message,
+    ): void {
         $channel->loadMissing('team.members');
         $team = $channel->team;
         if (! $team) {
@@ -345,37 +358,60 @@ class MetaMessagingService
             conversationId: (int) $message->messaging_conversation_id,
             conversationUrl: '/'.$team->slug.'/messaging/inbox?conversation='.$message->messaging_conversation_id,
             senderName: $conversation?->contact_name ?: $conversation?->contact_handle ?: __('Contact'),
+            channelName: $channel->type?->label() ?? $channel->name,
             preview: mb_strimwidth((string) ($message->body ?? '[attachment]'), 0, 120, '…'),
         ));
     }
 
-    private function matchCrmRecordId(int $teamId, string $identifier): ?int
-    {
+    private function matchCrmRecordId(
+        int $teamId,
+        string $identifier,
+    ): ?int {
         $identifier = trim($identifier);
-        if ($identifier === '' || ctype_digit($identifier)) {
+        if ($identifier === '') {
             return null;
         }
 
+        $digits = preg_replace('/\D+/', '', $identifier) ?: '';
+        $phoneMatch = strlen($digits) >= 6 ? substr($digits, -8) : '';
+        $email = filter_var($identifier, FILTER_VALIDATE_EMAIL) ? strtolower($identifier) : null;
+
         $match = CrmRecordValue::query()
             ->where('team_id', $teamId)
-            ->where(function ($query) use ($identifier): void {
+            ->where(function ($query) use ($identifier, $phoneMatch, $email): void {
                 $query->where('value_string', $identifier)
                     ->orWhere('value_text', $identifier);
+
+                if ($phoneMatch !== '') {
+                    $query->orWhere('value_string', 'like', '%'.$phoneMatch.'%')
+                        ->orWhere('value_text', 'like', '%'.$phoneMatch.'%');
+                }
+
+                if ($email) {
+                    $query->orWhere('value_string', $email)
+                        ->orWhere('value_text', $email);
+                }
             })
             ->value('crm_record_id');
 
         return is_numeric($match) ? (int) $match : null;
     }
 
-    private function lookupContactName(MessagingChannel $channel, string $senderId): ?string
-    {
+    private function lookupContactName(
+        MessagingChannel $channel,
+        string $senderId,
+    ): ?string {
         if (! $channel->access_token || $senderId === '') {
             return null;
         }
 
-        $version = config('services.meta.graph_version', 'v23.0');
+        $version = config('services.meta.graph_version', 'v27.0');
+        $fields = $channel->type?->value === 'instagram'
+            ? 'name,username,profile_pic'
+            : 'name,first_name,last_name';
+
         $response = Http::get("https://graph.facebook.com/{$version}/{$senderId}", [
-            'fields' => 'name,first_name,last_name',
+            'fields' => $fields,
             'access_token' => $channel->access_token,
         ]);
 
@@ -386,6 +422,11 @@ class MetaMessagingService
         $name = $response->json('name');
         if (is_string($name) && trim($name) !== '') {
             return trim($name);
+        }
+
+        $username = $response->json('username');
+        if (is_string($username) && trim($username) !== '') {
+            return '@'.ltrim(trim($username), '@');
         }
 
         $parts = array_filter([

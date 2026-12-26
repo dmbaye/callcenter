@@ -31,7 +31,9 @@ class CampaignCallEvents
         '8' => AttemptResult::Failed,     // congestion
     ];
 
-    public function __construct(private CampaignOutcomes $outcomes) {}
+    public function __construct(
+        private CampaignOutcomes $outcomes,
+    ) {}
 
     /** @param  array<string, string>  $event */
     public function handle(array $event): void
@@ -136,8 +138,10 @@ class CampaignCallEvents
         $this->notifyConnected($attempt);
     }
 
-    private function markConnected(CampaignAttempt $attempt, ?string $uniqueid = null): void
-    {
+    private function markConnected(
+        CampaignAttempt $attempt,
+        ?string $uniqueid = null,
+    ): void {
         $attempt->update([
             'status' => CampaignAttempt::CONNECTED,
             'answered_at' => $attempt->answered_at ?? now(),
@@ -174,8 +178,10 @@ class CampaignCallEvents
     }
 
     /** @param  array<string, string>  $event */
-    public function resultOf(CampaignAttempt $attempt, array $event): AttemptResult
-    {
+    public function resultOf(
+        CampaignAttempt $attempt,
+        array $event,
+    ): AttemptResult {
         if ($attempt->mode === DialMode::Preview) {
             return match (strtoupper($event['Dial'] ?? '')) {
                 'ANSWER' => AttemptResult::Connected,
@@ -195,7 +201,9 @@ class CampaignCallEvents
             return AttemptResult::Connected;
         }
 
-        return ($event['Answered'] ?? '') === '1' ? AttemptResult::Abandoned : AttemptResult::NoAnswer;
+        return ($event['Answered'] ?? '') === '1'
+            ? AttemptResult::Abandoned
+            : AttemptResult::NoAnswer;
     }
 
     /** @param  array<string, string>  $event */

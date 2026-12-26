@@ -1,5 +1,5 @@
 [Unit]
-Description=Callcenter Asterisk AMI listener
+Description=BaroHub Asterisk AMI listener
 After=network-online.target asterisk.service
 Wants=network-online.target
 

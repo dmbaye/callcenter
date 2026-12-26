@@ -59,6 +59,28 @@ class QaScoringService
 
     /**
      * @param  array<string, array{score_value?:numeric|string|null,selected_option?:string|null,comment?:string|null,audio_timestamp_start?:int|string|null,audio_timestamp_end?:int|string|null}>  $items
+     */
+    public function score(QaEvaluation $evaluation, array $items, ?string $generalNotes, bool $submit): QaEvaluation
+    {
+        $evaluation->loadMissing('scorecard.topics.criteria');
+        $result = $this->calculate($evaluation->scorecard, $items, $submit);
+
+        $evaluation->forceFill([
+            'total_score' => $result['total_score'],
+            'passed' => $result['passed'],
+            'auto_failed' => $result['auto_failed'],
+            'general_notes' => $this->nullableString($generalNotes),
+            'status' => $submit ? QaEvaluationStatus::Submitted : QaEvaluationStatus::Draft,
+            'submitted_at' => $submit ? ($evaluation->submitted_at ?? now()) : ($evaluation->submitted_at),
+        ])->save();
+
+        $this->syncItems($evaluation, $result['items']);
+
+        return $evaluation->fresh();
+    }
+
+    /**
+     * @param  array<string, array{score_value?:numeric|string|null,selected_option?:string|null,comment?:string|null,audio_timestamp_start?:int|string|null,audio_timestamp_end?:int|string|null}>  $items
      * @return array{total_score:float,passed:bool,auto_failed:bool,items:Collection<string,array<string,mixed>>}
      */
     public function calculate(QaScorecard $scorecard, array $items, bool $forSubmission = false): array

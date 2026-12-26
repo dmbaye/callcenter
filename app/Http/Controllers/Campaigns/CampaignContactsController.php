@@ -23,7 +23,9 @@ class CampaignContactsController extends Controller
 {
     use AuthorizesCampaigns;
 
-    public function __construct(private CampaignContactsService $service) {}
+    public function __construct(
+        private CampaignContactsService $service,
+    ) {}
 
     public function import(
         ImportCampaignContactsRequest $request,
@@ -35,7 +37,10 @@ class CampaignContactsController extends Controller
         $this->authorizeManage($request, $currentTeam, $campaign);
         $limits->ensureFeature($currentTeam, 'campaigns', 'file');
 
-        $stats = $importer->import($campaign, $request->file('file')->getRealPath());
+        $stats = $importer
+            ->import($campaign, $request->file('file')
+                ->getRealPath());
+
         Inertia::flash('toast', [
             'type' => $stats['imported'] > 0 ? 'success' : 'warning',
             'message' => __(':imported imported, :duplicates duplicates, :invalid invalid numbers, :dnc on the Do-Not-Call list.', $stats),

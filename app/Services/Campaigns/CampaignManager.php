@@ -109,7 +109,9 @@ class CampaignManager
     public function delete(Campaign $campaign): void
     {
         if ($campaign->isRunning()) {
-            throw ValidationException::withMessages(['campaign' => __('Pause the campaign before deleting it.')]);
+            throw ValidationException::withMessages([
+                'campaign' => __('Pause the campaign before deleting it.'),
+            ]);
         }
 
         $queueId = $campaign->call_queue_id;
@@ -132,14 +134,17 @@ class CampaignManager
      *
      * @param  list<int>  $userIds
      */
-    public function syncAgents(Campaign $campaign, array $userIds): void
-    {
+    public function syncAgents(
+        Campaign $campaign,
+        array $userIds,
+    ): void {
         if ($campaign->queue === null) {
             return;
         }
 
         $campaign->queue->setRelation('team', $campaign->team);
-        $this->queueMembers->syncQueueAgents($campaign->queue, array_fill_keys($userIds, 0));
+        $this->queueMembers
+            ->syncQueueAgents($campaign->queue, array_fill_keys($userIds, 0));
     }
 
     /**
@@ -148,8 +153,10 @@ class CampaignManager
      *
      * @param  list<array{id?: int|null, label: string, outcome: string, retry_minutes?: int|null}>  $dispositions
      */
-    public function syncDispositions(Campaign $campaign, array $dispositions): void
-    {
+    public function syncDispositions(
+        Campaign $campaign,
+        array $dispositions,
+    ): void {
         $keep = [];
 
         foreach (array_values($dispositions) as $index => $row) {
@@ -160,7 +167,9 @@ class CampaignManager
                 'sort' => $index,
             ];
 
-            $existing = isset($row['id']) ? $campaign->dispositions()->whereKey($row['id'])->first() : null;
+            $existing = isset($row['id'])
+                ? $campaign->dispositions()->whereKey($row['id'])->first()
+                : null;
 
             if ($existing) {
                 $existing->update($values);

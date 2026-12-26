@@ -70,6 +70,7 @@ const props = defineProps<{
     destinations: { value: string; label: string }[];
     inboundContext: string;
     teamContext: string;
+    tenantAudios: { id: number; name: string; kind: string; asterisk_sound: string | null }[];
 }>();
 
 defineOptions({
@@ -561,12 +562,28 @@ function confirmRemoveMenu() {
                         <Label for="greeting">{{
                             t("Message d'accueil")
                         }}</Label>
-                        <Input
+                        <select
                             id="greeting"
                             v-model="menuForm.greeting_sound"
-                            :placeholder="t('custom/accueil')"
+                            class="h-[var(--control-h)] w-full rounded-full border border-input bg-[var(--field-bg)] px-3 text-sm shadow-[var(--field-shadow)] outline-none"
                             required
-                        />
+                        >
+                            <option value="" disabled>{{ t('Sélectionner un audio') }}</option>
+                            <option
+                                v-for="audio in props.tenantAudios"
+                                :key="'gr-' + audio.id"
+                                :value="audio.asterisk_sound ?? ''"
+                                :disabled="!audio.asterisk_sound"
+                            >
+                                {{ audio.name }} ({{ audio.kind }}){{ !audio.asterisk_sound ? ' — ' + t('non copié sur Asterisk') : '' }}
+                            </option>
+                            <option
+                                v-if="menuForm.greeting_sound && !props.tenantAudios.some((a) => a.asterisk_sound === menuForm.greeting_sound)"
+                                :value="menuForm.greeting_sound"
+                            >
+                                {{ menuForm.greeting_sound }}
+                            </option>
+                        </select>
                         <InputError :message="menuForm.errors.greeting_sound" />
                     </div>
                     <div class="grid gap-2">
@@ -595,11 +612,27 @@ function confirmRemoveMenu() {
                         <Label for="invalid">{{
                             t('Message « touche invalide » (facultatif)')
                         }}</Label>
-                        <Input
+                        <select
                             id="invalid"
                             v-model="menuForm.invalid_sound"
-                            :placeholder="t('custom/choix-invalide')"
-                        />
+                            class="h-[var(--control-h)] w-full rounded-full border border-input bg-[var(--field-bg)] px-3 text-sm shadow-[var(--field-shadow)] outline-none"
+                        >
+                            <option value="">{{ t('Aucun') }}</option>
+                            <option
+                                v-for="audio in props.tenantAudios"
+                                :key="'inv-' + audio.id"
+                                :value="audio.asterisk_sound ?? ''"
+                                :disabled="!audio.asterisk_sound"
+                            >
+                                {{ audio.name }} ({{ audio.kind }}){{ !audio.asterisk_sound ? ' — ' + t('non copié sur Asterisk') : '' }}
+                            </option>
+                            <option
+                                v-if="menuForm.invalid_sound && !props.tenantAudios.some((a) => a.asterisk_sound === menuForm.invalid_sound)"
+                                :value="menuForm.invalid_sound"
+                            >
+                                {{ menuForm.invalid_sound }}
+                            </option>
+                        </select>
                     </div>
                 </div>
 
@@ -612,7 +645,7 @@ function confirmRemoveMenu() {
                     >
                         <select
                             v-model="o.digit"
-                            class="h-9 rounded-md border bg-background px-2 text-sm"
+                            class="h-[var(--control-h)] w-full rounded-full border border-input bg-[var(--field-bg)] px-3 text-sm shadow-[var(--field-shadow)] outline-none"
                             :aria-label="`Touche ${i + 1}`"
                         >
                             <option

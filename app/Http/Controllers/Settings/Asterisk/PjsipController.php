@@ -38,6 +38,8 @@ class PjsipController extends Controller
             'extension' => substr((string) $endpoint['id'], strlen($team->asterisk_key) + 1),
             'user_id' => $extensions->get($endpoint['id'])?->user_id,
             'user_name' => $extensions->get($endpoint['id'])?->user?->name,
+            'allow_outbound' => (bool) ($extensions->get($endpoint['id'])?->allow_outbound ?? true),
+            'outbound_quota_minutes' => $extensions->get($endpoint['id'])?->outbound_quota_minutes,
             'linked' => $extensions->has($endpoint['id']),
         ]);
 
@@ -47,6 +49,8 @@ class PjsipController extends Controller
             'extension' => $extensions[$id]->extension,
             'user_id' => $extensions[$id]->user_id,
             'user_name' => $extensions[$id]->user?->name,
+            'allow_outbound' => (bool) ($extensions[$id]->allow_outbound ?? true),
+            'outbound_quota_minutes' => $extensions[$id]->outbound_quota_minutes,
             'linked' => true,
             'missing' => true,
         ]);
@@ -122,6 +126,8 @@ class PjsipController extends Controller
                 'transport' => $data['transport'] ?? null,
                 'allow' => $data['allow'] ?? null,
                 'max_contacts' => isset($data['max_contacts']) ? (int) $data['max_contacts'] : null,
+                'allow_outbound' => array_key_exists('allow_outbound', $data) ? (bool) $data['allow_outbound'] : true,
+                'outbound_quota_minutes' => $data['outbound_quota_minutes'] ?? null,
             ]);
         } catch (RuntimeException $exception) {
             throw ValidationException::withMessages(['extension' => $exception->getMessage()]);

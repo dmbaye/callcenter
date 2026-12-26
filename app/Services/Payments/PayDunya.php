@@ -35,14 +35,21 @@ class PayDunya implements PaymentGateway
         return route('webhooks.paydunya');
     }
 
-    public function initialize(Payment $payment, User $customer, string $description, string $returnUrl): array
-    {
+    public function initialize(
+        Payment $payment,
+        User $customer,
+        string $description,
+        string $returnUrl,
+    ): array {
         $this->ensureConfigured();
 
         $invoice = [
             'total_amount' => $payment->amount,
             'description' => $description,
-            'customer' => ['name' => $customer->name, 'email' => $customer->email],
+            'customer' => [
+                'name' => $customer->name,
+                'email' => $customer->email,
+            ],
         ];
 
         $channels = $this->channels();
@@ -81,7 +88,12 @@ class PayDunya implements PaymentGateway
             ));
         }
 
-        return ['url' => $url, 'reference' => isset($body['token']) ? (string) $body['token'] : null];
+        return [
+            'url' => $url,
+            'reference' => isset($body['token'])
+                ? (string) $body['token']
+                : null,
+        ];
     }
 
     public function check(Payment $payment): array
@@ -137,8 +149,11 @@ class PayDunya implements PaymentGateway
      * @param  array<string, mixed>  $body
      * @return array{status: string, amount: int|null, currency: string|null, payment_method: string|null, operator_id: string|null, message: string|null}
      */
-    private function result(string $status, array $body, mixed $message): array
-    {
+    private function result(
+        string $status,
+        array $body,
+        mixed $message,
+    ): array {
         $amount = data_get($body, 'invoice.total_amount');
 
         return [

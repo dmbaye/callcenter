@@ -9,7 +9,14 @@ namespace App\Services\Reporting;
 final class StandardMetrics
 {
     /** @var list<string> */
-    public const CALL_STATUSES = ['answered', 'missed', 'abandoned', 'failed', 'voicemail', 'system'];
+    public const CALL_STATUSES = [
+        'answered',
+        'missed',
+        'abandoned',
+        'failed',
+        'voicemail',
+        'system',
+    ];
 
     /** @var list<string> */
     public const DIRECTIONS = ['inbound', 'outbound', 'internal'];
@@ -27,8 +34,10 @@ final class StandardMetrics
      * Eligibility rules are tenant-configurable (targets/short-abandon policy),
      * but the formula itself is not.
      */
-    public static function serviceLevel(int $answeredWithinTarget, int $eligibleCalls): ?float
-    {
+    public static function serviceLevel(
+        int $answeredWithinTarget,
+        int $eligibleCalls,
+    ): ?float {
         if ($eligibleCalls <= 0) {
             return null;
         }
@@ -39,8 +48,10 @@ final class StandardMetrics
     /**
      * Abandonment rate = abandoned eligible calls / offered calls.
      */
-    public static function abandonmentRate(int $abandonedCalls, int $offeredCalls): ?float
-    {
+    public static function abandonmentRate(
+        int $abandonedCalls,
+        int $offeredCalls,
+    ): ?float {
         if ($offeredCalls <= 0) {
             return null;
         }
@@ -51,8 +62,12 @@ final class StandardMetrics
     /**
      * AHT = (talk + hold + after-call work) / handled calls.
      */
-    public static function averageHandleTime(int $talkSeconds, int $holdSeconds, int $acwSeconds, int $handledCalls): ?int
-    {
+    public static function averageHandleTime(
+        int $talkSeconds,
+        int $holdSeconds,
+        int $acwSeconds,
+        int $handledCalls,
+    ): ?int {
         if ($handledCalls <= 0) {
             return null;
         }
@@ -63,8 +78,10 @@ final class StandardMetrics
     /**
      * Occupancy = handling time / (handling time + available idle time).
      */
-    public static function occupancyRate(int $handlingSeconds, int $availableIdleSeconds): ?float
-    {
+    public static function occupancyRate(
+        int $handlingSeconds,
+        int $availableIdleSeconds,
+    ): ?float {
         $denominator = $handlingSeconds + $availableIdleSeconds;
 
         if ($denominator <= 0) {
@@ -74,8 +91,10 @@ final class StandardMetrics
         return round(($handlingSeconds / $denominator) * 100, 2);
     }
 
-    public static function answerRate(int $answered, int $total): ?float
-    {
+    public static function answerRate(
+        int $answered,
+        int $total,
+    ): ?float {
         if ($total <= 0) {
             return null;
         }

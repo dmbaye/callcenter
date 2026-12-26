@@ -19,6 +19,7 @@ use App\Services\Asterisk\AsteriskQueueMembers;
 use App\Services\Asterisk\AsteriskQueues;
 use App\Services\PlanLimits;
 use App\Services\TeamAgents;
+use App\Services\TeamHoldMusic;
 use App\Services\Telephony\NumberPool;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -51,7 +52,8 @@ class QueuesController extends Controller
     /** Routing options stored on call_queues (they shape the generated dialplan). */
     private const ROUTING_FIELDS = [
         'max_wait', 'overflow_type', 'overflow_target', 'callback_offer', 'survey_enabled', 'emergency_closed', 'emergency_sound', 'closed_sound',
-        'record_calls', 'recording_notice',
+        'record_calls', 'recording_notice', 'recording_notice_sound',
+        'survey_prompt_sound', 'survey_thanks_sound',
     ];
 
     private const SOUND = ['nullable', 'string', 'max:120', 'regex:/^[A-Za-z0-9_\/.-]+$/'];
@@ -89,6 +91,7 @@ class QueuesController extends Controller
                     'closed_sound' => $queue->closed_sound,
                     'record_calls' => $queue->record_calls,
                     'recording_notice' => $queue->recording_notice,
+                    'recording_notice_sound' => $queue->recording_notice_sound,
                     'agents' => $queue->members->mapWithKeys(fn (User $user) => [$user->id => (int) $user->pivot->penalty]),
                     'hours' => $queue->hours->sortBy('weekday')->map(fn (QueueHour $hour) => [
                         'weekday' => $hour->weekday,
@@ -116,6 +119,13 @@ class QueuesController extends Controller
             ],
             // The team's own hold music, once it uploaded some (Musique d'attente).
             'holdMusicClass' => $team->holdMusicTracks()->exists() ? 'moh_'.$team->asterisk_key : null,
+            'tenantAudios' => $team->audioFiles()->whereIn('kind', ['moh', 'ivr', 'announcement', 'general', 'closed', 'holiday'])->get(['id', 'name', 'kind', 'asterisk_sound'])->map(fn ($f) => [
+                'id' => $f->id,
+                'name' => $f->name,
+                'kind' => $f->kind,
+                'asterisk_sound' => $f->asterisk_sound,
+                'class_name' => $f->mohClassName(),
+            ])->values(),
             // Call recording is a Pro / Entreprise feature.
             'recording' => [
                 'allowed' => $team->plan()->allows('call_recording'),
@@ -156,7 +166,7 @@ class QueuesController extends Controller
      * One save for every queue setting. Only the fields sent are changed,
      * so each tab of the page can save its own part.
      */
-    public function update(QueueRequest $request, AsteriskQueues $queues, AsteriskDialplan $dialplan): RedirectResponse
+    public function update(QueueRequest $request, AsteriskQueues $queues, AsteriskDialplan $dialplan, TeamHoldMusic $music): RedirectResponse
     {
         $team = $this->authorizedTeam($request);
         $data = $request->payload();
@@ -180,6 +190,8 @@ class QueuesController extends Controller
 
         // update() skips empty values; write the sent ones as given so a setting can be cleared.
         $queues->setColumns($queue, array_intersect_key($data, array_flip(AsteriskQueues::EDITABLE)));
+
+        $this->syncTenantAudioMoh($team, $data['musiconhold'] ?? null, $music);
 
         $routing = array_intersect_key($data, array_flip(self::ROUTING_FIELDS));
 
@@ -264,5 +276,19 @@ class QueuesController extends Controller
         Inertia::flash('toast', ['type' => 'success', 'message' => __('Service level settings saved.')]);
 
         return back();
+    }
+
+    private function syncTenantAudioMoh($team, mixed $musiconhold, TeamHoldMusic $music): void
+    {
+        if (! is_string($musiconhold) || ! preg_match('/^taudio_(\d+)$/', $musiconhold, $m)) {
+            return;
+        }
+
+        $audio = $team->audioFiles()->whereKey((int) $m[1])->first();
+        if (! $audio) {
+            throw ValidationException::withMessages(['musiconhold' => __('Fichier audio introuvable.')]);
+        }
+
+        $music->syncAudioFile($audio);
     }
 }

@@ -16,8 +16,10 @@ final class ReportingSettings
      * @param  array<string, mixed>  $validated
      * @return array<string, mixed>
      */
-    public static function merge(Team $team, array $validated): array
-    {
+    public static function merge(
+        Team $team,
+        array $validated,
+    ): array {
         $settings = self::forTeam($team);
         $settings['service_level'] = [
             'target_seconds' => (int) $validated['service_level']['target_seconds'],
@@ -44,7 +46,9 @@ final class ReportingSettings
     public static function forTeam(Team $team): array
     {
         $defaults = config('reporting.defaults', []);
-        $stored = is_array($team->reporting_settings) ? $team->reporting_settings : [];
+        $stored = is_array($team->reporting_settings)
+            ? $team->reporting_settings
+            : [];
 
         $merged = array_replace_recursive($defaults, $stored);
 
@@ -71,29 +75,35 @@ final class ReportingSettings
 
     public static function serviceLevelTargetSeconds(Team $team): int
     {
-        $value = (int) (self::forTeam($team)['service_level']['target_seconds'] ?? config('reporting.defaults.service_level.target_seconds', 20));
+        $value = (int) (self::forTeam($team)['service_level']['target_seconds']
+            ?? config('reporting.defaults.service_level.target_seconds', 20));
 
         return max(1, $value);
     }
 
     public static function shortAbandonSeconds(Team $team): int
     {
-        $value = (int) (self::forTeam($team)['service_level']['short_abandon_seconds'] ?? config('reporting.defaults.service_level.short_abandon_seconds', 5));
+        $value = (int) (self::forTeam($team)['service_level']['short_abandon_seconds']
+            ?? config('reporting.defaults.service_level.short_abandon_seconds', 5));
 
         return max(0, $value);
     }
 
     public static function countAbandonedInServiceLevel(Team $team): bool
     {
-        return (bool) (self::forTeam($team)['service_level']['count_abandoned'] ?? config('reporting.defaults.service_level.count_abandoned', false));
+        return (bool) (self::forTeam($team)['service_level']['count_abandoned']
+            ?? config('reporting.defaults.service_level.count_abandoned', false));
     }
 
     /** @return list<string> */
     public static function dashboardKpis(Team $team): array
     {
-        $kpis = self::forTeam($team)['dashboard_kpis'] ?? config('reporting.defaults.dashboard_kpis', []);
+        $kpis = self::forTeam($team)['dashboard_kpis']
+            ?? config('reporting.defaults.dashboard_kpis', []);
 
-        return is_array($kpis) ? array_values(array_filter($kpis, 'is_string')) : [];
+        return is_array($kpis)
+            ? array_values(array_filter($kpis, 'is_string'))
+            : [];
     }
 
     /**
@@ -111,20 +121,27 @@ final class ReportingSettings
     /** @return list<string> */
     public static function accessRoles(Team $team, string $key): array
     {
-        $roles = self::forTeam($team)['access'][$key] ?? config('reporting.defaults.access.'.$key, []);
+        $roles = self::forTeam($team)['access'][$key]
+            ?? config('reporting.defaults.access.'.$key, []);
 
-        return is_array($roles) ? array_values(array_filter($roles, 'is_string')) : [];
+        return is_array($roles)
+            ? array_values(array_filter($roles, 'is_string'))
+            : [];
     }
 
-    public static function allows(Team $team, ?string $role, string $key): bool
-    {
+    public static function allows(
+        Team $team,
+        ?string $role,
+        string $key,
+    ): bool {
         return $role !== null && in_array($role, self::accessRoles($team, $key), true);
     }
 
     /** @return array<string, mixed> */
     public static function alerts(Team $team): array
     {
-        $alerts = self::forTeam($team)['alerts'] ?? config('reporting.defaults.alerts', []);
+        $alerts = self::forTeam($team)['alerts']
+            ?? config('reporting.defaults.alerts', []);
 
         return is_array($alerts) ? $alerts : [];
     }

@@ -33,12 +33,17 @@ class CampaignStats
             ->pluck('total', 'result')
             ->map(fn ($total) => (int) $total);
 
-        $dispositions = $campaign->dispositions()->withCount('attempts')->get();
+        $dispositions = $campaign
+            ->dispositions()
+            ->withCount('attempts')
+            ->get();
 
         $totalContacts = $contacts->sum();
         $dialled = $results->sum();
         $connected = (int) ($results[AttemptResult::Connected->value] ?? 0);
-        $successes = $dispositions->where('outcome', DispositionOutcome::Success)->sum('attempts_count');
+        $successes = $dispositions
+            ->where('outcome', DispositionOutcome::Success)
+            ->sum('attempts_count');
         $done = ($contacts[ContactStatus::Completed->value] ?? 0) + ($contacts[ContactStatus::Exhausted->value] ?? 0) + ($contacts[ContactStatus::Dnc->value] ?? 0);
 
         return [

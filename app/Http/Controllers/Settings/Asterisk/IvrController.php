@@ -64,6 +64,12 @@ class IvrController extends Controller
             'destinations' => RouteDestination::options(),
             'inboundContext' => config('asterisk.inbound.context'),
             'teamContext' => $team->asteriskContext(),
+            'tenantAudios' => $team->audioFiles()->get(['id', 'name', 'kind', 'asterisk_sound'])->map(fn ($f) => [
+                'id' => $f->id,
+                'name' => $f->name,
+                'kind' => $f->kind,
+                'asterisk_sound' => $f->asterisk_sound,
+            ])->values(),
         ]);
     }
 

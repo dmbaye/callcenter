@@ -60,12 +60,18 @@ class CampaignSurvey
      * @param  list<array<string, mixed>>  $input
      * @return Collection<int, SurveyQuestion>
      */
-    public function saveQuestions(Campaign $campaign, array $input): Collection
-    {
+    public function saveQuestions(
+        Campaign $campaign,
+        array $input,
+    ): Collection {
         $input = array_values($input);
 
         if (count($input) > self::MAX_QUESTIONS) {
-            throw ValidationException::withMessages(['questions' => __('A questionnaire has at most :max questions.', ['max' => self::MAX_QUESTIONS])]);
+            throw ValidationException::withMessages([
+                'questions' => __('A questionnaire has at most :max questions.', [
+                    'max' => self::MAX_QUESTIONS,
+                ]),
+            ]);
         }
 
         $existing = $campaign->surveyQuestions()->get()->keyBy('id');
@@ -87,7 +93,9 @@ class CampaignSurvey
                 $errors["{$prefix}.label"] = __('Write the question (300 characters at most).');
             }
 
-            $id = isset($raw['id']) && $existing->has((int) $raw['id']) ? (int) $raw['id'] : null;
+            $id = isset($raw['id']) && $existing->has((int) $raw['id'])
+                ? (int) $raw['id']
+                : null;
             $previous = $id !== null ? $existing->get($id) : null;
 
             $clean[$index] = [
@@ -191,14 +199,18 @@ class CampaignSurvey
             // Second pass: conditions now point at real ids.
             foreach (array_values($clean) as $position => $question) {
                 if ($question['condition'] !== null) {
-                    SurveyQuestion::query()->whereKey($ids[$position])->update(['condition' => json_encode([
-                        'question_id' => $keyToId[$question['condition']['key']],
-                        'values' => $question['condition']['values'],
-                    ])]);
+                    SurveyQuestion::query()->whereKey($ids[$position])->update([
+                        'condition' => json_encode([
+                            'question_id' => $keyToId[$question['condition']['key']],
+                            'values' => $question['condition']['values'],
+                        ]),
+                    ]);
                 }
             }
 
-            $campaign->surveyQuestions()->whereNotIn('id', $ids)->delete();
+            $campaign->surveyQuestions()
+                ->whereNotIn('id', $ids)
+                ->delete();
 
             return $campaign->surveyQuestions()->get();
         });
@@ -250,8 +262,11 @@ class CampaignSurvey
      * @param  array<string|int, mixed>  $answers
      * @return array{0: array<string, mixed>, 1: array<string, string>}
      */
-    public function checkAnswers(Collection $questions, array $answers, bool $complete): array
-    {
+    public function checkAnswers(
+        Collection $questions,
+        array $answers,
+        bool $complete,
+    ): array {
         $clean = [];
         $errors = [];
 
@@ -289,8 +304,10 @@ class CampaignSurvey
      *
      * @param  array<string, mixed>  $answers
      */
-    public function isShown(SurveyQuestion $question, array $answers): bool
-    {
+    public function isShown(
+        SurveyQuestion $question,
+        array $answers,
+    ): bool {
         $condition = $question->condition;
 
         if (! is_array($condition) || ! isset($condition['question_id'])) {
@@ -312,12 +329,20 @@ class CampaignSurvey
     {
         $questions = $campaign->surveyQuestions()->get();
         $total = $campaign->surveyResponses()->count();
-        $completed = $campaign->surveyResponses()->whereNotNull('completed_at')->count();
+        $completed = $campaign
+            ->surveyResponses()
+            ->whereNotNull('completed_at')
+            ->count();
 
         $stats = [];
 
         foreach ($questions as $question) {
-            $stats[$question->id] = ['answered' => 0, 'counts' => [], 'values' => [], 'texts' => []];
+            $stats[$question->id] = [
+                'answered' => 0,
+                'counts' => [],
+                'values' => [],
+                'texts' => [],
+            ];
         }
 
         $campaign->surveyResponses()
@@ -374,7 +399,14 @@ class CampaignSurvey
     {
         $questions = $campaign->surveyQuestions()->get();
 
-        yield [__('Téléphone'), __('Contact'), __('Agent'), __('Statut'), __('Date'), ...$questions->pluck('label')->all()];
+        yield [
+            __('Téléphone'),
+            __('Contact'),
+            __('Agent'),
+            __('Statut'),
+            __('Date'),
+            ...$questions->pluck('label')->all(),
+        ];
 
         foreach ($campaign->surveyResponses()->with(['contact', 'agent:id,name'])->orderBy('id')->lazy(500) as $response) {
             yield [
@@ -389,8 +421,10 @@ class CampaignSurvey
     }
 
     /** An answer as text (choice labels instead of their values). */
-    public function display(SurveyQuestion $question, mixed $value): string
-    {
+    public function display(
+        SurveyQuestion $question,
+        mixed $value,
+    ): string {
         if ($value === null || $value === '' || $value === []) {
             return '';
         }
@@ -408,8 +442,10 @@ class CampaignSurvey
      * @param  array{answered: int, counts: array<string, int>, values: list<float>, texts: list<array<string, mixed>>}  $stat
      * @return array<string, mixed>
      */
-    private function summarize(SurveyQuestion $question, array $stat): array
-    {
+    private function summarize(
+        SurveyQuestion $question,
+        array $stat,
+    ): array {
         $answered = $stat['answered'];
         $result = ['answered' => $answered];
 
@@ -462,8 +498,10 @@ class CampaignSurvey
     /**
      * Normalized answer, null when empty, false when invalid.
      */
-    private function normalize(SurveyQuestion $question, mixed $value): mixed
-    {
+    private function normalize(
+        SurveyQuestion $question,
+        mixed $value,
+    ): mixed {
         if ($value === null || $value === '' || $value === []) {
             return null;
         }
@@ -473,7 +511,9 @@ class CampaignSurvey
         switch ($question->type) {
             case 'single':
             case 'yes_no':
-                return is_scalar($value) && in_array((string) $value, $choices, true) ? (string) $value : false;
+                return is_scalar($value) && in_array((string) $value, $choices, true)
+                    ? (string) $value
+                    : false;
 
             case 'multiple':
                 $values = array_values(array_unique(array_map('strval', (array) $value)));
@@ -513,13 +553,19 @@ class CampaignSurvey
      * @param  array<string, string>  $errors
      * @return list<array{value: string, label: string}>
      */
-    private function cleanOptions(mixed $options, ?SurveyQuestion $previous, string $field, array &$errors): array
-    {
+    private function cleanOptions(
+        mixed $options,
+        ?SurveyQuestion $previous,
+        string $field,
+        array &$errors,
+    ): array {
         $known = $previous ? array_column((array) $previous->options, 'value') : [];
         $clean = [];
 
         foreach (array_values((array) $options) as $option) {
-            $label = trim((string) (is_array($option) ? ($option['label'] ?? '') : $option));
+            $label = trim((string) (is_array($option)
+                ? ($option['label'] ?? '')
+                : $option));
 
             if ($label === '') {
                 continue;
@@ -552,7 +598,10 @@ class CampaignSurvey
     private function choicesOf(array $question): array
     {
         return match ($question['type']) {
-            'yes_no' => [['value' => 'yes', 'label' => ''], ['value' => 'no', 'label' => '']],
+            'yes_no' => [
+                ['value' => 'yes', 'label' => ''],
+                ['value' => 'no', 'label' => ''],
+            ],
             'single', 'multiple' => (array) $question['options'],
             default => [],
         };

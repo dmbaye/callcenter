@@ -7,6 +7,7 @@ import FeatureGrid from '@/components/marketing/FeatureGrid.vue';
 import FeatureSpotlight from '@/components/marketing/FeatureSpotlight.vue';
 import HeroIllustration from '@/components/marketing/HeroIllustration.vue';
 import MeetingIllustration from '@/components/marketing/MeetingIllustration.vue';
+import MessagingIllustration from '@/components/marketing/MessagingIllustration.vue';
 import RoutingIllustration from '@/components/marketing/RoutingIllustration.vue';
 import SupervisionIllustration from '@/components/marketing/SupervisionIllustration.vue';
 import { Button } from '@/components/ui/button';
@@ -16,13 +17,13 @@ import { register } from '@/routes';
 
 const promises = [
     'Essai gratuit, sans moyen de paiement',
-    'Rien à installer pour les agents',
-    'Paiement en Mobile Money',
+    'Appels, messages et vidéo dans un seul outil',
+    'Cloud ou on-premise, selon vos besoins',
 ];
 </script>
 
 <template>
-    <Head title="Callcenter — Le centre d'appels complet, dans le navigateur" />
+    <Head title="BaroHub — Plateforme de communications unifiées (UCaaS)" />
 
     <!-- Hero -->
     <section class="overflow-hidden px-4 pt-14 pb-16 sm:px-6 md:pt-20 lg:pb-24">
@@ -37,9 +38,9 @@ const promises = [
                     >
                         <Sparkles class="size-3" /> Nouveau
                     </span>
-                    <span class="sm:hidden">Campagnes et vidéo</span>
+                    <span class="sm:hidden">Appels, messages et vidéo</span>
                     <span class="hidden sm:inline"
-                        >Campagnes sortantes et réunions vidéo</span
+                        >Téléphonie, messagerie sociale et réunions vidéo</span
                     >
                     <ArrowRight class="size-3.5 text-muted-foreground" />
                 </Link>
@@ -47,30 +48,24 @@ const promises = [
                 <h1
                     class="mk-pop mt-7 text-[2.6rem] leading-[1.04] font-extrabold sm:text-6xl lg:text-7xl"
                 >
-                    Votre centre d'appels,
-                    <span class="text-primary"
-                        >entièrement dans le navigateur.</span
-                    >
+                    Toute votre communication client, sur une seule plateforme.
                 </h1>
                 <p
                     class="mk-pop mx-auto mt-6 max-w-2xl text-lg leading-relaxed text-muted-foreground [animation-delay:80ms] sm:text-xl"
                 >
-                    Softphone, files d'attente et menu vocal, campagnes
-                    d'appels, supervision en direct et réunions vidéo. Une seule
-                    plateforme pour vos agents, pensée pour les entreprises
-                    d'Afrique de l'Ouest.
+                    Téléphonie, WhatsApp, Facebook, Instagram, vidéo et CRM réunis dans BaroHub. Votre équipe répond depuis le navigateur, avec tout le contexte client au même endroit.
                 </p>
                 <div
                     class="mk-pop mt-9 flex flex-col justify-center gap-3 [animation-delay:160ms] sm:flex-row"
                 >
                     <Button as-child size="lg">
                         <Link :href="register().url">
-                            Démarrer l'essai gratuit
+                            Essayer gratuitement
                             <ArrowRight />
                         </Link>
                     </Button>
                     <Button as-child size="lg" variant="outline">
-                        <Link href="/features">Découvrir la plateforme</Link>
+                        <Link href="/contact">Demander une démo</Link>
                     </Button>
                 </div>
                 <ul
@@ -171,16 +166,32 @@ const promises = [
         <MeetingIllustration />
     </FeatureSpotlight>
 
+    <FeatureSpotlight
+        id="messagerie"
+        eyebrow="Messagerie sociale"
+        title="Vos messages clients, au même endroit."
+        description="Recevez et répondez aux messages WhatsApp, Facebook et Instagram depuis une boîte partagée. Chaque conversation garde son contexte, avec affectation et historique."
+        :points="[
+            'WhatsApp, Facebook Messenger et Instagram',
+            'Boîte de réception partagée avec affectation',
+            'Pièces jointes, notes vocales et notifications en temps réel',
+            'Contexte client avec CRM et historique des appels',
+        ]"
+        href="/features#messagerie"
+        reverse
+    >
+        <MessagingIllustration />
+    </FeatureSpotlight>
+
     <!-- Everything else -->
     <section class="bg-[var(--mk-layer)] px-4 py-20 sm:px-6 lg:py-24">
         <div class="mx-auto max-w-7xl">
             <div v-reveal class="max-w-2xl">
                 <h2 class="text-3xl font-extrabold sm:text-[2.5rem]">
-                    Et tout ce qu'il faut au quotidien.
+                    Une plateforme complète pour vos équipes.
                 </h2>
                 <p class="mt-4 text-lg text-muted-foreground">
-                    Les fonctions d'un grand centre de contacts, réglables par
-                    une personne qui n'est pas technicienne.
+                    Téléphonie, centre de contacts, messagerie, CRM et collaboration : les fonctions essentielles d'une plateforme UCaaS, simples à configurer.
                 </p>
             </div>
             <FeatureGrid class="mt-12" />
@@ -198,7 +209,7 @@ const promises = [
                     <p class="mt-6 text-sm font-semibold tracking-[0.18em] text-primary uppercase">Cloud</p>
                     <h2 class="mt-3 text-3xl font-extrabold sm:text-4xl">Prêt à l'emploi, sans infrastructure.</h2>
                     <p class="mt-4 text-lg leading-relaxed text-muted-foreground">
-                        Lancez votre centre d'appels en quelques minutes. Nous hébergeons la plateforme, la téléphonie et les mises à jour pour vous.
+                        Lancez votre plateforme UCaaS en quelques minutes. Nous hébergeons la téléphonie, la messagerie, les réunions vidéo et les mises à jour pour vous.
                     </p>
                     <ul class="mt-6 space-y-3 text-muted-foreground">
                         <li class="flex items-start gap-2"><Check class="mt-0.5 size-4 shrink-0 text-positive" /><span>Mise en service rapide</span></li>
@@ -214,7 +225,7 @@ const promises = [
                     <p class="mt-6 text-sm font-semibold tracking-[0.18em] text-primary uppercase">On-premise</p>
                     <h2 class="mt-3 text-3xl font-extrabold sm:text-4xl">Sur vos serveurs, sous votre contrôle.</h2>
                     <p class="mt-4 text-lg leading-relaxed text-muted-foreground">
-                        Pour les entreprises qui veulent gérer leur propre infrastructure, nous proposons aussi une version on-premise, déployée dans votre environnement.
+                        Déployez BaroHub dans votre propre environnement pour garder la maîtrise de vos données, de votre réseau et de votre infrastructure de communications.
                     </p>
                     <ul class="mt-6 space-y-3 text-muted-foreground">
                         <li class="flex items-start gap-2"><Check class="mt-0.5 size-4 shrink-0 text-positive" /><span>Déploiement sur votre infrastructure</span></li>

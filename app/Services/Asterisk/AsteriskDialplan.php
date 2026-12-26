@@ -41,20 +41,27 @@ class AsteriskDialplan
     /** Agents dial it to listen to their own voicemail. */
     public const VOICEMAIL_ACCESS = '*97';
 
-    public function __construct(private QueueOpeningHours $openingHours) {}
+    public function __construct(
+        private QueueOpeningHours $openingHours,
+    ) {}
 
     /**
      * Create the tenant context: internal dial pattern plus every queue entry.
      *
      * @return list<array<string, mixed>> the context rows after provisioning
      */
-    public function provisionTeamContext(Team $team, bool $replace = false): array
-    {
+    public function provisionTeamContext(
+        Team $team,
+        bool $replace = false,
+    ): array {
         $context = $team->asteriskContext();
 
         $this->connection()->transaction(function () use ($team, $context, $replace): void {
             if ($replace) {
-                $this->connection()->table('extensions')->where('context', $context)->delete();
+                $this->connection()
+                    ->table('extensions')
+                    ->where('context', $context)
+                    ->delete();
             }
 
             $this->insertInternalDialing($team);
@@ -75,37 +82,125 @@ class AsteriskDialplan
     {
         $this->connection()->transaction(fn () => $this->insertInternalDialing($team));
         $this->ensureOutboundDialing($team);
+        $this->ensureInternalOnlyDialing($team);
+    }
+
+    public function internalOnlyContext(Team $team): string
+    {
+        return $team->asteriskContext().'_internal';
+    }
+
+    public function ensureInternalOnlyDialing(Team $team): void
+    {
+        $context = $this->internalOnlyContext($team);
+        $internal = $this->internalRows($team, $context);
+        $voicemail = $this->voicemailAccessRows($team, $context);
+
+        $this->connection()->transaction(function () use ($context, $internal, $voicemail): void {
+            $this->connection()->table('extensions')->where('context', $context)->delete();
+            $this->connection()->table('extensions')->insert($internal);
+            $this->connection()->table('extensions')->insert($voicemail);
+        });
     }
 
     /**
-     * The team's route to outside numbers (`_00X.`): stamps the account and
-     * the team's main number as caller ID, then hands the call to the shared
-     * cc-outbound context, which holds the platform trunk.
+     * The team's route to outside numbers: stamps the account and the team's
+     * main number as caller ID, normalizes local/international formats, then
+     * hands the call to the shared cc-outbound context.
      */
     public function ensureOutboundDialing(Team $team): void
     {
         $context = $team->asteriskContext();
         $rows = $this->outboundRows($team);
+        $patterns = $this->outboundPatterns();
 
-        $this->connection()->transaction(function () use ($context, $rows): void {
+        $this->connection()->transaction(function () use ($context, $rows, $patterns): void {
             $this->connection()->table('extensions')
                 ->where('context', $context)
-                ->where('exten', self::OUTBOUND_PATTERN)
+                ->whereIn('exten', $patterns)
                 ->delete();
             $this->connection()->table('extensions')->insert($rows);
         });
+    }
+
+    /** @return list<string> */
+    public function outboundPatterns(): array
+    {
+        $patterns = [self::OUTBOUND_PATTERN];
+
+        $local = $this->localOutboundPattern();
+        if ($local !== null) {
+            $patterns[] = $local;
+        }
+
+        $country = $this->countryOutboundPattern();
+        if ($country !== null) {
+            $patterns[] = $country;
+        }
+
+        return array_values(array_unique($patterns));
+    }
+
+    private function localOutboundPattern(): ?string
+    {
+        $length = (int) config('asterisk.campaigns.national_length', 8);
+        if ($length < 4 || $length > 15) {
+            return null;
+        }
+
+        return '_'.str_repeat('X', $length);
+    }
+
+    private function countryOutboundPattern(): ?string
+    {
+        $prefix = (string) config('asterisk.campaigns.dial_prefix', '00');
+        $country = preg_replace('/\D+/', '', (string) config('asterisk.campaigns.country_code', '223'));
+        $length = (int) config('asterisk.campaigns.national_length', 8);
+
+        if ($country === '' || $length < 4 || $length > 15) {
+            return null;
+        }
+
+        return '_'.$prefix.$country.str_repeat('X', $length);
     }
 
     /** @return list<array{context: string, exten: string, priority: int, app: string, appdata: string}> */
     public function outboundRows(Team $team): array
     {
         $cli = $team->mainNumber();
+        $context = $team->asteriskContext();
+        $rows = [];
+        $countryPattern = $this->countryOutboundPattern();
+        $localPattern = $this->localOutboundPattern();
+        $nationalLength = (int) config('asterisk.campaigns.national_length', 8);
 
-        return $this->compose($team->asteriskContext(), self::OUTBOUND_PATTERN, array_values(array_filter([
+        $base = array_values(array_filter([
             [null, 'Set', 'CHANNEL(accountcode)='.$team->asterisk_key],
             $cli !== null ? [null, 'Set', 'CALLERID(num)='.$cli] : null,
+        ]));
+
+        // 00223XXXXXXXX -> normalize to local 8 digits for E1/local trunk.
+        if ($countryPattern !== null) {
+            $rows = array_merge($rows, $this->compose($context, $countryPattern, array_merge($base, [
+                [null, 'Set', 'DIALNUM=${EXTEN:-'.$nationalLength.'}'],
+                [null, 'Goto', $this->outboundContext().',${DIALNUM},1'],
+            ])));
+        }
+
+        // 73009564 (local) -> pass through as-is.
+        if ($localPattern !== null) {
+            $rows = array_merge($rows, $this->compose($context, $localPattern, array_merge($base, [
+                [null, 'Set', 'DIALNUM=${EXTEN}'],
+                [null, 'Goto', $this->outboundContext().',${DIALNUM},1'],
+            ])));
+        }
+
+        // Generic international fallback (00...) keeps existing behavior.
+        $rows = array_merge($rows, $this->compose($context, self::OUTBOUND_PATTERN, array_merge($base, [
             [null, 'Goto', $this->outboundContext().',${EXTEN},1'],
         ])));
+
+        return $rows;
     }
 
     /**
@@ -119,20 +214,33 @@ class AsteriskDialplan
         $trunk ??= app(OutboundTrunk::class)->name();
         $context = $this->outboundContext();
 
+        $localPattern = $this->localOutboundPattern();
+
         if ($trunk === '') {
             // No trunk chosen yet: fail like a congested network.
-            return [$this->row($context, self::OUTBOUND_PATTERN, 1, 'Hangup', '34')];
+            $rows = [$this->row($context, self::OUTBOUND_PATTERN, 1, 'Hangup', '34')];
+            if ($localPattern !== null) {
+                $rows[] = $this->row($context, $localPattern, 1, 'Hangup', '34');
+            }
+
+            return $rows;
         }
 
         $prefix = (string) config('asterisk.campaigns.dial_prefix', '00');
         $timeout = (int) config('asterisk.outbound.dial_timeout', 60);
+        $rows = [];
 
-        return [
-            // ${EXTEN} is 00 + international number; the trunk gets the
-            // same format as campaign calls ({dial_prefix} + international).
-            $this->row($context, self::OUTBOUND_PATTERN, 1, 'Dial', 'PJSIP/'.$prefix.'${EXTEN:2}@'.$trunk.','.$timeout),
-            $this->row($context, self::OUTBOUND_PATTERN, 2, 'Hangup', ''),
-        ];
+        if ($localPattern !== null) {
+            $rows[] = $this->row($context, $localPattern, 1, 'Dial', 'PJSIP/${EXTEN}@'.$trunk.','.$timeout);
+            $rows[] = $this->row($context, $localPattern, 2, 'Hangup', '');
+        }
+
+        // ${EXTEN} is 00 + international number; the trunk gets the
+        // same format as campaign calls ({dial_prefix} + international).
+        $rows[] = $this->row($context, self::OUTBOUND_PATTERN, 1, 'Dial', 'PJSIP/'.$prefix.'${EXTEN:2}@'.$trunk.','.$timeout);
+        $rows[] = $this->row($context, self::OUTBOUND_PATTERN, 2, 'Hangup', '');
+
+        return $rows;
     }
 
     /** @return list<array<string, mixed>> */
@@ -168,7 +276,7 @@ class AsteriskDialplan
         $exten = $this->monitorExtension();
 
         return [
-            $this->row($context, $exten, 1, 'NoOp', 'Callcenter supervisor monitoring: target=${SPY_TARGET} whisper=${SPY_WHISPER}'),
+            $this->row($context, $exten, 1, 'NoOp', 'BaroHub supervisor monitoring: target=${SPY_TARGET} whisper=${SPY_WHISPER}'),
             $this->row($context, $exten, 2, 'Answer', ''),
             $this->row($context, $exten, 3, 'Set', 'SPY_OPTIONS=q${IF($["${SPY_WHISPER}" = "1"]?w:)}'),
             $this->row($context, $exten, 4, 'ChanSpy', 'PJSIP/${SPY_TARGET},${SPY_OPTIONS}'),
@@ -248,9 +356,11 @@ class AsteriskDialplan
      *
      * @return list<array{context: string, exten: string, priority: int, app: string, appdata: string}>
      */
-    private function voicemailAccessRows(Team $team): array
+    private function voicemailAccessRows(Team $team, ?string $context = null): array
     {
-        return $this->compose($team->asteriskContext(), self::VOICEMAIL_ACCESS, [
+        $context ??= $team->asteriskContext();
+
+        return $this->compose($context, self::VOICEMAIL_ACCESS, [
             [null, 'Set', 'CHANNEL(accountcode)='.$team->asterisk_key],
             [null, 'Answer', ''],
             [null, 'VoiceMailMain', '${CUT(CHANNEL(endpoint),_,2)}@'.$team->asterisk_key.',s'],
@@ -299,9 +409,15 @@ class AsteriskDialplan
 
     public function deleteTeamContext(Team $team): int
     {
-        return $this->connection()->table('extensions')
+        $deleted = $this->connection()->table('extensions')
             ->where('context', $team->asteriskContext())
             ->delete();
+
+        $deleted += $this->connection()->table('extensions')
+            ->where('context', $this->internalOnlyContext($team))
+            ->delete();
+
+        return $deleted;
     }
 
     /** @return list<array<string, mixed>> */
@@ -516,9 +632,16 @@ class AsteriskDialplan
     /** Sound played to the caller before recording, or '' for none. */
     public function recordingNotice(CallQueue $queue): string
     {
-        return $queue->recording_notice
-            ? (string) config('asterisk.inbound.sounds.recording_notice', 'callcenter-recording-notice')
-            : '';
+        if (! $queue->recording_notice) {
+            return '';
+        }
+
+        $sound = $queue->recording_notice_sound;
+        if (is_string($sound) && trim($sound) !== '') {
+            return trim($sound);
+        }
+
+        return (string) config('asterisk.inbound.sounds.recording_notice', 'callcenter-recording-notice');
     }
 
     private function ensureRecordingContext(): void
@@ -550,10 +673,18 @@ class AsteriskDialplan
         return "[{$context}]\nswitch => Realtime/{$context}@{$family}\n";
     }
 
-    /** @return list<array<string, mixed>> */
-    private function internalRows(Team $team): array
+    public function internalOnlyConfigStanza(Team $team): string
     {
-        $context = $team->asteriskContext();
+        $context = $this->internalOnlyContext($team);
+        $family = (string) config('asterisk.dialplan.realtime_family', 'extensions');
+
+        return "[{$context}]\nswitch => Realtime/{$context}@{$family}\n";
+    }
+
+    /** @return list<array<string, mixed>> */
+    private function internalRows(Team $team, ?string $context = null): array
+    {
+        $context ??= $team->asteriskContext();
         $pattern = self::INTERNAL_PATTERN;
         $timeout = (int) config('asterisk.dialplan.dial_timeout', 30);
 
@@ -678,10 +809,16 @@ class AsteriskDialplan
         }
 
         if ($queue->survey_enabled) {
-            $steps[] = ['survey', 'Read', 'CC_CSAT,'.($sounds['survey'] ?? 'callcenter-survey').',1,,1,8'];
+            $surveyPrompt = is_string($queue->survey_prompt_sound) && trim($queue->survey_prompt_sound) !== ''
+                ? trim($queue->survey_prompt_sound)
+                : ($sounds['survey'] ?? 'callcenter-survey');
+            $surveyThanks = is_string($queue->survey_thanks_sound) && trim($queue->survey_thanks_sound) !== ''
+                ? trim($queue->survey_thanks_sound)
+                : ($sounds['survey_thanks'] ?? 'callcenter-survey-thanks');
+            $steps[] = ['survey', 'Read', 'CC_CSAT,'.$surveyPrompt.',1,,1,8'];
             $steps[] = [null, 'GotoIf', '$["${CC_CSAT}" = ""]?{@surveyend}'];
             $steps[] = [null, 'UserEvent', 'CcSurvey,Queue: '.$name.',Member: ${MEMBERINTERFACE},Score: ${CC_CSAT},Number: ${CALLERID(num)},Account: '.$team->asterisk_key];
-            $steps[] = [null, 'Playback', $sounds['survey_thanks'] ?? 'callcenter-survey-thanks'];
+            $steps[] = [null, 'Playback', $surveyThanks];
             $steps[] = ['surveyend', 'Hangup', ''];
         }
 

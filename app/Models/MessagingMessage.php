@@ -17,6 +17,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
     'external_message_id',
     'sender_type',
     'sender_user_id',
+    'reply_to_message_id',
     'body',
     'payload',
     'status',
@@ -61,5 +62,10 @@ class MessagingMessage extends Model
     public function attachments(): HasMany
     {
         return $this->hasMany(MessagingAttachment::class);
+    }
+
+    public function replyTo(): BelongsTo
+    {
+        return $this->belongsTo(self::class, 'reply_to_message_id');
     }
 }

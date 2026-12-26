@@ -138,23 +138,21 @@ export const internalExtension = (user: string): string =>
     user.match(/^[a-z0-9]+_(\d+)$/i)?.[1] ?? user;
 
 const captureEndedCall = () => {
-    if (!callState.startedAt || !callState.remoteNumber) {
+    if (!callState.remoteNumber) {
         return;
     }
 
     const endedAt = Date.now();
+    const startedAt = callState.startedAt ?? endedAt;
 
     callState.endedCalls.push({
         id: ++endedCallId,
         caller: callState.remoteNumber,
         name: callState.remoteName,
         direction: callState.direction,
-        startedAt: callState.startedAt,
+        startedAt,
         endedAt,
-        duration: Math.max(
-            0,
-            Math.round((endedAt - callState.startedAt) / 1000),
-        ),
+        duration: Math.max(0, Math.round((endedAt - startedAt) / 1000)),
     });
     callState.lastEndedCall = callState.endedCalls[0] ?? null;
 };
@@ -307,6 +305,7 @@ export function useWebRTC() {
                 callState.inCall = false;
 
                 callState.status = 'ringing';
+                callState.startedAt = callState.startedAt ?? Date.now();
 
                 try {
                     const remoteIdentity = invitation.remoteIdentity;
@@ -417,6 +416,7 @@ export function useWebRTC() {
         callState.remoteNumber = targetExtension;
         callState.direction = 'outbound';
         callState.status = 'calling';
+        callState.startedAt = callState.startedAt ?? Date.now();
 
         setupRemoteMedia(session);
 

@@ -68,9 +68,10 @@ const cycles: { value: BillingCycle; label: string }[] = [
 ];
 
 function displayedPrice(plan: Plan): number {
+    const perAgent = plan.extraAgentPrice ?? plan.monthlyPrice;
     return cycle.value === 'annual'
-        ? Math.round(plan.annualPrice / 12)
-        : plan.monthlyPrice;
+        ? Math.round((perAgent * props.annualMonthsCharged) / 12)
+        : perAgent;
 }
 
 const billingNotes = [
@@ -93,7 +94,7 @@ const billingNotes = [
 </script>
 
 <template>
-    <Head title="Tarifs — Callcenter" />
+    <Head title="Tarifs — BaroHub" />
 
     <section class="px-4 pt-14 pb-12 sm:px-6 md:pt-20">
         <div class="mx-auto max-w-3xl text-center">
@@ -111,10 +112,11 @@ const billingNotes = [
             <p
                 class="mk-pop mx-auto mt-6 max-w-2xl text-lg text-muted-foreground [animation-delay:80ms]"
             >
-                Un abonnement par équipe, en francs CFA. Essai gratuit de
+                Tarification simple par agent, en francs CFA. Essai gratuit de
                 {{ trialDays }} jours sur l'offre {{ trialPlanName }}, sans
                 engagement et sans moyen de paiement.
             </p>
+
 
             <!-- Spectrum segmented control -->
             <div
@@ -191,7 +193,7 @@ const billingNotes = [
                         <span
                             v-if="!plan.isFree"
                             class="text-sm text-muted-foreground"
-                            >par mois</span
+                            >par agent / mois</span
                         >
                     </div>
                     <p class="mt-2 h-5 text-xs text-muted-foreground">
@@ -202,12 +204,11 @@ const billingNotes = [
                             >{{
                                 formatMoney(plan.annualPrice, currency)
                             }}
-                            facturés une fois par an</template
+                            / an pour {{ plan.limits.agents ?? 1 }} agents ({{ freeMonths }} mois offerts)</template
                         >
                         <template v-else
                             >ou
-                            {{ formatMoney(plan.annualPrice, currency) }} par
-                            an</template
+                            {{ formatMoney(plan.annualPrice, currency) }} / an pour {{ plan.limits.agents ?? 1 }} agents ({{ freeMonths }} mois offerts)</template
                         >
                     </p>
 
@@ -496,7 +497,7 @@ const billingNotes = [
                             <p class="text-sm font-semibold tracking-[0.18em] text-primary uppercase">Entreprise</p>
                             <h3 class="mt-2 text-xl font-extrabold">Version on-premise disponible</h3>
                             <p class="mt-2 max-w-2xl text-muted-foreground">
-                                Vous souhaitez gérer votre propre infrastructure ? Nous proposons aussi une version on-premise pour les entreprises qui veulent héberger Callcenter sur leurs serveurs.
+                                Vous souhaitez gérer votre propre infrastructure ? Nous proposons aussi une version on-premise pour les entreprises qui veulent héberger BaroHub sur leurs serveurs.
                             </p>
                         </div>
                     </div>

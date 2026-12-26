@@ -25,12 +25,14 @@ use LogicException;
  * @property string|null $closed_sound
  * @property bool $record_calls
  * @property bool $recording_notice
+ * @property string|null $recording_notice_sound
  * @property-read Team $team
  */
 #[Fillable([
     'team_id', 'name', 'asterisk_name', 'max_wait', 'overflow_type', 'overflow_target',
     'callback_offer', 'survey_enabled', 'emergency_closed', 'emergency_sound', 'closed_sound',
-    'record_calls', 'recording_notice',
+    'record_calls', 'recording_notice', 'recording_notice_sound',
+    'survey_prompt_sound', 'survey_thanks_sound',
 ])]
 class CallQueue extends Model
 {

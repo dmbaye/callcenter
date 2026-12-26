@@ -151,8 +151,8 @@ export const steps = [
             'Chaque agent reçoit son poste et son softphone automatiquement.',
     },
     {
-        title: 'Recevez vos appels',
+        title: 'Lancez vos communications',
         description:
-            'Reliez votre numéro, réglez files, horaires et menu vocal depuis les paramètres.',
+            'Connectez vos numéros et canaux (téléphonie, WhatsApp, réseaux sociaux), puis configurez vos flux depuis les paramètres.',
     },
 ];

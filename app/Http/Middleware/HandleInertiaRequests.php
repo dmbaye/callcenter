@@ -5,8 +5,11 @@ namespace App\Http\Middleware;
 use App\Data\Plan;
 use App\Enums\TeamPermission;
 use App\Models\Team;
+use App\Services\Telephony\CallStats;
+use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Inertia\Middleware;
+use Throwable;
 
 class HandleInertiaRequests extends Middleware
 {
@@ -69,6 +72,7 @@ class HandleInertiaRequests extends Middleware
                 'countryCode' => (string) config('asterisk.campaigns.country_code', '223'),
                 'nationalLength' => (int) config('asterisk.campaigns.national_length', 8),
             ],
+            'phoneQuota' => fn () => $this->phoneQuota($request),
             'billing' => fn () => $user?->currentTeam ? $this->billing($user->currentTeam) : null,
             'unreadNotifications' => fn () => $user?->unreadNotifications()->count() ?? 0,
             'qaNotifications' => fn () => $this->qaNotifications($request),
@@ -154,6 +158,44 @@ class HandleInertiaRequests extends Middleware
     }
 
     /**
+     * @return array{limit_minutes:int,used_seconds:int,remaining_seconds:int,month:string}|null
+     */
+    private function phoneQuota(Request $request): ?array
+    {
+        $user = $request->user();
+        $team = $user?->currentTeam;
+
+        if ($user === null || $team === null || ! $team->hasUsableSubscription()) {
+            return null;
+        }
+
+        $extension = $user->phoneExtensionFor($team);
+        $limitMinutes = $extension?->outbound_quota_minutes;
+
+        if ($extension === null || $limitMinutes === null) {
+            return null;
+        }
+
+        $from = Carbon::now()->startOfMonth();
+        $to = Carbon::now()->endOfMonth();
+
+        try {
+            $usedSeconds = app(CallStats::class)->outboundBillsec($team, $extension->extension, $from, $to, excludeCampaigns: true);
+        } catch (Throwable) {
+            $usedSeconds = 0;
+        }
+
+        $limitSeconds = max(0, ((int) $limitMinutes) * 60);
+
+        return [
+            'limit_minutes' => (int) $limitMinutes,
+            'used_seconds' => max(0, $usedSeconds),
+            'remaining_seconds' => max(0, $limitSeconds - max(0, $usedSeconds)),
+            'month' => $from->format('Y-m'),
+        ];
+    }
+
+    /**
      * Plan summary for navigation, banners and feature gates.
      *
      * @return array<string, mixed>|null
@@ -178,7 +220,7 @@ class HandleInertiaRequests extends Middleware
             'features' => $subscription->planDetails()->features,
             'isFree' => $subscription->isFree(),
             // "Croissance, Pro et Corporate": for "included in …" hints next to locked features.
-            'includedIn' => collect(['monitoring', 'campaigns', 'video', 'hd_video', 'full_hd_video', 'recording', 'call_recording'])
+            'includedIn' => collect(['monitoring', 'campaigns', 'video', 'hd_video', 'full_hd_video', 'recording', 'call_recording', 'messaging'])
                 ->mapWithKeys(fn (string $feature) => [$feature => Plan::namesWith($feature)])
                 ->all(),
         ];

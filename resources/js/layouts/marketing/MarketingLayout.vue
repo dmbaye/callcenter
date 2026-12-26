@@ -104,7 +104,7 @@ const appUrl = computed(() => {
                     </span> -->
 
                     <span class="text-lg font-extrabold text-heading">
-                        Callcenter
+                        BaroHub
                     </span>
                 </Link>
 
@@ -261,7 +261,7 @@ const appUrl = computed(() => {
                             <AppLogoIcon class="size-4" />
                         </span>
                         <span class="font-extrabold text-heading"
-                            >Callcenter</span
+                            >BaroHub</span
                         >
                     </div>
                     <p
@@ -290,7 +290,7 @@ const appUrl = computed(() => {
                 class="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-3 py-6 text-xs text-muted-foreground"
             >
                 <p>
-                    © {{ new Date().getFullYear() }} mbayelab · Callcenter. Tous
+                    © {{ new Date().getFullYear() }} mbayelab · BaroHub. Tous
                     droits réservés.
                 </p>
                 <nav class="flex flex-wrap gap-x-5 gap-y-2" aria-label="Légal">

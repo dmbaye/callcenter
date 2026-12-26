@@ -13,11 +13,20 @@ class SendMessagingMessageJob implements ShouldQueue
 {
     use Queueable;
 
+    public int $tries = 5;
+
+    /**
+     * @var array<int, int>
+     */
+    public array $backoff = [10, 30, 60, 120];
+
+    public int $timeout = 60;
+
     public function __construct(public int $messageId) {}
 
     public function handle(): void
     {
-        $message = MessagingMessage::query()->with(['channel', 'conversation', 'attachments'])->find($this->messageId);
+        $message = MessagingMessage::query()->with(['channel', 'conversation', 'attachments', 'replyTo'])->find($this->messageId);
 
         if (! $message || $message->direction !== MessagingDirection::Outbound) {
             return;
@@ -83,28 +92,43 @@ class SendMessagingMessageJob implements ShouldQueue
             return;
         }
 
-        foreach ($payloads as $payload) {
-            $request = Http::asJson();
-            if ($isWhatsApp) {
-                $request = $request->withToken($channel->access_token);
-                $lastResponse = $request->post($endpoint, array_merge([
-                    'messaging_product' => 'whatsapp',
-                    'to' => $conversation->contact_external_id,
-                ], $payload));
-            } else {
-                $lastResponse = $request->post($endpoint.'?access_token='.urlencode($channel->access_token), [
-                    'messaging_type' => 'RESPONSE',
-                    'recipient' => ['id' => $conversation->contact_external_id],
-                    'message' => $payload,
-                ]);
+        try {
+            foreach ($payloads as $payload) {
+                $request = Http::timeout(20)->connectTimeout(10)->asJson();
+                if ($isWhatsApp) {
+                    $request = $request->withToken($channel->access_token);
+                    $lastResponse = $request->post($endpoint, array_merge([
+                        'messaging_product' => 'whatsapp',
+                        'to' => $conversation->contact_external_id,
+                    ], $payload));
+                } else {
+                    $lastResponse = $request->post($endpoint.'?access_token='.urlencode($channel->access_token), [
+                        'messaging_type' => 'RESPONSE',
+                        'recipient' => ['id' => $conversation->contact_external_id],
+                        'message' => $payload,
+                    ]);
+                }
+
+                if ($lastResponse->successful()) {
+                    $externalId = $lastResponse->json('message_id') ?: $lastResponse->json('messages.0.id') ?: $externalId;
+                } else {
+                    $failed = mb_strimwidth((string) $lastResponse->body(), 0, 1000, '…');
+                    break;
+                }
+            }
+        } catch (\Throwable $e) {
+            if ($this->attempts() < $this->tries) {
+                $message->forceFill([
+                    'status' => MessagingMessageStatus::Pending,
+                    'error_message' => 'Temporary send failure: '.$e->getMessage(),
+                ])->save();
+
+                $this->release($this->backoff[$this->attempts() - 1] ?? 120);
+
+                return;
             }
 
-            if ($lastResponse->successful()) {
-                $externalId = $lastResponse->json('message_id') ?: $lastResponse->json('messages.0.id') ?: $externalId;
-            } else {
-                $failed = mb_strimwidth((string) $lastResponse->body(), 0, 1000, '…');
-                break;
-            }
+            $failed = mb_strimwidth($e->getMessage(), 0, 1000, '…');
         }
 
         if ($failed === null) {
@@ -121,6 +145,19 @@ class SendMessagingMessageJob implements ShouldQueue
             'status' => MessagingMessageStatus::Failed,
             'error_message' => $failed,
             'external_message_id' => $externalId,
+        ])->save();
+    }
+
+    public function failed(\Throwable $exception): void
+    {
+        $message = MessagingMessage::query()->find($this->messageId);
+        if (! $message || $message->status !== MessagingMessageStatus::Pending) {
+            return;
+        }
+
+        $message->forceFill([
+            'status' => MessagingMessageStatus::Failed,
+            'error_message' => mb_strimwidth($exception->getMessage(), 0, 1000, '…'),
         ])->save();
     }
 }

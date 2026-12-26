@@ -21,6 +21,7 @@ export type PlanFeatures = {
     /** Recording of video meetings. */
     recording: boolean;
     call_recording?: boolean;
+    messaging?: boolean;
     /** 720p camera and screen sharing in meetings. */
     hd_video?: boolean;
     /** 1080p camera and screen sharing in meetings. */

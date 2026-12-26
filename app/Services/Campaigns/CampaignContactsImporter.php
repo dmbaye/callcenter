@@ -38,10 +38,33 @@ class CampaignContactsImporter
             'phone_number',
             'contact',
         ],
-        'first_name' => ['first_name', 'firstname', 'prenom', 'prenoms'],
-        'last_name' => ['last_name', 'lastname', 'nom', 'nom_de_famille', 'surname'],
-        'full_name' => ['name', 'full_name', 'nom_complet', 'client'],
-        'company' => ['company', 'entreprise', 'societe', 'organisation', 'organization', 'structure'],
+        'first_name' => [
+            'first_name',
+            'firstname',
+            'prenom',
+            'prenoms',
+        ],
+        'last_name' => [
+            'last_name',
+            'lastname',
+            'nom',
+            'nom_de_famille',
+            'surname',
+        ],
+        'full_name' => [
+            'name',
+            'full_name',
+            'nom_complet',
+            'client',
+        ],
+        'company' => [
+            'company',
+            'entreprise',
+            'societe',
+            'organisation',
+            'organization',
+            'structure',
+        ],
         'email' => ['email', 'e_mail', 'mail', 'courriel'],
         'country' => ['country', 'pays'],
         'region' => ['region'],
@@ -54,8 +77,10 @@ class CampaignContactsImporter
     /**
      * @return array{imported: int, duplicates: int, invalid: int, dnc: int, total: int}
      */
-    public function import(Campaign $campaign, string $path): array
-    {
+    public function import(
+        Campaign $campaign,
+        string $path,
+    ): array {
         $file = new SplFileObject($path, 'r');
         $headerLine = (string) $file->fgets();
         $headerLine = preg_replace('/^\xEF\xBB\xBF/', '', $headerLine) ?? $headerLine;
@@ -70,7 +95,13 @@ class CampaignContactsImporter
             ]);
         }
 
-        $stats = ['imported' => 0, 'duplicates' => 0, 'invalid' => 0, 'dnc' => 0, 'total' => 0];
+        $stats = [
+            'imported' => 0,
+            'duplicates' => 0,
+            'invalid' => 0,
+            'dnc' => 0,
+            'total' => 0,
+        ];
         $batch = [];
 
         // Read on from the line after the header (a foreach would rewind to it).
@@ -112,13 +143,21 @@ class CampaignContactsImporter
      * @param  array<string, array<string, mixed>>  $batch  keyed by phone
      * @param  array{imported: int, duplicates: int, invalid: int, dnc: int, total: int}  $stats
      */
-    private function flush(Campaign $campaign, array $batch, array &$stats): void
-    {
+    private function flush(
+        Campaign $campaign,
+        array $batch,
+        array &$stats,
+    ): void {
         if ($batch === []) {
             return;
         }
 
-        $blocked = $campaign->team->dncNumbers()->whereIn('phone', array_keys($batch))->pluck('phone')->all();
+        $blocked = $campaign
+            ->team
+            ->dncNumbers()
+            ->whereIn('phone', array_keys($batch))
+            ->pluck('phone')
+            ->all();
         $stats['dnc'] += count($blocked);
         $rows = array_values(array_diff_key($batch, array_flip($blocked)));
 
@@ -144,8 +183,11 @@ class CampaignContactsImporter
      * @param  array<string, int>  $map
      * @return array<string, mixed>|null
      */
-    private function contactFrom(array $row, array $headers, array $map): ?array
-    {
+    private function contactFrom(
+        array $row,
+        array $headers,
+        array $map,
+    ): ?array {
         $value = fn (string $field): ?string => isset($map[$field]) && isset($row[$map[$field]])
             ? (trim((string) $row[$map[$field]]) ?: null)
             : null;
@@ -182,8 +224,12 @@ class CampaignContactsImporter
             'phone' => $phone,
             'first_name' => $first ? Str::limit($first, 80, '') : null,
             'last_name' => $last ? Str::limit($last, 80, '') : null,
-            'company' => ($company = $value('company')) ? Str::limit($company, 120, '') : null,
-            'email' => $email && filter_var($email, FILTER_VALIDATE_EMAIL) ? Str::limit($email, 160, '') : null,
+            'company' => ($company = $value('company'))
+                ? Str::limit($company, 120, '')
+                : null,
+            'email' => $email && filter_var($email, FILTER_VALIDATE_EMAIL)
+                ? Str::limit($email, 160, '')
+                : null,
             'country' => $country ? Str::limit($country, 120, '') : null,
             'region' => $region ? Str::limit($region, 120, '') : null,
             'cercle' => $cercle ? Str::limit($cercle, 120, '') : null,

@@ -30,10 +30,14 @@ class MeetingCalendar
      *
      * @param  iterable<User>|null  $attendees  defaults to the meeting's invitees
      */
-    public function ics(Meeting $meeting, string $method = self::METHOD_REQUEST, ?iterable $attendees = null): string
-    {
+    public function ics(
+        Meeting $meeting,
+        string $method = self::METHOD_REQUEST,
+        ?iterable $attendees = null
+    ): string {
         $meeting->loadMissing(['team', 'creator']);
-        $attendees ??= $meeting->invitees()->get(['users.id', 'users.name', 'users.email']);
+        $attendees ??= $meeting->invitees()
+            ->get(['users.id', 'users.name', 'users.email']);
         $start = $meeting->scheduled_at ?? $meeting->created_at;
         $end = $meeting->plannedEnd() ?? $start->copy()->addMinutes(30);
         $organizerName = $meeting->creator?->name ?? config('app.name');

@@ -262,6 +262,8 @@ export type PjsipEndpoint = {
     max_contacts?: number | null;
     user_id: number | null;
     user_name: string | null;
+    allow_outbound?: boolean;
+    outbound_quota_minutes?: number | null;
     /** A phone_extensions row exists for this endpoint. */
     linked: boolean;
     /** The extension exists in the app but not (yet) in Asterisk. */

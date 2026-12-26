@@ -1,10 +1,13 @@
 <script setup lang="ts">
 import { getEcho } from '@/lib/echo';
 import { Head, Link, router, useForm, usePage, usePoll } from '@inertiajs/vue3';
+import { t, intlLocale } from '@/lib/i18n';
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
-import { Check, CheckCheck, Clock, AlertCircle, Paperclip, Smile, X, Info, Mic, Square } from '@lucide/vue';
+import { Check, CheckCheck, Clock, AlertCircle, Paperclip, Smile, X, Info, Mic, Square, Ellipsis } from '@lucide/vue';
 import PlatformIcon from '@/components/messaging/PlatformIcon.vue';
 import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog';
+import { ContextMenu, ContextMenuContent, ContextMenuItem, ContextMenuSeparator, ContextMenuTrigger } from '@/components/ui/context-menu';
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import AudioMessage from '@/components/messaging/AudioMessage.vue';
 
 type Conversation = {
@@ -18,16 +21,14 @@ type Conversation = {
     channel?: { name: string; type: string; provider: string } | null;
     assignee?: { id: number; name: string } | null;
     crm_record?: { id: number; title: string | null } | null;
-    messages?: Array<{ id: number; direction: string; body: string | null; created_at: string; sent_at?: string | null; status?: string; sender_user_id?: number | null; sender?: { name: string } | null; attachments?: Array<{ id:number; type:string|null; url:string|null; public_url?:string|null; mime_type?:string|null }> }>;
+    messages?: Array<{ id: number; direction: string; body: string | null; created_at: string; sent_at?: string | null; status?: string; sender_user_id?: number | null; sender?: { name: string } | null; reply_to_message_id?: number | null; reply_to?: { id: number; body: string | null; sender_type?: string | null; direction?: string | null } | null; attachments?: Array<{ id:number; type:string|null; url:string|null; public_url?:string|null; mime_type?:string|null }> }>;
 };
 
 defineOptions({
     layout: (props: { currentTeam?: { slug: string } | null }) => ({
         breadcrumbs: [
-            {
-                title: 'Inbox',
-                href: props.currentTeam ? `/${props.currentTeam.slug}/messaging/inbox` : '/',
-            },
+            { title: t('Social'), href: props.currentTeam ? `/${props.currentTeam.slug}/messaging/inbox` : '/' },
+            { title: t('Boîte de réception'), href: props.currentTeam ? `/${props.currentTeam.slug}/messaging/inbox` : '/' },
         ],
     }),
 });
@@ -43,9 +44,39 @@ const slug = computed(() => (page.props.currentTeam as { slug?: string } | null)
 const teamId = computed(() => (page.props.currentTeam as { id?: number } | null)?.id ?? null);
 const authUser = computed(() => (page.props.auth as { user?: { id: number; name: string } } | undefined)?.user ?? null);
 const canManageMessaging = computed(() => Boolean((page.props.can as { manageMessaging?: boolean } | undefined)?.manageMessaging));
+const conversationSearch = ref('');
+
+const filteredConversations = computed(() => {
+    const q = conversationSearch.value.trim().toLowerCase();
+    if (!q) return props.conversations;
+    return props.conversations.filter((c) => {
+        return [c.contact_name, c.contact_handle, c.last_message_preview, c.channel?.name, c.channel?.type]
+            .filter(Boolean)
+            .some((value) => String(value).toLowerCase().includes(q));
+    });
+});
 const form = useForm<{ body: string; attachments: File[] }>({ body: '', attachments: [] });
 const previewImage = ref<string | null>(null);
-const metaForm = useForm({ status: 'open', assigned_to_user_id: null as number | null, crm_record_id: null as number | null });
+const metaForm = useForm({ status: 'open', assigned_to_user_id: null as number | null, crm_record_id: null as number | null, outcome: '' as string, outcome_note: '' as string });
+const nowTick = ref(Date.now());
+let replyWindowTimer: number | null = null;
+
+const replyWindow = computed(() => {
+    const messages = props.conversation?.messages ?? [];
+    const lastInbound = [...messages].reverse().find((m: any) => m.direction === 'inbound');
+    const at = lastInbound?.sent_at || lastInbound?.created_at;
+    if (!at) return null;
+    const last = new Date(at).getTime();
+    if (Number.isNaN(last)) return null;
+    const remainingMs = (last + 24 * 60 * 60 * 1000) - nowTick.value;
+    const totalMinutes = Math.max(0, Math.floor(remainingMs / 60000));
+    const hours = Math.floor(totalMinutes / 60);
+    const minutes = totalMinutes % 60;
+    return {
+        expired: remainingMs <= 0,
+        remaining: `${hours}h ${String(minutes).padStart(2, '0')}m`,
+    };
+});
 const typingUsers = ref<Record<number, { name: string; conversationId: number; timeout: number }>>({});
 let lastTypingWhisperAt = 0;
 
@@ -60,6 +91,9 @@ const details = ref<any>(null);
 const editingMessageId = ref<number | null>(null);
 const editForm = useForm<{ body: string }>({ body: '' });
 const pendingDeleteMessageId = ref<number | null>(null);
+const replyingTo = ref<Conversation['messages'] extends Array<infer M> ? M | null : null>(null);
+const transferDialogOpen = ref(false);
+const transferAssigneeId = ref<number | null>(null);
 const isRecordingAudio = ref(false);
 const recordingSeconds = ref(0);
 const recordedAudioUrl = ref<string | null>(null);
@@ -72,6 +106,7 @@ const lastConversationSnapshot = ref<Record<number, string>>({});
 let initializedConversationSnapshot = false;
 let chatSound: HTMLAudioElement | null = null;
 const messagesContainer = ref<HTMLElement | null>(null);
+const replyInput = ref<HTMLTextAreaElement | null>(null);
 
 function scrollMessagesToBottom() {
     requestAnimationFrame(() => {
@@ -130,6 +165,11 @@ function confirmDeleteMessage(messageId: number) {
     pendingDeleteMessageId.value = messageId;
 }
 
+function retryMessage(messageId: number) {
+    if (!props.conversation || !slug.value) return;
+    router.post(`/${slug.value}/messaging/conversations/${props.conversation.id}/messages/${messageId}/retry`, {}, { preserveScroll: true });
+}
+
 function deleteMessage() {
     if (!props.conversation || !slug.value || !pendingDeleteMessageId.value) return;
     router.delete(`/${slug.value}/messaging/conversations/${props.conversation.id}/messages/${pendingDeleteMessageId.value}`, {
@@ -156,12 +196,18 @@ function playChatSound() {
     }
 }
 
+const wrapUpOutcomes = computed(() =>
+    ((page.props.wrapUpOutcomes as { value: string; label: string }[] | undefined) ?? []),
+);
+
 watch(
     () => props.conversation,
     (conversation) => {
         metaForm.status = conversation?.status ?? 'open';
         metaForm.assigned_to_user_id = (conversation?.assignee as { id?: number } | null | undefined)?.id ?? null;
         metaForm.crm_record_id = (conversation?.crm_record as { id?: number } | null | undefined)?.id ?? null;
+        metaForm.outcome = (conversation as any)?.outcome ?? '';
+        metaForm.outcome_note = (conversation as any)?.outcome_note ?? '';
         scrollMessagesToBottom();
     },
     { immediate: true },
@@ -193,7 +239,7 @@ watch(
 
         if (latestInbound.id > lastInboundMessageId.value) {
             lastInboundMessageId.value = latestInbound.id;
-            playChatSound();
+            // Global AppLayout handles new-message sound notifications.
         }
     },
     { immediate: true, deep: true },
@@ -224,9 +270,8 @@ watch(
             return;
         }
 
-        if (hasNewInbound && !props.conversation) {
-            playChatSound();
-        }
+        // Global AppLayout handles new-message sound notifications.
+        void hasNewInbound;
     },
     { immediate: true, deep: true },
 );
@@ -241,15 +286,46 @@ function send() {
         forceFormData: true,
         onSuccess: () => {
             form.reset('body', 'attachments');
+            form.reply_to_message_id = null;
+            replyingTo.value = null;
             showEmojiPicker.value = false;
             clearRecordedAudio();
             if (fileInput.value) fileInput.value.value = '';
+            if (replyInput.value) replyInput.value.style.height = 'auto';
         },
     });
 }
 
 function addEmoji(emoji: string) {
     form.body = `${form.body ?? ''}${emoji}`;
+    requestAnimationFrame(autoResizeReply);
+}
+
+function startReply(m: any) {
+    replyingTo.value = m;
+    form.reply_to_message_id = m.id;
+    requestAnimationFrame(() => replyInput.value?.focus());
+}
+
+function cancelReply() {
+    replyingTo.value = null;
+    form.reply_to_message_id = null;
+}
+
+function openTransfer() {
+    transferAssigneeId.value = props.conversation?.assignee?.id ?? null;
+    transferDialogOpen.value = true;
+}
+
+function submitTransfer() {
+    if (!props.conversation || !slug.value) return;
+    router.patch(`/${slug.value}/messaging/conversations/${props.conversation.id}`, {
+        status: props.conversation.status,
+        assigned_to_user_id: transferAssigneeId.value,
+    }, {
+        preserveScroll: true,
+        onSuccess: () => { transferDialogOpen.value = false; },
+    });
 }
 
 function pickFiles() {
@@ -330,6 +406,13 @@ function useRecordedAudio() {
     clearRecordedAudio();
 }
 
+function autoResizeReply() {
+    const el = replyInput.value;
+    if (!el) return;
+    el.style.height = 'auto';
+    el.style.height = `${Math.min(el.scrollHeight, 160)}px`;
+}
+
 function emitTyping() {
     if (!props.conversation || !teamId.value || !authUser.value) return;
     const now = Date.now();
@@ -351,7 +434,7 @@ const typingLabel = computed(() => {
         .filter((entry) => entry.conversationId === props.conversation?.id && entry.name)
         .map((entry) => entry.name);
     if (names.length === 0) return null;
-    return names.length === 1 ? `${names[0]} is typing...` : `${names.join(', ')} are typing...`;
+    return names.length === 1 ? t(":name est en train d'écrire...", { name: names[0] }) : t(":names sont en train d'écrire...", { names: names.join(', ') });
 });
 
 function saveMeta() {
@@ -363,7 +446,21 @@ function formatTime(value?: string | null) {
     if (!value) return '';
     const date = new Date(value);
     if (Number.isNaN(date.getTime())) return '';
-    return date.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+    return date.toLocaleTimeString(intlLocale(), { hour: '2-digit', minute: '2-digit' });
+}
+
+function formatDateTime(value?: string | null) {
+    if (!value) return '—';
+    const date = new Date(value);
+    if (Number.isNaN(date.getTime())) return String(value);
+    return date.toLocaleString(intlLocale());
+}
+
+function isAudioOnlyMessage(m: { body?: string | null; attachments?: Array<{ public_url?: string | null; type?: string | null; mime_type?: string | null }> }) {
+    if (m.body && m.body.trim() !== '') return false;
+    const attachments = m.attachments ?? [];
+    if (attachments.length === 0) return false;
+    return attachments.every((a) => !!a.public_url && (a.type === 'audio' || (a.mime_type || '').startsWith('audio/')));
 }
 
 function platformLabel(type?: string | null) {
@@ -380,6 +477,7 @@ function platformLabel(type?: string | null) {
 let inboxChannel: any = null;
 
 onMounted(() => {
+    replyWindowTimer = window.setInterval(() => { nowTick.value = Date.now(); }, 30000);
     const echo = getEcho();
     if (!echo || !teamId.value) return;
 
@@ -411,6 +509,7 @@ onMounted(() => {
 });
 
 onBeforeUnmount(() => {
+    if (replyWindowTimer) { window.clearInterval(replyWindowTimer); replyWindowTimer = null; }
     Object.values(typingUsers.value).forEach((entry) => window.clearTimeout(entry.timeout));
     if (inboxChannel) {
         inboxChannel.stopListening('.messaging.message.received');
@@ -427,24 +526,41 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-    <Head title="Inbox" />
+    <Head :title="t('Social')" />
     <div class="flex h-full flex-1 flex-col gap-4 overflow-auto p-4 sm:p-6">
-            <div class="mb-4 flex items-center justify-between">
-                <h1 class="text-2xl font-semibold">Inbox</h1>
-                <Link v-if="canManageMessaging" :href="`/${slug}/messaging/channels`" class="text-sm underline">Channels</Link>
+            <div class="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+                <div>
+                    <h1 class="text-2xl font-semibold tracking-tight">{{ t('Social') }}</h1>
+                    <p class="text-sm text-muted-foreground">{{ t('Messages des canaux numériques connectés.') }}</p>
+                </div>
+                <div class="inline-flex w-fit items-center gap-1 rounded-full border bg-muted/40 p-1">
+                    <Link :href="`/${slug}/messaging/inbox`" class="rounded-full bg-primary px-4 py-1.5 text-sm font-medium text-primary-foreground shadow-sm">{{ t('Boîte de réception') }}</Link>
+                    <Link :href="`/${slug}/messaging/posts`" class="rounded-full px-4 py-1.5 text-sm text-muted-foreground hover:bg-muted hover:text-foreground">{{ t('Publications') }}</Link>
+                    <Link v-if="canManageMessaging" :href="`/${slug}/messaging/channels`" class="rounded-full px-4 py-1.5 text-sm text-muted-foreground hover:bg-muted hover:text-foreground">{{ t('Canaux') }}</Link>
+                </div>
             </div>
             <div class="grid gap-4 xl:grid-cols-12 xl:h-[calc(100dvh-11rem)]">
                 <div class="overflow-y-auto rounded-lg border bg-card xl:col-span-3 xl:min-h-0">
-                    <div v-if="conversations.length === 0" class="p-4 text-sm text-muted-foreground">No conversations yet.</div>
+                    <div class="border-b p-3">
+                        <input
+                            v-model="conversationSearch"
+                            type="search"
+                             :placeholder="t('Rechercher un expéditeur...')"
+                            class="w-full rounded-md border bg-background px-3 py-2 text-sm"
+                        />
+                    </div>
+                    <div v-if="filteredConversations.length === 0" class="p-4 text-sm text-muted-foreground">
+                        {{ conversations.length === 0 ? t('Aucune conversation pour le moment.') : t('Aucune conversation trouvée.') }}
+                    </div>
                     <Link
-                        v-for="c in conversations"
+                        v-for="c in filteredConversations"
                         :key="c.id"
                         :href="`/${slug}/messaging/inbox?conversation=${c.id}`"
                         class="block border-b p-4 hover:bg-muted/40"
                         :class="{ 'bg-muted/40': conversation?.id === c.id }"
                     >
                         <div class="flex items-center justify-between gap-2">
-                            <div class="truncate font-medium">{{ c.contact_name || c.contact_handle || 'Unknown contact' }}</div>
+                            <div class="truncate font-medium">{{ c.contact_name || c.contact_handle || t('Contact inconnu') }}</div>
                             <div v-if="c.unread_count" class="shrink-0 rounded bg-primary px-2 py-0.5 text-xs text-primary-foreground">{{ c.unread_count }}</div>
                         </div>
                         <div class="flex items-center gap-1 truncate text-xs text-muted-foreground">
@@ -455,35 +571,62 @@ onBeforeUnmount(() => {
                     </Link>
                 </div>
                 <div class="flex flex-col overflow-hidden rounded-lg border bg-card xl:min-h-0" :class="detailsOpen ? 'xl:col-span-6' : 'xl:col-span-9'">
-                    <div v-if="!conversation" class="p-6 text-sm text-muted-foreground">Select a conversation.</div>
+                    <div v-if="!conversation" class="p-6 text-sm text-muted-foreground">{{ t('Sélectionnez une conversation.') }}</div>
                     <template v-else>
                         <div class="border-b p-4 space-y-3">
                             <div class="flex items-start justify-between gap-3">
                                 <div>
-                                    <div class="font-medium">{{ conversation.contact_name || conversation.contact_handle || 'Unknown contact' }}</div>
+                                    <div class="font-medium">{{ conversation.contact_name || conversation.contact_handle || t('Contact inconnu') }}</div>
                                     <div class="flex items-center gap-1 text-xs text-muted-foreground">
                                         <PlatformIcon :type="conversation.channel?.type" class="h-3.5 w-3.5 shrink-0" />
                                         <span>{{ platformLabel(conversation.channel?.type) }} · {{ conversation.channel?.name }} · {{ conversation.contact_handle }}</span>
                                     </div>
+                                    <div v-if="replyWindow" class="mt-1 text-xs" :class="replyWindow.expired ? 'text-destructive' : 'text-muted-foreground'">
+                                        <span v-if="replyWindow.expired">{{ t('Fenêtre de réponse expirée (24 h)') }}</span>
+                                        <span v-else>{{ t('Fenêtre de réponse :') }} {{ replyWindow.remaining }}</span>
+                                    </div>
                                 </div>
-                                <button type="button" class="inline-flex items-center gap-1 rounded-md border px-2 py-1 text-xs hover:bg-muted" :class="detailsOpen ? 'bg-muted' : ''" @click="toggleDetails">
+                                <button type="button" class="inline-flex items-center gap-1 rounded-full border px-2 py-1 text-xs hover:bg-muted" :class="detailsOpen ? 'bg-muted' : ''" @click="toggleDetails">
                                     <Info class="h-3.5 w-3.5" />
-                                    Details
+                                    {{ t('Détails') }}
                                 </button>
                             </div>
                             <div class="flex flex-wrap gap-2">
-                                <select v-model="metaForm.status" class="rounded-md border bg-background px-2 py-1 text-xs">
-                                    <option v-for="s in statuses" :key="s.value" :value="s.value">{{ s.label }}</option>
+                                <select v-model="metaForm.status" class="rounded-full border bg-background px-2 py-1 text-xs">
+                                    <option v-for="s in statuses" :key="s.value" :value="s.value">{{ t(s.label) }}</option>
                                 </select>
-                                <select v-model="metaForm.assigned_to_user_id" class="rounded-md border bg-background px-2 py-1 text-xs">
-                                    <option :value="null">Unassigned</option>
+                                <select v-model="metaForm.assigned_to_user_id" class="rounded-full border bg-background px-2 py-1 text-xs">
+                                    <option :value="null">{{ t('Non assigné') }}</option>
                                     <option v-for="m in members" :key="m.id" :value="m.id">{{ m.name }}</option>
                                 </select>
-                                <input v-model.number="metaForm.crm_record_id" type="number" min="1" placeholder="CRM record ID" class="w-36 rounded-md border bg-background px-2 py-1 text-xs" />
-                                <button type="button" class="rounded-md border px-2 py-1 text-xs" @click="saveMeta" :disabled="metaForm.processing">Save</button>
+                                <input v-model.number="metaForm.crm_record_id" type="number" min="1"  :placeholder="t('ID fiche CRM')" class="w-36 rounded-md border bg-background px-2 py-1 text-xs" />
+                                <button type="button" class="rounded-full border px-2 py-1 text-xs" @click="saveMeta" :disabled="metaForm.processing">{{ t('Enregistrer') }}</button>
+                            </div>
+                            <div v-if="metaForm.status === 'closed' && !(conversation as any)?.outcome" class="grid gap-2 rounded-md border bg-muted/20 p-3 sm:grid-cols-2">
+                                <div class="sm:col-span-2 text-xs font-medium">{{ t('Résultat de la conversation (obligatoire à la clôture)') }}</div>
+                                <div>
+                                    <label class="text-xs text-muted-foreground">{{ t('Résultat') }}</label>
+                                    <select v-model="metaForm.outcome" class="mt-1 w-full rounded-md border bg-background px-2 py-1.5 text-xs">
+                                        <option value="">{{ t('Sélectionner un résultat') }}</option>
+                                        <option v-for="o in wrapUpOutcomes" :key="o.value" :value="o.value">{{ o.label }}</option>
+                                    </select>
+                                    <p v-if="(metaForm.errors as any).outcome" class="mt-1 text-xs text-destructive">{{ (metaForm.errors as any).outcome }}</p>
+                                </div>
+                                <div>
+                                    <label class="text-xs text-muted-foreground">{{ t('Note (optionnel)') }}</label>
+                                    <input v-model="metaForm.outcome_note" class="mt-1 w-full rounded-md border bg-background px-2 py-1.5 text-xs" :placeholder="t('Ajouter une note...')" />
+                                </div>
+                                <div class="sm:col-span-2 flex justify-end">
+                                    <button type="button" class="rounded-full bg-primary px-3 py-1.5 text-xs text-primary-foreground" @click="saveMeta" :disabled="metaForm.processing">{{ t('Enregistrer le résultat') }}</button>
+                                </div>
+                            </div>
+                            <div v-else-if="(conversation as any)?.status === 'closed' && (conversation as any)?.outcome" class="rounded-md border bg-muted/20 px-3 py-2 text-xs text-muted-foreground">
+                                <span class="font-medium text-foreground">{{ t('Résultat') }}:</span>
+                                {{ (wrapUpOutcomes.find((o: any) => o.value === (conversation as any).outcome)?.label) || (conversation as any).outcome }}
+                                <span v-if="(conversation as any).outcome_note" class="ml-2">— {{ (conversation as any).outcome_note }}</span>
                             </div>
                             <div v-if="conversation.crm_record" class="text-xs text-muted-foreground">
-                                CRM: {{ conversation.crm_record.title || `Record #${conversation.crm_record.id}` }}
+                                {{ t('CRM') }}: {{ conversation.crm_record.title || t('Record #:id', { id: conversation.crm_record.id }) }}
                             </div>
                         </div>
                         <div ref="messagesContainer" class="min-h-0 flex-1 space-y-2 overflow-y-auto bg-muted/20 p-4">
@@ -493,81 +636,160 @@ onBeforeUnmount(() => {
                                 class="flex"
                                 :class="m.direction === 'outbound' ? 'justify-end' : 'justify-start'"
                             >
-                                <div
-                                    class="max-w-[78%] rounded-2xl px-3 py-2 text-sm shadow-sm"
-                                    :class="m.direction === 'outbound'
-                                        ? 'rounded-br-md bg-primary text-primary-foreground'
-                                        : 'rounded-bl-md border bg-background text-foreground'"
-                                >
-                                    <div v-if="editingMessageId === m.id" class="space-y-2">
-                                        <textarea v-model="editForm.body" class="min-h-20 w-full rounded-md border bg-background px-2 py-1 text-sm text-foreground" />
-                                        <div class="flex justify-end gap-2">
-                                            <button type="button" class="text-xs underline opacity-80" @click="cancelEdit">Cancel</button>
-                                            <button type="button" class="text-xs underline opacity-80" :disabled="editForm.processing" @click="saveEdit(m.id)">Save</button>
-                                        </div>
-                                    </div>
-                                    <div v-else-if="m.body" class="whitespace-pre-wrap break-words leading-relaxed">{{ m.body }}</div>
-                                    <div v-if="m.attachments?.length" class="mt-2 space-y-2">
-                                        <div v-for="a in m.attachments" :key="a.id">
-                                            <button
-                                                v-if="a.public_url && ((a.mime_type || '').startsWith('image/') || a.type === 'image')"
-                                                type="button"
-                                                class="block overflow-hidden rounded-xl"
-                                                @click="previewImage = a.public_url || null"
+                                <ContextMenu>
+                                    <ContextMenuTrigger as-child :disabled="editingMessageId === m.id">
+                                        <div
+                                            :class="[
+                                                isAudioOnlyMessage(m) ? 'max-w-[78%] min-w-0 space-y-1' : 'max-w-[78%] min-w-0 overflow-hidden rounded-2xl px-3 py-2 text-sm shadow-sm',
+                                                !isAudioOnlyMessage(m) && m.direction === 'outbound' ? 'rounded-br-md bg-primary text-primary-foreground' : '',
+                                                !isAudioOnlyMessage(m) && m.direction !== 'outbound' ? 'rounded-bl-md border bg-background text-foreground' : '',
+                                                editingMessageId !== m.id ? 'cursor-context-menu' : '',
+                                            ]"
+                                        >
+                                            <div v-if="editingMessageId === m.id" class="space-y-2 rounded-2xl border bg-background px-3 py-2 text-foreground shadow-sm">
+                                                <textarea v-model="editForm.body" class="min-h-20 w-full rounded-md border bg-background px-2 py-1 text-sm text-foreground" />
+                                                <div class="flex justify-end gap-2">
+                                                    <button type="button" class="text-xs underline opacity-80" @click="cancelEdit" >{{ t('Annuler') }}</button>
+                                                    <button type="button" class="text-xs underline opacity-80" :disabled="editForm.processing" @click="saveEdit(m.id)">{{ t('Enregistrer') }}</button>
+                                                </div>
+                                            </div>
+                                            <template v-else>
+                                                <div v-if="m.reply_to" class="mb-2 rounded-md border-l-2 border-current/30 bg-black/5 px-2 py-1 text-xs opacity-80 dark:bg-white/10">
+                                                    <div class="line-clamp-2 whitespace-pre-wrap break-words [overflow-wrap:anywhere]">{{ m.reply_to.body || t('Pièce jointe') }}</div>
+                                                </div>
+                                                <div v-if="m.body" class="whitespace-pre-wrap break-words [overflow-wrap:anywhere] leading-relaxed">{{ m.body }}</div>
+                                            </template>
+                                            <div v-if="m.attachments?.length" :class="isAudioOnlyMessage(m) ? 'space-y-2' : 'mt-2 space-y-2'">
+                                                <div v-for="a in m.attachments" :key="a.id">
+                                                    <button
+                                                        v-if="a.public_url && ((a.mime_type || '').startsWith('image/') || a.type === 'image')"
+                                                        type="button"
+                                                        class="block overflow-hidden rounded-xl"
+                                                        @click="previewImage = a.public_url || null"
+                                                    >
+                                                        <img :src="a.public_url" alt="Attachment" class="max-h-64 w-full object-cover cursor-zoom-in" />
+                                                    </button>
+                                                    <AudioMessage
+                                                        v-else-if="a.public_url && (a.type === 'audio' || (a.mime_type || '').startsWith('audio/'))"
+                                                        :src="a.public_url"
+                                                    />
+                                                    <video
+                                                        v-else-if="a.public_url && ((a.mime_type || '').startsWith('video/') || a.type === 'video')"
+                                                        :src="a.public_url"
+                                                        controls
+                                                        class="max-h-64 w-full rounded-xl"
+                                                    />
+                                                    <a
+                                                        v-else-if="a.public_url || a.url"
+                                                        :href="a.public_url || a.url || '#'"
+                                                        target="_blank"
+                                                        rel="noopener"
+                                                        class="mt-1 block text-xs underline opacity-80"
+                                                    >
+                                                        {{ a.type || t('Pièce jointe') }}
+                                                    </a>
+                                                </div>
+                                            </div>
+                                            <div
+                                                class="flex items-center justify-end gap-2 text-[11px]"
+                                                :class="[
+                                                    isAudioOnlyMessage(m) ? 'px-1 text-muted-foreground' : 'mt-1',
+                                                    !isAudioOnlyMessage(m) && m.direction === 'outbound' ? 'text-primary-foreground/70' : '',
+                                                    !isAudioOnlyMessage(m) && m.direction !== 'outbound' ? 'text-muted-foreground' : '',
+                                                ]"
                                             >
-                                                <img :src="a.public_url" alt="Attachment" class="max-h-64 w-full object-cover cursor-zoom-in" />
-                                            </button>
-                                            <video
-                                                v-else-if="a.public_url && ((a.mime_type || '').startsWith('video/') || a.type === 'video')"
-                                                :src="a.public_url"
-                                                controls
-                                                class="max-h-64 w-full rounded-xl"
-                                            />
-                                            <AudioMessage
-                                                v-else-if="a.public_url && ((a.mime_type || '').startsWith('audio/') || a.type === 'audio')"
-                                                :src="a.public_url"
-                                            />
-                                            <a
-                                                v-else-if="a.public_url || a.url"
-                                                :href="a.public_url || a.url || '#'"
-                                                target="_blank"
-                                                rel="noopener"
-                                                class="mt-1 block text-xs underline opacity-80"
+                                                <DropdownMenu v-if="editingMessageId !== m.id">
+                                                    <DropdownMenuTrigger as-child>
+                                                        <button
+                                                            type="button"
+                                                            class="inline-flex h-5 w-5 items-center justify-center rounded opacity-70 hover:opacity-100 hover:bg-black/5 dark:hover:bg-white/10"
+                                                            :aria-label="t('Actions')"
+                                                            @click.stop
+                                                        >
+                                                            <Ellipsis class="h-3.5 w-3.5" />
+                                                        </button>
+                                                    </DropdownMenuTrigger>
+                                                    <DropdownMenuContent align="end" class="w-44">
+                                                        <DropdownMenuItem @click="startReply(m)">
+                                                            {{ t('Répondre') }}
+                                                        </DropdownMenuItem>
+                                                        <DropdownMenuItem v-if="canManageMessaging" @click="openTransfer()">
+                                                            {{ t('Transférer') }}
+                                                        </DropdownMenuItem>
+                                                        <template v-if="canManageMessage(m)">
+                                                            <DropdownMenuSeparator />
+                                                            <DropdownMenuItem
+                                                                v-if="m.direction === 'outbound' && (m.status === 'failed' || m.status === 'pending')"
+                                                                @click="retryMessage(m.id)"
+                                                            >
+                                                                {{ t('Réessayer') }}
+                                                            </DropdownMenuItem>
+                                                            <DropdownMenuItem @click="startEdit(m)">
+                                                                {{ t('Modifier') }}
+                                                            </DropdownMenuItem>
+                                                            <DropdownMenuSeparator />
+                                                            <DropdownMenuItem variant="destructive" @click="confirmDeleteMessage(m.id)">
+                                                                {{ t('Supprimer') }}
+                                                            </DropdownMenuItem>
+                                                        </template>
+                                                    </DropdownMenuContent>
+                                                </DropdownMenu>
+                                                <span>{{ formatTime(m.sent_at || m.created_at) }}</span>
+                                                <template v-if="m.direction === 'outbound'">
+                                                    <Clock v-if="m.status === 'pending'" class="h-3.5 w-3.5" />
+                                                    <AlertCircle v-else-if="m.status === 'failed'" class="h-3.5 w-3.5" :class="isAudioOnlyMessage(m) ? 'text-red-500' : 'text-red-300'" />
+                                                    <Check v-else-if="m.status === 'sent'" class="h-3.5 w-3.5" />
+                                                    <CheckCheck v-else-if="m.status === 'delivered'" class="h-3.5 w-3.5" />
+                                                    <CheckCheck v-else-if="m.status === 'read'" class="h-3.5 w-3.5" :class="isAudioOnlyMessage(m) ? 'text-sky-500' : 'text-sky-300'" />
+                                                </template>
+                                            </div>
+                                        </div>
+                                    </ContextMenuTrigger>
+                                    <ContextMenuContent v-if="editingMessageId !== m.id" class="w-44">
+                                        <ContextMenuItem @click="startReply(m)">
+                                            {{ t('Répondre') }}
+                                        </ContextMenuItem>
+                                        <ContextMenuItem v-if="canManageMessaging" @click="openTransfer()">
+                                            {{ t('Transférer') }}
+                                        </ContextMenuItem>
+                                        <template v-if="canManageMessage(m)">
+                                            <ContextMenuSeparator />
+                                            <ContextMenuItem
+                                                v-if="m.direction === 'outbound' && (m.status === 'failed' || m.status === 'pending')"
+                                                @click="retryMessage(m.id)"
                                             >
-                                                {{ a.type || 'Attachment' }}
-                                            </a>
-                                        </div>
-                                    </div>
-                                    <div
-                                        class="mt-1 flex items-center justify-end gap-2 text-[11px]"
-                                        :class="m.direction === 'outbound' ? 'text-primary-foreground/70' : 'text-muted-foreground'"
-                                    >
-                                        <div v-if="canManageMessage(m) && editingMessageId !== m.id" class="flex items-center gap-2">
-                                            <button type="button" class="underline opacity-80 hover:opacity-100" @click="startEdit(m)">Edit</button>
-                                            <button type="button" class="underline opacity-80 hover:opacity-100" @click="confirmDeleteMessage(m.id)">Delete</button>
-                                        </div>
-                                        <span>{{ formatTime(m.sent_at || m.created_at) }}</span>
-                                        <template v-if="m.direction === 'outbound'">
-                                            <Clock v-if="m.status === 'pending'" class="h-3.5 w-3.5" />
-                                            <AlertCircle v-else-if="m.status === 'failed'" class="h-3.5 w-3.5 text-red-300" />
-                                            <Check v-else-if="m.status === 'sent'" class="h-3.5 w-3.5" />
-                                            <CheckCheck v-else-if="m.status === 'delivered'" class="h-3.5 w-3.5" />
-                                            <CheckCheck v-else-if="m.status === 'read'" class="h-3.5 w-3.5 text-sky-300" />
+                                                {{ t('Réessayer') }}
+                                            </ContextMenuItem>
+                                            <ContextMenuItem @click="startEdit(m)">
+                                                {{ t('Modifier') }}
+                                            </ContextMenuItem>
+                                            <ContextMenuSeparator />
+                                            <ContextMenuItem variant="destructive" @click="confirmDeleteMessage(m.id)">
+                                                {{ t('Supprimer') }}
+                                            </ContextMenuItem>
                                         </template>
-                                    </div>
-                                </div>
-
+                                    </ContextMenuContent>
+                                </ContextMenu>
                             </div>
                         </div>
-                        <form class="border-t p-4" @submit.prevent="send">
+                        <form class="border-t p-4 pr-20 sm:pr-24" @submit.prevent="send">
+                            <div v-if="replyingTo" class="mb-2 flex items-start justify-between gap-2 rounded-md border-l-2 border-primary bg-muted/40 px-3 py-2 text-xs">
+                                <div class="min-w-0">
+                                    <div class="font-medium text-foreground">{{ t('Répondre') }}</div>
+                                    <div class="line-clamp-2 text-muted-foreground">{{ replyingTo.body || t('Pièce jointe') }}</div>
+                                </div>
+                                <button type="button" class="shrink-0 rounded p-1 text-muted-foreground hover:bg-muted hover:text-foreground" @click="cancelReply">
+                                    <X class="h-3.5 w-3.5" />
+                                </button>
+                            </div>
                             <div v-if="typingLabel" class="mb-2 text-xs text-muted-foreground animate-pulse">{{ typingLabel }}</div>
-                            <div v-if="isRecordingAudio" class="mb-2 inline-flex items-center gap-2 rounded-md border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-600">
+                            <div v-if="isRecordingAudio" class="mb-2 inline-flex items-center gap-2 rounded-full border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-600">
                                 <span class="h-2 w-2 animate-pulse rounded-full bg-red-500"></span>
-                                Recording audio... {{ Math.floor(recordingSeconds / 60) }}:{{ String(recordingSeconds % 60).padStart(2, '0') }}
+                                {{ t('Enregistrement audio...') }} {{ Math.floor(recordingSeconds / 60) }}:{{ String(recordingSeconds % 60).padStart(2, '0') }}
                             </div>
 
                             <div v-if="form.attachments?.length" class="mb-2 flex flex-wrap gap-2">
-                                <div v-for="(file, index) in form.attachments" :key="`${file.name}-${index}`" class="flex items-center gap-2 rounded-md border bg-muted/40 px-2 py-1 text-xs">
+                                <div v-for="(file, index) in form.attachments" :key="`${file.name}-${index}`" class="flex items-center gap-2 rounded-full border bg-muted/40 px-2 py-1 text-xs">
                                     <span class="max-w-48 truncate">{{ file.name }}</span>
                                     <button type="button" class="text-muted-foreground hover:text-foreground" @click="removeAttachment(index)">
                                         <X class="h-3.5 w-3.5" />
@@ -576,11 +798,11 @@ onBeforeUnmount(() => {
                             </div>
 
                             <div v-if="recordedAudioUrl" class="mb-2 space-y-2 rounded-md border bg-muted/20 p-2">
-                                <div class="text-xs text-muted-foreground">Recorded audio</div>
+                                <div class="text-xs text-muted-foreground">{{ t('Audio enregistré') }}</div>
                                 <AudioMessage :src="recordedAudioUrl" />
                                 <div class="flex gap-2">
-                                    <button type="button" class="rounded-md border px-2 py-1 text-xs" @click="useRecordedAudio">Attach audio</button>
-                                    <button type="button" class="rounded-md border px-2 py-1 text-xs" @click="clearRecordedAudio">Discard</button>
+                                    <button type="button" class="rounded-full border px-2 py-1 text-xs" @click="useRecordedAudio">{{ t("Joindre l'audio") }}</button>
+                                    <button type="button" class="rounded-full border px-2 py-1 text-xs" @click="clearRecordedAudio">{{ t('Ignorer') }}</button>
                                 </div>
                             </div>
 
@@ -599,32 +821,34 @@ onBeforeUnmount(() => {
                             </div>
 
                             <textarea
+                                ref="replyInput"
                                 v-model="form.body"
-                                class="min-h-24 w-full rounded-md border bg-background p-3 text-sm"
-                                placeholder="Write a reply..."
-                                @input="emitTyping"
+                                rows="1"
+                                class="max-h-40 min-h-10 w-full resize-none overflow-y-auto rounded-md border bg-background px-3 py-2 text-sm"
+                                 :placeholder="t('Écrire une réponse...')"
+                                @input="autoResizeReply(); emitTyping()"
                             />
                             <input ref="fileInput" type="file" class="hidden" multiple accept="image/*,video/*,audio/*,.pdf" @change="onFilesSelected" />
                             <div class="mt-2 flex items-center justify-between gap-2">
                                 <div class="flex items-center gap-1">
-                                    <button type="button" class="rounded-md border p-2 text-muted-foreground hover:bg-muted hover:text-foreground" @click="showEmojiPicker = !showEmojiPicker" title="Emoji">
+                                    <button type="button" class="rounded-full border p-2 text-muted-foreground hover:bg-muted hover:text-foreground" @click="showEmojiPicker = !showEmojiPicker"  :title="t('Emoji')">
                                         <Smile class="h-4 w-4" />
                                     </button>
-                                    <button type="button" class="rounded-md border p-2 text-muted-foreground hover:bg-muted hover:text-foreground" @click="pickFiles" title="Attach file">
+                                    <button type="button" class="rounded-full border p-2 text-muted-foreground hover:bg-muted hover:text-foreground" @click="pickFiles"  :title="t('Joindre un fichier')">
                                         <Paperclip class="h-4 w-4" />
                                     </button>
                                     <button
                                         type="button"
-                                        class="rounded-md border p-2 hover:bg-muted"
+                                        class="rounded-full border p-2 hover:bg-muted"
                                         :class="isRecordingAudio ? 'border-red-300 text-red-500' : 'text-muted-foreground hover:text-foreground'"
                                         @click="isRecordingAudio ? stopAudioRecording() : startAudioRecording()"
-                                        :title="isRecordingAudio ? 'Stop recording' : 'Record audio'"
+                                        :title="isRecordingAudio ? t(`Arrêter l'enregistrement`) : t('Enregistrer un audio')"
                                     >
                                         <Square v-if="isRecordingAudio" class="h-4 w-4" />
                                         <Mic v-else class="h-4 w-4" />
                                     </button>
                                 </div>
-                                <button type="submit" class="rounded-md bg-primary px-4 py-2 text-sm text-primary-foreground" :disabled="form.processing">Send</button>
+                                <button type="submit" class="rounded-full bg-primary px-4 py-2 text-sm text-primary-foreground" :disabled="form.processing">{{ t('Envoyer') }}</button>
                             </div>
                         </form>
                     </template>
@@ -633,63 +857,70 @@ onBeforeUnmount(() => {
                 <div v-if="detailsOpen" class="flex flex-col overflow-hidden rounded-lg border bg-card xl:col-span-3 xl:min-h-0">
                     <div class="flex items-start justify-between gap-3 border-b p-4">
                         <div>
-                            <div class="font-medium">Contact details</div>
-                            <p class="text-xs text-muted-foreground">Conversation, CRM and call summary.</p>
+                            <div class="font-medium">{{ t('Détails du contact') }}</div>
+                            <p class="text-xs text-muted-foreground">{{ t('Résumé de la conversation, du CRM et des appels.') }}</p>
                         </div>
-                        <button type="button" class="rounded-md border p-1.5 text-muted-foreground hover:bg-muted hover:text-foreground" @click="detailsOpen = false; details = null">
+                        <button type="button" class="rounded-full border p-1.5 text-muted-foreground hover:bg-muted hover:text-foreground" @click="detailsOpen = false; details = null">
                             <X class="h-4 w-4" />
                         </button>
                     </div>
                     <div class="min-h-0 flex-1 overflow-y-auto p-4 space-y-4">
-                        <div v-if="detailsLoading" class="text-sm text-muted-foreground">Loading...</div>
+                        <div v-if="detailsLoading" class="text-sm text-muted-foreground">{{ t('Chargement…') }}</div>
                         <template v-else-if="details">
                             <div class="space-y-1">
-                                <div class="text-sm font-medium">Contact</div>
-                                <div class="text-sm">{{ details.conversation?.contact_name || 'Unknown contact' }}</div>
+                                <div class="text-sm font-medium">{{ t('Contact') }}</div>
+                                <div class="text-sm">{{ details.conversation?.contact_name || t('Contact inconnu') }}</div>
                                 <div class="text-xs text-muted-foreground">Handle: {{ details.conversation?.contact_handle || '—' }}</div>
                                 <div class="text-xs text-muted-foreground">External ID: {{ details.conversation?.contact_external_id || '—' }}</div>
                                 <div class="text-xs text-muted-foreground">Channel: {{ details.conversation?.channel?.name || '—' }} ({{ details.conversation?.channel?.provider || '—' }})</div>
                             </div>
 
                             <div class="space-y-2">
-                                <div class="text-sm font-medium">CRM</div>
-                                <div v-if="details.crm" class="rounded-md border p-3 space-y-2">
-                                    <div class="text-sm font-medium">{{ details.crm.title || `Record #${details.crm.id}` }}</div>
+                                <div class="flex items-center justify-between gap-2">
+                                    <div class="text-sm font-medium">{{ t('CRM') }}</div>
+                                    <a v-if="details.crm?.url" :href="details.crm.url" class="text-xs underline">{{ t('Ouvrir le CRM') }}</a>
+                                </div>
+                                <div v-if="details.crm" class="rounded-full border p-3 space-y-2">
+                                    <a v-if="details.crm.url" :href="details.crm.url" class="text-sm font-medium underline">{{ details.crm.title || t('Record #:id', { id: details.crm.id }) }}</a>
+                                    <div v-else class="text-sm font-medium">{{ details.crm.title || t('Record #:id', { id: details.crm.id }) }}</div>
                                     <div class="text-xs text-muted-foreground">{{ details.crm.object || 'CRM record' }}</div>
                                     <div v-if="details.crm.values?.length" class="space-y-1">
                                         <div v-for="(item, index) in details.crm.values" :key="index" class="text-xs">
                                             <span class="text-muted-foreground">{{ item.label }}:</span> <span>{{ String(item.value) }}</span>
                                         </div>
                                     </div>
-                                    <div v-else class="text-xs text-muted-foreground">No field values.</div>
+                                    <div v-else class="text-xs text-muted-foreground">{{ t('Aucune valeur de champ.') }}</div>
                                 </div>
-                                <div v-else class="text-sm text-muted-foreground">No linked CRM record.</div>
+                                <div v-else class="text-sm text-muted-foreground">{{ t('Aucune fiche CRM liée.') }}</div>
                             </div>
 
                             <div class="space-y-2">
-                                <div class="text-sm font-medium">Calls</div>
+                                <div class="flex items-center justify-between gap-2">
+                                    <div class="text-sm font-medium">{{ t('Appels') }}</div>
+                                    <a v-if="details.calls?.url" :href="details.calls.url" class="text-xs underline">{{ t('Ouvrir les appels') }}</a>
+                                </div>
                                 <div class="grid grid-cols-3 gap-2">
-                                    <div class="rounded-md border p-3">
-                                        <div class="text-xs text-muted-foreground">Total</div>
+                                    <div class="rounded-full border p-3">
+                                        <div class="text-xs text-muted-foreground">{{ t('Total') }}</div>
                                         <div class="text-lg font-semibold">{{ details.calls?.total ?? 0 }}</div>
                                     </div>
-                                    <div class="rounded-md border p-3">
-                                        <div class="text-xs text-muted-foreground">Answered</div>
+                                    <div class="rounded-full border p-3">
+                                        <div class="text-xs text-muted-foreground">{{ t('Répondus') }}</div>
                                         <div class="text-lg font-semibold">{{ details.calls?.answered ?? 0 }}</div>
                                     </div>
-                                    <div class="rounded-md border p-3">
-                                        <div class="text-xs text-muted-foreground">Last</div>
+                                    <div class="rounded-full border p-3">
+                                        <div class="text-xs text-muted-foreground">{{ t('Dernier') }}</div>
                                         <div class="text-sm font-medium">{{ details.calls?.last?.status || '—' }}</div>
                                     </div>
                                 </div>
-                                <div v-if="details.calls?.last" class="rounded-md border p-3 text-xs text-muted-foreground space-y-1">
-                                    <div>Direction: {{ details.calls.last.direction || '—' }}</div>
-                                    <div>Started: {{ details.calls.last.started_at || '—' }}</div>
-                                    <div>Duration: {{ details.calls.last.duration_seconds ?? 0 }}s</div>
-                                    <div>From: {{ details.calls.last.caller || '—' }}</div>
-                                    <div>To: {{ details.calls.last.callee || '—' }}</div>
+                                <div v-if="details.calls?.last" class="rounded-full border p-3 text-xs text-muted-foreground space-y-1">
+                                    <div>{{ t('Direction') }}: {{ details.calls.last.direction || '—' }}</div>
+                                    <div>{{ t('Début') }}: {{ formatDateTime(details.calls.last.started_at) }}</div>
+                                    <div>{{ t('Durée') }}: {{ details.calls.last.duration_seconds ?? 0 }}s</div>
+                                    <div>{{ t('De') }}: {{ details.calls.last.caller || '—' }}</div>
+                                    <div>{{ t('À') }}: {{ details.calls.last.callee || '—' }}</div>
                                 </div>
-                                <div v-else class="text-sm text-muted-foreground">No matching calls found.</div>
+                                <div v-else class="text-sm text-muted-foreground">{{ t('Aucun appel correspondant trouvé.') }}</div>
                             </div>
                         </template>
                     </div>
@@ -699,18 +930,35 @@ onBeforeUnmount(() => {
 
     <Dialog :open="!!previewImage" @update:open="(open) => { if (!open) previewImage = null; }">
         <DialogContent class="max-w-5xl p-2 sm:p-4">
-            <DialogTitle class="sr-only">Image preview</DialogTitle>
-            <img v-if="previewImage" :src="previewImage" alt="Attachment preview" class="max-h-[85vh] w-full rounded-md object-contain" />
+            <DialogTitle class="sr-only">{{ t("Aperçu de l'image") }}</DialogTitle>
+            <img v-if="previewImage" :src="previewImage" :alt="t('Aperçu de la pièce jointe')" class="max-h-[85vh] w-full rounded-md object-contain" />
+        </DialogContent>
+    </Dialog>
+
+    <Dialog :open="transferDialogOpen" @update:open="(open) => transferDialogOpen = open">
+        <DialogContent class="max-w-md">
+            <DialogTitle>{{ t('Transférer la conversation') }}</DialogTitle>
+            <p class="text-sm text-muted-foreground">{{ t("Assignez cette conversation à un membre de l'équipe.") }}</p>
+            <div class="mt-4 space-y-3">
+                <select v-model="transferAssigneeId" class="w-full rounded-md border bg-background px-3 py-2 text-sm">
+                    <option :value="null">{{ t('Non assigné') }}</option>
+                    <option v-for="m in members" :key="m.id" :value="m.id">{{ m.name }}</option>
+                </select>
+                <div class="flex justify-end gap-2">
+                    <button type="button" class="rounded-full border px-4 py-2 text-sm" @click="transferDialogOpen = false">{{ t('Annuler') }}</button>
+                    <button type="button" class="rounded-full bg-primary px-4 py-2 text-sm text-primary-foreground" @click="submitTransfer">{{ t('Transférer') }}</button>
+                </div>
+            </div>
         </DialogContent>
     </Dialog>
 
     <Dialog :open="pendingDeleteMessageId !== null" @update:open="(open) => { if (!open) pendingDeleteMessageId = null; }">
         <DialogContent class="max-w-md">
-            <DialogTitle>Delete message</DialogTitle>
-            <p class="text-sm text-muted-foreground">This will remove the message from this inbox. It will not delete it on Facebook/Instagram.</p>
+            <DialogTitle>{{ t('Supprimer le message') }}</DialogTitle>
+            <p class="text-sm text-muted-foreground">{{ t('Cela supprimera le message de cette boîte de réception. Il ne sera pas supprimé chez le client (Facebook/Instagram/WhatsApp).') }}</p>
             <div class="mt-4 flex justify-end gap-2">
-                <button type="button" class="rounded-md border px-3 py-2 text-sm" @click="pendingDeleteMessageId = null">Cancel</button>
-                <button type="button" class="rounded-md bg-destructive px-3 py-2 text-sm text-destructive-foreground" @click="deleteMessage">Delete</button>
+                <button type="button" class="rounded-full border px-3 py-2 text-sm" @click="pendingDeleteMessageId = null" >{{ t('Annuler') }}</button>
+                <button type="button" class="rounded-full bg-destructive px-3 py-2 text-sm text-destructive-foreground" @click="deleteMessage" >{{ t('Supprimer') }}</button>
             </div>
         </DialogContent>
     </Dialog>

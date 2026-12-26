@@ -20,6 +20,7 @@ import * as lucideIcons from '@lucide/vue';
 
 import AppLogoIcon from '@/components/AppLogoIcon.vue';
 import NavUser from '@/components/NavUser.vue';
+import SubscriptionSidebarCard from '@/components/SubscriptionSidebarCard.vue';
 import TeamSwitcher from '@/components/TeamSwitcher.vue';
 import { useTeamMode } from '@/composables/useTeamMode';
 import { t } from '@/lib/i18n';
@@ -60,7 +61,11 @@ const messagingUnread = computed(() => {
     return typeof value === 'number' && value > 0 ? value : null;
 });
 
-const canViewMessaging = computed(() => Boolean((page.props.can as { viewMessaging?: boolean } | undefined)?.viewMessaging));
+const canViewMessaging = computed(() => {
+    const allowed = Boolean((page.props.can as { viewMessaging?: boolean } | undefined)?.viewMessaging);
+    const planAllows = (page.props.billing as any)?.features?.messaging ?? true;
+    return allowed && planAllows;
+});
 
 
 
@@ -138,7 +143,7 @@ const groups = computed<NavGroup[]>(() => {
 
     const comm: NavEntry[] = [];
     if (canViewMessaging.value) {
-        comm.push({ title: t('Inbox'), href: `/${team.slug}/messaging/inbox`, icon: MessageSquare as any, tour: 'nav-inbox', badge: messagingUnread.value });
+        comm.push({ title: t('Social'), href: `/${team.slug}/messaging/inbox`, icon: MessageSquare as any, tour: 'nav-messaging', badge: messagingUnread.value });
     }
     comm.push(
         { title: t('Historique'), href: calls(team.slug).url, icon: Timeline as any, tour: 'nav-calls' },
@@ -184,7 +189,7 @@ const groups = computed<NavGroup[]>(() => {
 </script>
 
 <template>
-    <Sidebar collapsible="icon" variant="floating" class="border-sidebar-border/80">
+    <Sidebar collapsible="icon" variant="sidebar" class="border-sidebar-border/80">
         <SidebarHeader class="gap-3 px-3 pt-3 pb-1">
             <SidebarMenu>
                 <SidebarMenuItem>
@@ -194,7 +199,7 @@ const groups = computed<NavGroup[]>(() => {
                                 <AppLogoIcon class="size-4 fill-current text-primary-foreground" />
                             </div>
                             <span class="truncate text-[15px] font-semibold tracking-tight text-foreground group-data-[collapsible=icon]:hidden">
-                                Callcenter
+                                BaroHub
                             </span>
                         </Link>
                     </div>
@@ -239,7 +244,8 @@ const groups = computed<NavGroup[]>(() => {
 
         </SidebarContent>
 
-        <SidebarFooter class="mt-auto border-t border-sidebar-border/70 p-2">
+        <SidebarFooter class="mt-auto border-t border-sidebar-border/70 p-2 space-y-2">
+            <SubscriptionSidebarCard />
             <NavUser data-tour="user-menu" />
         </SidebarFooter>
     </Sidebar>

@@ -25,11 +25,16 @@ class CampaignOutcomes
      * Close an attempt with its network/queue result. Idempotent: an
      * attempt is only ended once (events can repeat or race).
      */
-    public function finish(CampaignAttempt $attempt, AttemptResult $result): bool
-    {
+    public function finish(
+        CampaignAttempt $attempt,
+        AttemptResult $result,
+    ): bool {
         $finished = DB::transaction(function () use ($attempt, $result): bool {
             /** @var CampaignAttempt|null $locked */
-            $locked = CampaignAttempt::query()->whereKey($attempt->id)->lockForUpdate()->first();
+            $locked = CampaignAttempt::query()
+                ->whereKey($attempt->id)
+                ->lockForUpdate()
+                ->first();
 
             if ($locked === null || $locked->isEnded()) {
                 return false;
@@ -42,7 +47,10 @@ class CampaignOutcomes
                 'connected_at' => $result === AttemptResult::Connected ? ($locked->connected_at ?? now()) : $locked->connected_at,
             ]);
 
-            $contact = CampaignContact::query()->with('campaign')->lockForUpdate()->find($locked->campaign_contact_id);
+            $contact = CampaignContact::query()
+                ->with('campaign')
+                ->lockForUpdate()
+                ->find($locked->campaign_contact_id);
 
             if ($contact !== null) {
                 $this->afterResult($contact, $locked, $result);
@@ -103,19 +111,28 @@ class CampaignOutcomes
         ?CarbonInterface $callbackAt = null,
     ): void {
         if ($disposition->campaign_id !== $attempt->campaign_id) {
-            throw ValidationException::withMessages(['disposition_id' => __('This wrap-up code belongs to another campaign.')]);
+            throw ValidationException::withMessages([
+                'disposition_id' => __('This wrap-up code belongs to another campaign.'),
+            ]);
         }
 
         if ($disposition->outcome === DispositionOutcome::Callback && ($callbackAt === null || $callbackAt->isPast())) {
-            throw ValidationException::withMessages(['callback_at' => __('Choose a callback time in the future.')]);
+            throw ValidationException::withMessages([
+                'callback_at' => __('Choose a callback time in the future.'),
+            ]);
         }
 
         DB::transaction(function () use ($attempt, $disposition, $agent, $notes, $callbackAt): void {
             /** @var CampaignAttempt $locked */
-            $locked = CampaignAttempt::query()->whereKey($attempt->id)->lockForUpdate()->firstOrFail();
+            $locked = CampaignAttempt::query()
+                ->whereKey($attempt->id)
+                ->lockForUpdate()
+                ->firstOrFail();
 
             if ($locked->dispositioned_at !== null) {
-                throw ValidationException::withMessages(['disposition_id' => __('This call has already been qualified.')]);
+                throw ValidationException::withMessages([
+                    'disposition_id' => __('This call has already been qualified.'),
+                ]);
             }
 
             $locked->update([
@@ -126,7 +143,10 @@ class CampaignOutcomes
             ]);
 
             /** @var CampaignContact $contact */
-            $contact = CampaignContact::query()->with('campaign')->lockForUpdate()->findOrFail($locked->campaign_contact_id);
+            $contact = CampaignContact::query()
+                ->with('campaign')
+                ->lockForUpdate()
+                ->findOrFail($locked->campaign_contact_id);
 
             $contact->disposition_id = $disposition->id;
             $contact->reserved_by = null;
@@ -153,15 +173,23 @@ class CampaignOutcomes
     public function autoClose(CampaignAttempt $attempt): void
     {
         DB::transaction(function () use ($attempt): void {
-            $locked = CampaignAttempt::query()->whereKey($attempt->id)->lockForUpdate()->first();
+            $locked = CampaignAttempt::query()
+                ->whereKey($attempt->id)
+                ->lockForUpdate()
+                ->first();
 
             if ($locked === null || $locked->dispositioned_at !== null) {
                 return;
             }
 
-            $locked->update(['dispositioned_at' => now(), 'notes' => trim(($locked->notes ?? '').' [non qualifié]')]);
+            $locked->update([
+                'dispositioned_at' => now(),
+                'notes' => trim(($locked->notes ?? '').' [non qualifié]'),
+            ]);
 
-            $contact = CampaignContact::query()->lockForUpdate()->find($locked->campaign_contact_id);
+            $contact = CampaignContact::query()
+                ->lockForUpdate()
+                ->find($locked->campaign_contact_id);
 
             if ($contact !== null && $contact->status === ContactStatus::Wrapup) {
                 $this->close($contact);
@@ -176,8 +204,10 @@ class CampaignOutcomes
         $contact->next_attempt_at = null;
     }
 
-    private function scheduleRetry(CampaignContact $contact, int $minutes): void
-    {
+    private function scheduleRetry(
+        CampaignContact $contact,
+        int $minutes,
+    ): void {
         $contact->reserved_by = null;
         $contact->reserved_until = null;
 
@@ -210,7 +240,9 @@ class CampaignOutcomes
 
         $contact->campaign->team->dncNumbers()->firstOrCreate(
             ['phone' => $contact->phone],
-            ['reason' => __('Asked during campaign :name', ['name' => $contact->campaign->name]), 'added_by' => $agent->id],
+            ['reason' => __('Asked during campaign :name', [
+                'name' => $contact->campaign->name,
+            ]), 'added_by' => $agent->id],
         );
     }
 

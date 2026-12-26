@@ -68,7 +68,7 @@ function setPerPage(perPage: number) {
 <template>
     <Head :title="t('Campagnes')" />
 
-    <div class="flex h-full flex-1 flex-col gap-5 overflow-x-auto rounded-xl bg-slate-50/60 p-4 dark:bg-transparent">
+    <div class="flex h-full flex-1 flex-col gap-5 overflow-x-auto p-4">
         <div class="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
             <div>
                 <Heading
@@ -125,8 +125,8 @@ function setPerPage(perPage: number) {
             </CardContent>
         </Card>
 
-        <Card v-if="campaigns.data.length" class="overflow-hidden border-slate-200/80 shadow-sm">
-            <CardHeader class="border-b bg-white/60 dark:bg-transparent">
+        <Card v-if="campaigns.data.length" class="overflow-hidden">
+            <CardHeader class="border-b">
                 <div class="flex items-center justify-between gap-3">
                     <div>
                         <CardTitle>{{ t('Liste des campagnes') }}</CardTitle>

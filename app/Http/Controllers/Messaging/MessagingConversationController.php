@@ -11,6 +11,7 @@ use App\Http\Requests\Messaging\ReplyMessagingConversationRequest;
 use App\Http\Requests\Messaging\UpdateMessagingConversationRequest;
 use App\Jobs\SendMessagingMessageJob;
 use App\Models\CallSession;
+use App\Models\CrmRecord;
 use App\Models\MessagingConversation;
 use App\Models\MessagingMessage;
 use App\Models\Team;
@@ -22,8 +23,10 @@ use Inertia\Response;
 
 class MessagingConversationController extends Controller
 {
-    private function ensureCanAccessConversation(Team $team, MessagingConversation $conversation): void
-    {
+    private function ensureCanAccessConversation(
+        Team $team,
+        MessagingConversation $conversation,
+    ): void {
         $user = request()->user();
         abort_unless($user?->hasTeamPermission($team, TeamPermission::ViewMessaging), 403);
         abort_unless($conversation->team_id === $team->id, 404);
@@ -51,9 +54,15 @@ class MessagingConversationController extends Controller
 
         $selected = null;
         $conversationId = request()->integer('conversation');
+
         if ($conversationId > 0) {
             $selectedQuery = $currentTeam->messagingConversations()
-                ->with(['channel:id,name,type,provider', 'assignee:id,name', 'crmRecord:id,title', 'messages.sender:id,name', 'messages.attachments']);
+                ->with([
+                    'channel:id,name,type,provider',
+                    'assignee:id,name',
+                    'crmRecord:id,title',
+                    'messages' => fn ($query) => $query->with(['sender:id,name', 'attachments', 'replyTo:id,body,sender_type,direction,sender_user_id'])->oldest('sent_at')->oldest('id'),
+                ]);
 
             if (! request()->user()?->hasTeamPermission($currentTeam, TeamPermission::ManageMessaging)) {
                 $selectedQuery->where('assigned_to_user_id', request()->user()?->id);
@@ -74,17 +83,31 @@ class MessagingConversationController extends Controller
         ]);
     }
 
-    public function update(UpdateMessagingConversationRequest $request, Team $currentTeam, MessagingConversation $conversation): RedirectResponse
-    {
+    public function update(
+        UpdateMessagingConversationRequest $request,
+        Team $currentTeam,
+        MessagingConversation $conversation,
+    ): RedirectResponse {
         $this->ensureCanAccessConversation($currentTeam, $conversation);
 
-        $conversation->update($request->validated());
+        $data = $request->validated();
+        if (($data['status'] ?? null) === MessagingConversationStatus::Closed->value) {
+            $data['closed_at'] = now();
+        }
+        if (($data['status'] ?? null) && $data['status'] !== MessagingConversationStatus::Closed->value) {
+            $data['closed_at'] = null;
+        }
+
+        $conversation->update($data);
 
         return back()->with('success', __('Conversation updated.'));
     }
 
-    public function reply(ReplyMessagingConversationRequest $request, Team $currentTeam, MessagingConversation $conversation): RedirectResponse
-    {
+    public function reply(
+        ReplyMessagingConversationRequest $request,
+        Team $currentTeam,
+        MessagingConversation $conversation,
+    ): RedirectResponse {
         $this->ensureCanAccessConversation($currentTeam, $conversation);
 
         $body = $request->validated('body');
@@ -143,8 +166,12 @@ class MessagingConversationController extends Controller
         return back()->with('success', __('Reply queued for sending.'));
     }
 
-    public function updateMessage(Request $request, Team $currentTeam, MessagingConversation $conversation, MessagingMessage $message): RedirectResponse
-    {
+    public function updateMessage(
+        Request $request,
+        Team $currentTeam,
+        MessagingConversation $conversation,
+        MessagingMessage $message,
+    ): RedirectResponse {
         $this->ensureCanAccessConversation($currentTeam, $conversation);
         abort_unless($message->messaging_conversation_id === $conversation->id, 404);
         abort_unless($message->direction === MessagingDirection::Outbound && $message->sender_user_id === $request->user()->id, 403);
@@ -159,8 +186,12 @@ class MessagingConversationController extends Controller
         return back()->with('success', __('Message updated.'));
     }
 
-    public function destroyMessage(Request $request, Team $currentTeam, MessagingConversation $conversation, MessagingMessage $message): RedirectResponse
-    {
+    public function destroyMessage(
+        Request $request,
+        Team $currentTeam,
+        MessagingConversation $conversation,
+        MessagingMessage $message,
+    ): RedirectResponse {
         $this->ensureCanAccessConversation($currentTeam, $conversation);
         abort_unless($message->messaging_conversation_id === $conversation->id, 404);
         abort_unless($message->direction === MessagingDirection::Outbound && $message->sender_user_id === $request->user()->id, 403);
@@ -171,8 +202,31 @@ class MessagingConversationController extends Controller
         return back()->with('success', __('Message deleted.'));
     }
 
-    private function refreshConversationPreview(MessagingConversation $conversation): void
-    {
+    public function retryMessage(
+        Request $request,
+        Team $currentTeam,
+        MessagingConversation $conversation,
+        MessagingMessage $message,
+    ): RedirectResponse {
+        $this->ensureCanAccessConversation($currentTeam, $conversation);
+        abort_unless($message->messaging_conversation_id === $conversation->id, 404);
+        abort_unless($message->direction === MessagingDirection::Outbound, 403);
+        abort_unless($message->sender_user_id === $request->user()->id || $request->user()?->hasTeamPermission($currentTeam, TeamPermission::ManageMessaging), 403);
+        abort_unless(in_array($message->status?->value ?? (string) $message->status, ['pending', 'failed'], true), 422, __('Only pending or failed messages can be retried.'));
+
+        $message->forceFill([
+            'status' => MessagingMessageStatus::Pending,
+            'error_message' => null,
+        ])->save();
+
+        SendMessagingMessageJob::dispatch($message->id);
+
+        return back()->with('success', __('Message send retried.'));
+    }
+
+    private function refreshConversationPreview(
+        MessagingConversation $conversation,
+    ): void {
         $last = $conversation->messages()->latest('id')->first();
         $preview = $last?->body;
         if (($preview === null || $preview === '') && $last) {
@@ -192,15 +246,45 @@ class MessagingConversationController extends Controller
         ])->save();
     }
 
-    public function details(Team $currentTeam, MessagingConversation $conversation): JsonResponse
-    {
+    public function details(
+        Team $currentTeam,
+        MessagingConversation $conversation,
+    ): JsonResponse {
         $this->ensureCanAccessConversation($currentTeam, $conversation);
 
         $conversation->loadMissing(['channel:id,name,type,provider', 'assignee:id,name', 'crmRecord.object:id,name', 'crmRecord.values.field:id,name,key']);
 
+        $handle = trim((string) ($conversation->contact_handle ?? ''));
+        $digits = preg_replace('/\D+/', '', $handle) ?: '';
+        $phoneMatch = strlen($digits) >= 6 ? substr($digits, -8) : $digits;
+        $email = filter_var($handle, FILTER_VALIDATE_EMAIL) ? strtolower($handle) : null;
+
+        $crmRecord = $conversation->crmRecord;
+        if (! $crmRecord && ($phoneMatch !== '' || $email)) {
+            $crmRecord = CrmRecord::query()
+                ->where('team_id', $currentTeam->id)
+                ->whereHas('values', function ($query) use ($phoneMatch, $email): void {
+                    $query->where(function ($q) use ($phoneMatch, $email): void {
+                        if ($phoneMatch !== '') {
+                            $q->where('value_string', 'like', '%'.$phoneMatch.'%')
+                                ->orWhere('value_text', 'like', '%'.$phoneMatch.'%');
+                        }
+                        if ($email) {
+                            $method = $phoneMatch !== '' ? 'orWhere' : 'where';
+                            $q->{$method}('value_string', $email)
+                                ->orWhere('value_text', $email);
+                        }
+                    });
+                })
+                ->with(['object:id,name', 'values.field:id,name,key'])
+                ->latest('id')
+                ->first();
+        }
+
         $crm = null;
-        if ($conversation->crmRecord) {
-            $values = $conversation->crmRecord->values
+        if ($crmRecord) {
+            $crmRecord->loadMissing(['object:id,name', 'values.field:id,name,key']);
+            $values = $crmRecord->values
                 ->map(fn ($value) => [
                     'label' => $value->field?->name ?? $value->field?->key ?? 'Field',
                     'value' => $value->value,
@@ -210,20 +294,27 @@ class MessagingConversationController extends Controller
                 ->values();
 
             $crm = [
-                'id' => $conversation->crmRecord->id,
-                'title' => $conversation->crmRecord->title,
-                'object' => $conversation->crmRecord->object?->name,
+                'id' => $crmRecord->id,
+                'title' => $crmRecord->title,
+                'object' => $crmRecord->object?->name,
+                'url' => route('crm.records.show', ['current_team' => $currentTeam->slug, 'record' => $crmRecord->id]),
                 'values' => $values,
             ];
         }
 
-        $handle = trim((string) ($conversation->contact_handle ?? ''));
         $callsQuery = CallSession::query()->where('team_id', $currentTeam->id);
 
-        if ($handle !== '') {
-            $callsQuery->where(function ($query) use ($handle): void {
-                $query->where('caller', 'like', '%'.$handle.'%')
-                    ->orWhere('callee', 'like', '%'.$handle.'%');
+        if ($phoneMatch !== '' || $handle !== '') {
+            $callsQuery->where(function ($query) use ($handle, $phoneMatch): void {
+                if ($phoneMatch !== '') {
+                    $query->where('caller', 'like', '%'.$phoneMatch.'%')
+                        ->orWhere('callee', 'like', '%'.$phoneMatch.'%');
+                }
+                if ($handle !== '' && $handle !== $phoneMatch) {
+                    $method = $phoneMatch !== '' ? 'orWhere' : 'where';
+                    $query->{$method}('caller', 'like', '%'.$handle.'%')
+                        ->orWhere('callee', 'like', '%'.$handle.'%');
+                }
             });
         } else {
             $callsQuery->whereRaw('1 = 0');
@@ -232,6 +323,7 @@ class MessagingConversationController extends Controller
         $calls = [
             'total' => (clone $callsQuery)->count(),
             'answered' => (clone $callsQuery)->where('is_answered', true)->count(),
+            'url' => route('calls', ['current_team' => $currentTeam->slug]),
             'last' => (clone $callsQuery)->latest('started_at')->first(['id', 'direction', 'status', 'started_at', 'duration_seconds', 'caller', 'callee']),
         ];
 

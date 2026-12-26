@@ -41,7 +41,8 @@ class AsteriskProvisioner
     ): PhoneExtension {
         $endpointId = $this->pjsip->endpointId($team, $extension);
 
-        $phone = $team->phoneExtensions()->firstOrNew(['extension' => $extension]);
+        $phone = $team->phoneExtensions()
+            ->firstOrNew(['extension' => $extension]);
         $isNew = ! $phone->exists;
 
         if (array_key_exists('user_id', $data)) {
@@ -63,6 +64,17 @@ class AsteriskProvisioner
             $phone->label = $data['label'];
         }
 
+        if (array_key_exists('allow_outbound', $data)) {
+            $phone->allow_outbound = (bool) $data['allow_outbound'];
+        } elseif ($isNew) {
+            $phone->allow_outbound = true;
+        }
+
+        if (array_key_exists('outbound_quota_minutes', $data)) {
+            $quota = $data['outbound_quota_minutes'];
+            $phone->outbound_quota_minutes = ($quota === null || $quota === '') ? null : max(0, (int) $quota);
+        }
+
         if (! empty($data['secret'])) {
             $phone->secret = $data['secret'];
         } elseif ($isNew) {
@@ -77,9 +89,13 @@ class AsteriskProvisioner
             $phone->save();
             $phone->setRelation('team', $team);
 
+            $endpointContext = $phone->allow_outbound
+                ? $team->asteriskContext()
+                : $this->dialplan->internalOnlyContext($team);
+
             $endpoint = [
                 'id' => $endpointId,
-                'context' => $team->asteriskContext(),
+                'context' => $endpointContext,
                 'accountcode' => $team->asterisk_key,
                 'password' => $phone->secret,
                 'transport' => $data['transport'] ?? null,

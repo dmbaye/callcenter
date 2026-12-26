@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\Billing\BillingController;
+use App\Http\Controllers\Settings\Asterisk\AudioFilesController;
 use App\Http\Controllers\Settings\Asterisk\DialplanController;
 use App\Http\Controllers\Settings\Asterisk\HoldMusicController;
 use App\Http\Controllers\Settings\Asterisk\IvrController;
@@ -82,6 +83,11 @@ Route::middleware(['auth', 'verified'])->group(function () {
         Route::post('hold-music', [HoldMusicController::class, 'store'])->middleware('throttle:20,1')->name('hold-music.store');
         Route::delete('hold-music/{track}', [HoldMusicController::class, 'destroy'])->whereNumber('track')->name('hold-music.destroy');
         Route::get('hold-music/{track}/play', [HoldMusicController::class, 'play'])->whereNumber('track')->name('hold-music.play');
+
+        Route::get('audio', [AudioFilesController::class, 'index'])->name('audio.index');
+        Route::post('audio', [AudioFilesController::class, 'store'])->middleware('throttle:20,1')->name('audio.store');
+        Route::delete('audio/{audio}', [AudioFilesController::class, 'destroy'])->whereNumber('audio')->name('audio.destroy');
+        Route::get('audio/{audio}/download', [AudioFilesController::class, 'download'])->whereNumber('audio')->name('audio.download');
 
         // Voicemail boxes of the extensions and their messages.
         Route::get('voicemail', [VoicemailController::class, 'index'])->name('voicemail.index');

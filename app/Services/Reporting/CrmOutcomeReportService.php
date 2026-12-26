@@ -16,10 +16,14 @@ class CrmOutcomeReportService
      * @param  array<string,mixed>  $filters
      * @return array{summary:array<string,mixed>,outcomes:list<array<string,mixed>>,mappedOutcomes:list<array<string,mixed>>,objects:list<array<string,mixed>>,fieldBreakdown:list<array<string,mixed>>,fieldOptions:list<array<string,mixed>>}
      */
-    public function overview(Team $team, array $filters): array
-    {
+    public function overview(
+        Team $team,
+        array $filters,
+    ): array {
         [$from, $to] = $this->range($filters);
-        $groupFieldId = isset($filters['field_id']) && is_numeric($filters['field_id']) ? (int) $filters['field_id'] : null;
+        $groupFieldId = isset($filters['field_id']) && is_numeric($filters['field_id'])
+            ? (int) $filters['field_id']
+            : null;
 
         $outcomes = CallOutcome::query()
             ->where('team_id', $team->id)
@@ -61,7 +65,9 @@ class CrmOutcomeReportService
             ->map(fn ($f) => ['id' => $f->id, 'label' => $f->label ?: $f->name, 'type' => $f->type])
             ->values()->all();
 
-        $fieldBreakdown = $groupFieldId ? $this->fieldBreakdown($team, $groupFieldId, $from, $to) : [];
+        $fieldBreakdown = $groupFieldId
+            ? $this->fieldBreakdown($team, $groupFieldId, $from, $to)
+            : [];
 
         $summary = [
             'outcomes_total' => array_sum(array_column($outcomes, 'count')),
@@ -82,9 +88,16 @@ class CrmOutcomeReportService
     /**
      * @return list<array<string,mixed>>
      */
-    private function fieldBreakdown(Team $team, int $fieldId, Carbon $from, Carbon $to): array
-    {
-        $field = CrmField::query()->where('team_id', $team->id)->where('id', $fieldId)->first();
+    private function fieldBreakdown(
+        Team $team,
+        int $fieldId,
+        Carbon $from,
+        Carbon $to,
+    ): array {
+        $field = CrmField::query()
+            ->where('team_id', $team->id)
+            ->where('id', $fieldId)
+            ->first();
         if (! $field) {
             return [];
         }
@@ -119,10 +132,17 @@ class CrmOutcomeReportService
      */
     private function range(array $filters): array
     {
-        $to = ! empty($filters['to']) ? Carbon::parse((string) $filters['to'])->endOfDay() : now();
-        $from = ! empty($filters['from']) ? Carbon::parse((string) $filters['from'])->startOfDay() : $to->copy()->subDays(29)->startOfDay();
+        $to = ! empty($filters['to'])
+            ? Carbon::parse((string) $filters['to'])->endOfDay()
+            : now();
+        $from = ! empty($filters['from'])
+            ? Carbon::parse((string) $filters['from'])->startOfDay()
+            : $to->copy()->subDays(29)->startOfDay();
         if ($from->gt($to)) {
-            [$from, $to] = [$to->copy()->startOfDay(), $from->copy()->endOfDay()];
+            [$from, $to] = [
+                $to->copy()->startOfDay(),
+                $from->copy()->endOfDay(),
+            ];
         }
 
         return [$from, $to];

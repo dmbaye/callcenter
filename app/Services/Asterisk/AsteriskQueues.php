@@ -19,11 +19,24 @@ class AsteriskQueues
 
     /** Settings an admin may edit. `context` is not one of them: it is always the team context. */
     public const EDITABLE = [
-        'strategy', 'servicelevel', 'timeout', 'retry', 'wrapuptime',
-        'maxlen', 'weight', 'announce_frequency', 'musiconhold', 'joinempty',
-        'leavewhenempty', 'ringinuse',
+        'strategy',
+        'servicelevel',
+        'timeout',
+        'retry',
+        'wrapuptime',
+        'maxlen',
+        'weight',
+        'announce_frequency',
+        'musiconhold',
+        'joinempty',
+        'leavewhenempty',
+        'ringinuse',
         // Caller and agent announcements ("Attente et débordement" tab).
-        'announce_position', 'announce_holdtime', 'periodic_announce', 'periodic_announce_frequency', 'announce',
+        'announce_position',
+        'announce_holdtime',
+        'periodic_announce',
+        'periodic_announce_frequency',
+        'announce',
     ];
 
     public function __construct(private AsteriskDialplan $dialplan) {}
@@ -41,7 +54,11 @@ class AsteriskQueues
             ->keyBy($this->identifierColumn());
 
         return $queues->map(function (CallQueue $queue) use ($rows): array {
-            $row = ['id' => $queue->id, 'name' => $queue->name, 'asterisk_name' => $queue->asterisk_name];
+            $row = [
+                'id' => $queue->id,
+                'name' => $queue->name,
+                'asterisk_name' => $queue->asterisk_name,
+            ];
             $asterisk = $rows->get($queue->asterisk_name);
 
             return $asterisk ? [...(array) $asterisk, ...$row] : $row;
@@ -53,7 +70,11 @@ class AsteriskQueues
      */
     public function names(Team $team): array
     {
-        return $team->callQueues()->orderBy('name')->pluck('asterisk_name')->all();
+        return $team
+            ->callQueues()
+            ->orderBy('name')
+            ->pluck('asterisk_name')
+            ->all();
     }
 
     /**
@@ -90,7 +111,10 @@ class AsteriskQueues
             $this->connection()->table('queues')->insert($values);
             $this->dialplan->syncQueue($queue);
         } catch (\Throwable $exception) {
-            $this->connection()->table('queues')->where($this->identifierColumn(), $queue->asterisk_name)->delete();
+            $this->connection()
+                ->table('queues')
+                ->where($this->identifierColumn(), $queue->asterisk_name)
+                ->delete();
             $queue->delete();
 
             throw $exception;
@@ -150,8 +174,14 @@ class AsteriskQueues
         $queue = $team->callQueues()->findOrFail($id);
         $queue->setRelation('team', $team);
 
-        $this->connection()->table('queue_members')->where('queue_name', $queue->asterisk_name)->delete();
-        $this->connection()->table('queues')->where($this->identifierColumn(), $queue->asterisk_name)->delete();
+        $this->connection()
+            ->table('queue_members')
+            ->where('queue_name', $queue->asterisk_name)
+            ->delete();
+        $this->connection()
+            ->table('queues')
+            ->where($this->identifierColumn(), $queue->asterisk_name)
+            ->delete();
         $this->dialplan->removeQueue($queue);
 
         // queue_memberships and queue_hours cascade with the call_queues row.
@@ -169,8 +199,14 @@ class AsteriskQueues
             return;
         }
 
-        $this->connection()->table('queue_members')->whereIn('queue_name', $names)->delete();
-        $this->connection()->table('queues')->whereIn($this->identifierColumn(), $names)->delete();
+        $this->connection()
+            ->table('queue_members')
+            ->whereIn('queue_name', $names)
+            ->delete();
+        $this->connection()
+            ->table('queues')
+            ->whereIn($this->identifierColumn(), $names)
+            ->delete();
     }
 
     private function uniqueAsteriskName(Team $team, string $slug): string
@@ -210,8 +246,10 @@ class AsteriskQueues
      * Queues with no answer threshold get the usual 20 s when a team turns
      * service level tracking on (Asterisk computes nothing at 0).
      */
-    public function ensureServiceLevelThreshold(Team $team, int $seconds = 20): int
-    {
+    public function ensureServiceLevelThreshold(
+        Team $team,
+        int $seconds = 20,
+    ): int {
         if (! in_array('servicelevel', $this->asteriskColumns('queues'), true)) {
             return 0;
         }

@@ -52,7 +52,10 @@ class AsteriskPjsip
 
     public function exists(string $id): bool
     {
-        return $this->connection()->table('ps_endpoints')->where('id', $id)->exists();
+        return $this->connection()
+            ->table('ps_endpoints')
+            ->where('id', $id)
+            ->exists();
     }
 
     /** Whether CDR tenancy can be stamped on endpoints (ps_endpoints.accountcode exists). */
@@ -84,7 +87,9 @@ class AsteriskPjsip
                 'webrtc' => $data['webrtc'] ?? $profile['webrtc'],
                 ...$this->accountcodeValues($data),
             ];
-            $this->connection()->table('ps_endpoints')->upsert($endpoint, ['id'], array_keys($endpoint));
+            $this->connection()
+                ->table('ps_endpoints')
+                ->upsert($endpoint, ['id'], array_keys($endpoint));
 
             $auth = [
                 'id' => $data['id'],
@@ -92,14 +97,18 @@ class AsteriskPjsip
                 'username' => $data['id'],
                 'password' => $data['password'],
             ];
-            $this->connection()->table('ps_auths')->upsert($auth, ['id'], array_keys($auth));
+            $this->connection()
+                ->table('ps_auths')
+                ->upsert($auth, ['id'], array_keys($auth));
 
             $aor = [
                 'id' => $data['id'],
                 'max_contacts' => $data['max_contacts'],
                 'remove_existing' => $data['remove_existing'] ?? 'yes',
             ];
-            $this->connection()->table('ps_aors')->upsert($aor, ['id'], array_keys($aor));
+            $this->connection()
+                ->table('ps_aors')
+                ->upsert($aor, ['id'], array_keys($aor));
         });
     }
 
@@ -122,24 +131,37 @@ class AsteriskPjsip
 
             if (! empty($data['transport'])) {
                 $profile = $this->endpointProfile($data['transport']);
-                $endpoint['direct_media'] = $data['direct_media'] ?? $profile['direct_media'];
-                $endpoint['use_avpf'] = $data['use_avpf'] ?? $profile['use_avpf'];
-                $endpoint['media_encryption'] = $data['media_encryption'] ?? $profile['media_encryption'];
-                $endpoint['webrtc'] = $data['webrtc'] ?? $profile['webrtc'];
+                $endpoint['direct_media'] = $data['direct_media']
+                    ?? $profile['direct_media'];
+                $endpoint['use_avpf'] = $data['use_avpf']
+                    ?? $profile['use_avpf'];
+                $endpoint['media_encryption'] = $data['media_encryption']
+                    ?? $profile['media_encryption'];
+                $endpoint['webrtc'] = $data['webrtc']
+                    ?? $profile['webrtc'];
             }
 
             $endpoint = [...$endpoint, ...$this->accountcodeValues($data)];
 
             if ($endpoint !== []) {
-                $this->connection()->table('ps_endpoints')->where('id', $id)->update($endpoint);
+                $this->connection()
+                    ->table('ps_endpoints')
+                    ->where('id', $id)
+                    ->update($endpoint);
             }
 
             if (! empty($data['password'])) {
-                $this->connection()->table('ps_auths')->where('id', $id)->update(['password' => $data['password']]);
+                $this->connection()
+                    ->table('ps_auths')
+                    ->where('id', $id)
+                    ->update(['password' => $data['password']]);
             }
 
             if (isset($data['max_contacts'])) {
-                $this->connection()->table('ps_aors')->where('id', $id)->update(['max_contacts' => (int) $data['max_contacts']]);
+                $this->connection()
+                    ->table('ps_aors')
+                    ->where('id', $id)
+                    ->update(['max_contacts' => (int) $data['max_contacts']]);
             }
         });
     }
@@ -147,9 +169,18 @@ class AsteriskPjsip
     public function delete(string $id): void
     {
         $this->connection()->transaction(function () use ($id): void {
-            $this->connection()->table('ps_endpoints')->where('id', $id)->delete();
-            $this->connection()->table('ps_auths')->where('id', $id)->delete();
-            $this->connection()->table('ps_aors')->where('id', $id)->delete();
+            $this->connection()
+                ->table('ps_endpoints')
+                ->where('id', $id)
+                ->delete();
+            $this->connection()
+                ->table('ps_auths')
+                ->where('id', $id)
+                ->delete();
+            $this->connection()
+                ->table('ps_aors')
+                ->where('id', $id)
+                ->delete();
         });
     }
 
@@ -161,9 +192,18 @@ class AsteriskPjsip
         $like = $team->asterisk_key.'_%';
 
         return $this->connection()->transaction(function () use ($like): int {
-            $count = $this->connection()->table('ps_endpoints')->where('id', 'like', $like)->delete();
-            $this->connection()->table('ps_auths')->where('id', 'like', $like)->delete();
-            $this->connection()->table('ps_aors')->where('id', 'like', $like)->delete();
+            $count = $this->connection()
+                ->table('ps_endpoints')
+                ->where('id', 'like', $like)
+                ->delete();
+            $this->connection()
+                ->table('ps_auths')
+                ->where('id', 'like', $like)
+                ->delete();
+            $this->connection()
+                ->table('ps_aors')
+                ->where('id', 'like', $like)
+                ->delete();
 
             return $count;
         });

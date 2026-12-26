@@ -13,17 +13,25 @@ use Illuminate\Support\Collection;
 
 class WorkforceReportService
 {
-    public function __construct(private TeamAgents $teamAgents) {}
+    public function __construct(
+        private TeamAgents $teamAgents,
+    ) {}
 
     /**
      * @param  array<string,mixed>  $filters
      * @return array{summary:array<string,mixed>,agents:list<array<string,mixed>>}
      */
-    public function overview(Team $team, array $filters, ?User $viewer = null): array
-    {
+    public function overview(
+        Team $team,
+        array $filters,
+        ?User $viewer = null,
+    ): array {
         [$from, $to] = $this->range($filters);
-        $canViewTeam = $viewer?->hasTeamPermission($team, TeamPermission::MonitorAgents) ?? false;
-        $requested = is_string($filters['agent'] ?? null) ? $filters['agent'] : null;
+        $canViewTeam = $viewer?->hasTeamPermission($team, TeamPermission::MonitorAgents)
+            ?? false;
+        $requested = is_string($filters['agent'] ?? null)
+            ? $filters['agent']
+            : null;
 
         $agents = $this->teamAgents->for($team)->map(fn (User $m) => ['id' => $m->id, 'name' => $m->name])->values();
         if (! $canViewTeam) {
@@ -86,8 +94,10 @@ class WorkforceReportService
         return ['summary' => $summary, 'agents' => $rows];
     }
 
-    private function lateCount(Collection $assignments, Collection $entries): int
-    {
+    private function lateCount(
+        Collection $assignments,
+        Collection $entries,
+    ): int {
         $late = 0;
         foreach ($assignments as $assignment) {
             $entry = $entries->firstWhere('shift_assignment_id', $assignment->id)
@@ -100,8 +110,10 @@ class WorkforceReportService
         return $late;
     }
 
-    private function earlyDepartureCount(Collection $assignments, Collection $entries): int
-    {
+    private function earlyDepartureCount(
+        Collection $assignments,
+        Collection $entries,
+    ): int {
         $count = 0;
         foreach ($assignments as $assignment) {
             $entry = $entries->firstWhere('shift_assignment_id', $assignment->id);
@@ -113,8 +125,10 @@ class WorkforceReportService
         return $count;
     }
 
-    private function absenceCount(Collection $assignments, Collection $entries): int
-    {
+    private function absenceCount(
+        Collection $assignments,
+        Collection $entries,
+    ): int {
         $count = 0;
         foreach ($assignments as $assignment) {
             $hasEntry = $entries->contains(fn (TimeEntry $e) => $e->shift_assignment_id === $assignment->id
@@ -133,10 +147,17 @@ class WorkforceReportService
      */
     private function range(array $filters): array
     {
-        $to = ! empty($filters['to']) ? Carbon::parse((string) $filters['to'])->endOfDay() : now();
-        $from = ! empty($filters['from']) ? Carbon::parse((string) $filters['from'])->startOfDay() : $to->copy()->subDays(6)->startOfDay();
+        $to = ! empty($filters['to'])
+            ? Carbon::parse((string) $filters['to'])->endOfDay()
+            : now();
+        $from = ! empty($filters['from'])
+            ? Carbon::parse((string) $filters['from'])->startOfDay()
+            : $to->copy()->subDays(6)->startOfDay();
         if ($from->gt($to)) {
-            [$from, $to] = [$to->copy()->startOfDay(), $from->copy()->endOfDay()];
+            [$from, $to] = [
+                $to->copy()->startOfDay(),
+                $from->copy()->endOfDay(),
+            ];
         }
 
         return [$from, $to];

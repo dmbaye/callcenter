@@ -122,7 +122,7 @@ const others = computed(() =>
         </div>
     </section>
 
-    <!-- How Callcenter answers -->
+    <!-- How BaroHub answers -->
     <FeatureSpotlight
         v-for="(spotlight, index) in solution.spotlights"
         :key="spotlight.title"

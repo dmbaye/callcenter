@@ -126,6 +126,31 @@ const showWrapUp = computed(
  * no outcome, no post-call state. Recognised by the other party being one
  * of the team's extensions (shared by HandleInertiaRequests).
  */
+const phoneQuota = computed(() => (page.props.phoneQuota as {
+    limit_minutes: number;
+    used_seconds: number;
+    remaining_seconds: number;
+    month: string;
+} | null) ?? null);
+
+const phoneQuotaLabel = computed(() => {
+    const q = phoneQuota.value;
+    if (!q) return null;
+    const remaining = Math.max(0, Math.floor(q.remaining_seconds));
+    const mins = Math.floor(remaining / 60);
+    const secs = remaining % 60;
+    return `${mins} min ${String(secs).padStart(2, '0')} s`;
+});
+const phoneQuotaExhausted = computed(() => (phoneQuota.value?.remaining_seconds ?? 1) <= 0);
+const dialBlockedByQuota = computed(() => {
+    if (!phoneQuotaExhausted.value || !dialNumber.value) return false;
+    const target = dialTarget(dialNumber.value, teamExtensions.value, {
+        countryCode: String(page.props.dialing?.countryCode ?? ''),
+        nationalLength: Number(page.props.dialing?.nationalLength ?? 8),
+    });
+    return !teamExtensions.value.includes(String(target));
+});
+
 const teamExtensions = computed(
     () =>
         new Set(
@@ -211,18 +236,24 @@ function dial(): void {
         return;
     }
 
+    const target = dialTarget(dialNumber.value, teamExtensions.value, {
+        countryCode: page.props.dialing?.countryCode ?? '',
+        nationalLength: page.props.dialing?.nationalLength ?? 8,
+    });
+
+    const isInternal = teamExtensions.value.includes(String(target));
+    if (!isInternal && phoneQuotaExhausted.value) {
+        toast.error(t('Quota d\'appels sortants mensuel atteint.'));
+        return;
+    }
+
     remember({
         number: dialNumber.value,
         name: recentMatch.value?.name ?? '',
         direction: 'outbound',
     });
     // Outside numbers leave as 00 + international (the team's outbound route).
-    makeCall(
-        dialTarget(dialNumber.value, teamExtensions.value, {
-            countryCode: page.props.dialing?.countryCode ?? '',
-            nationalLength: page.props.dialing?.nationalLength ?? 8,
-        }),
-    );
+    makeCall(target);
 }
 
 /*
@@ -826,7 +857,7 @@ const keypadOpen = ref(false);
 
 watch(phase, (next, previous) => {
     if (next !== previous) {
-        minimized.value = false;
+        minimized.value = next === 'talking';
         keypadOpen.value = false;
     }
 });
@@ -1226,6 +1257,12 @@ function saveWrapUp(): void {
                             </button>
                         </div>
 
+                        <div v-if="phoneQuota" class="rounded-lg border px-3 py-2 text-xs" :class="phoneQuotaExhausted ? 'border-destructive/30 bg-destructive/5 text-destructive' : 'bg-muted/40 text-muted-foreground'">
+                            <span class="font-medium">{{ t('Quota sortant mensuel') }}:</span>
+                            <span class="ml-1">{{ t('reste') }} {{ phoneQuotaLabel }}</span>
+                            <span class="opacity-70"> / {{ phoneQuota.limit_minutes }} min</span>
+                        </div>
+
                         <!-- Recent calls, in the screen-pop box style -->
                         <div class="rounded-lg bg-muted px-3 py-2.5 text-xs">
                             <div
@@ -1474,7 +1511,7 @@ function saveWrapUp(): void {
                         <button
                             type="button"
                             class="flex h-10 w-full items-center justify-center gap-1.5 rounded-full bg-positive text-sm font-bold text-white transition-colors hover:bg-positive-strong disabled:opacity-40"
-                            :disabled="!callState.registered || !dialNumber"
+                            :disabled="!callState.registered || !dialNumber || dialBlockedByQuota"
                             @click="dial"
                         >
                             <Phone class="size-4" /> {{ t('Appeler') }}
@@ -1891,35 +1928,62 @@ function saveWrapUp(): void {
 
             <!-- Minimised call -->
             <Transition name="toast">
-                <button
+                <div
                     v-if="showActiveBar"
-                    type="button"
-                    class="pointer-events-auto flex w-full max-w-sm items-center gap-3 rounded-2xl border bg-popover p-3 text-left text-foreground shadow-[var(--dialog-shadow)] hover:bg-accent/40"
-                    :title="t('Afficher le softphone')"
-                    @click="minimized = false"
+                    class="pointer-events-auto flex w-full max-w-sm items-center gap-2 rounded-2xl border bg-popover p-2.5 text-foreground shadow-[var(--dialog-shadow)]"
                 >
-                    <span class="relative flex size-2.5 shrink-0">
-                        <span
-                            class="absolute inline-flex h-full w-full animate-ping rounded-full bg-informative opacity-60"
-                        />
-                        <span
-                            class="relative inline-flex size-2.5 rounded-full bg-informative"
-                        />
-                    </span>
-                    <span class="min-w-0 flex-1">
-                        <span
-                            class="block truncate text-sm font-semibold text-heading"
-                            >{{ callerName }}</span
-                        >
-                        <span class="block text-xs text-muted-foreground">
-                            {{ status.label }}
-                        </span>
-                    </span>
-                    <span
-                        class="font-mono text-sm font-bold text-primary tabular-nums"
-                        >{{ activeElapsed }}</span
+                    <button
+                        type="button"
+                        class="flex min-w-0 flex-1 items-center gap-3 rounded-xl px-1 py-1 text-left hover:bg-accent/40"
+                        :title="t('Afficher le softphone')"
+                        @click="minimized = false"
                     >
-                </button>
+                        <span class="relative flex size-2.5 shrink-0">
+                            <span
+                                class="absolute inline-flex h-full w-full animate-ping rounded-full"
+                                :class="callState.onHold ? 'bg-notice opacity-60' : 'bg-informative opacity-60'"
+                            />
+                            <span
+                                class="relative inline-flex size-2.5 rounded-full"
+                                :class="callState.onHold ? 'bg-notice' : 'bg-informative'"
+                            />
+                        </span>
+                        <span class="min-w-0 flex-1">
+                            <span class="block truncate text-sm font-semibold text-heading">{{ callerName }}</span>
+                            <span class="block truncate text-xs text-muted-foreground tabular-nums">{{ status.label }} · {{ activeElapsed }}</span>
+                        </span>
+                    </button>
+                    <div class="flex shrink-0 items-center gap-1">
+                        <button
+                            type="button"
+                            class="inline-flex size-9 items-center justify-center rounded-full border bg-background text-muted-foreground hover:bg-muted hover:text-foreground"
+                            :class="callState.muted ? 'border-primary/40 text-primary' : ''"
+                            :title="callState.muted ? t('Réactiver le micro') : t('Couper le micro')"
+                            @click="toggleMute()"
+                        >
+                            <MicOff v-if="callState.muted" class="size-4" />
+                            <Mic v-else class="size-4" />
+                        </button>
+                        <button
+                            type="button"
+                            class="inline-flex size-9 items-center justify-center rounded-full border bg-background text-muted-foreground hover:bg-muted hover:text-foreground"
+                            :class="callState.onHold ? 'border-primary/40 text-primary' : ''"
+                            :title="callState.onHold ? t('Reprendre') : t('Mettre en attente')"
+                            @click="toggleHold()"
+                        >
+                            <Play v-if="callState.onHold" class="size-4" />
+                            <Pause v-else class="size-4" />
+                        </button>
+                        <button
+                            type="button"
+                            class="inline-flex size-9 items-center justify-center rounded-full bg-destructive text-white hover:bg-destructive/90"
+                            :title="t('Raccrocher')"
+                            @click="hangup()"
+                        >
+                            <PhoneOff class="size-4" />
+                        </button>
+                    </div>
+                </div>
             </Transition>
 
             <!-- Launcher -->

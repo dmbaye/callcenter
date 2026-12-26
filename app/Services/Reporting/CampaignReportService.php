@@ -19,8 +19,10 @@ class CampaignReportService
      * @param  array<string,mixed>  $filters
      * @return array{summary:array<string,mixed>,byCampaign:list<array<string,mixed>>,results:list<array<string,mixed>>}
      */
-    public function overview(Team $team, array $filters): array
-    {
+    public function overview(
+        Team $team,
+        array $filters,
+    ): array {
         [$from, $to] = $this->range($filters);
         $campaignId = isset($filters['campaign']) && $filters['campaign'] !== 'all' ? (int) $filters['campaign'] : null;
 
@@ -64,12 +66,25 @@ class CampaignReportService
      * @param  Collection<int,DispositionOutcome|string>  $dispositionOutcomes
      * @return array<string,mixed>
      */
-    private function campaignMetrics(Campaign $campaign, Collection $attempts, $dispositionOutcomes): array
-    {
+    private function campaignMetrics(
+        Campaign $campaign,
+        Collection $attempts,
+        $dispositionOutcomes,
+    ): array {
         $totalAttempts = $attempts->count();
-        $uniqueContacts = $attempts->pluck('campaign_contact_id')->filter()->unique()->count();
-        $reached = $attempts->where('result', AttemptResult::Connected)->count();
-        $uniqueReached = $attempts->where('result', AttemptResult::Connected)->pluck('campaign_contact_id')->filter()->unique()->count();
+        $uniqueContacts = $attempts
+            ->pluck('campaign_contact_id')
+            ->filter()
+            ->unique()
+            ->count();
+        $reached = $attempts
+            ->where('result', AttemptResult::Connected)
+            ->count();
+        $uniqueReached = $attempts
+            ->where('result', AttemptResult::Connected)->pluck('campaign_contact_id')
+            ->filter()
+            ->unique()
+            ->count();
         $callbacks = $attempts->filter(function ($a) use ($dispositionOutcomes) {
             $outcome = $dispositionOutcomes[$a->disposition_id] ?? null;
             $value = $outcome instanceof DispositionOutcome ? $outcome->value : $outcome;
@@ -99,11 +114,17 @@ class CampaignReportService
             'unique_contacts_attempted' => $uniqueContacts,
             'reached' => $reached,
             'unique_reached' => $uniqueReached,
-            'contact_rate' => $uniqueContacts > 0 ? round(($uniqueReached / $uniqueContacts) * 100, 2) : null,
-            'answer_rate' => $totalAttempts > 0 ? round(($reached / $totalAttempts) * 100, 2) : null,
+            'contact_rate' => $uniqueContacts > 0
+                ? round(($uniqueReached / $uniqueContacts) * 100, 2)
+                : null,
+            'answer_rate' => $totalAttempts > 0
+                ? round(($reached / $totalAttempts) * 100, 2)
+                : null,
             'callbacks' => $callbacks,
             'conversions' => $conversions,
-            'completion_rate' => $contactsTotal > 0 ? round(($contactsDone / $contactsTotal) * 100, 2) : null,
+            'completion_rate' => $contactsTotal > 0
+                ? round(($contactsDone / $contactsTotal) * 100, 2)
+                : null,
         ];
     }
 
@@ -112,11 +133,22 @@ class CampaignReportService
      * @param  Collection<int,CampaignAttempt>  $attempts
      * @return array<string,mixed>
      */
-    private function summary(array $byCampaign, Collection $attempts): array
-    {
+    private function summary(
+        array $byCampaign,
+        Collection $attempts,
+    ): array {
         $totalAttempts = (int) array_sum(array_column($byCampaign, 'attempts'));
-        $uniqueContacts = $attempts->pluck('campaign_contact_id')->filter()->unique()->count();
-        $uniqueReached = $attempts->where('result', AttemptResult::Connected)->pluck('campaign_contact_id')->filter()->unique()->count();
+        $uniqueContacts = $attempts
+            ->pluck('campaign_contact_id')
+            ->filter()
+            ->unique()
+            ->count();
+        $uniqueReached = $attempts
+            ->where('result', AttemptResult::Connected)
+            ->pluck('campaign_contact_id')
+            ->filter()
+            ->unique()
+            ->count();
 
         return [
             'campaigns' => count($byCampaign),
@@ -124,7 +156,9 @@ class CampaignReportService
             'unique_contacts' => $uniqueContacts,
             'reached' => (int) array_sum(array_column($byCampaign, 'reached')),
             'unique_reached' => $uniqueReached,
-            'contact_rate' => $uniqueContacts > 0 ? round(($uniqueReached / $uniqueContacts) * 100, 2) : null,
+            'contact_rate' => $uniqueContacts > 0
+                ? round(($uniqueReached / $uniqueContacts) * 100, 2)
+                : null,
             'callbacks' => (int) array_sum(array_column($byCampaign, 'callbacks')),
             'conversions' => (int) array_sum(array_column($byCampaign, 'conversions')),
         ];
@@ -153,10 +187,17 @@ class CampaignReportService
      */
     private function range(array $filters): array
     {
-        $to = ! empty($filters['to']) ? Carbon::parse((string) $filters['to'])->endOfDay() : now();
-        $from = ! empty($filters['from']) ? Carbon::parse((string) $filters['from'])->startOfDay() : $to->copy()->subDays(6)->startOfDay();
+        $to = ! empty($filters['to'])
+            ? Carbon::parse((string) $filters['to'])->endOfDay()
+            : now();
+        $from = ! empty($filters['from'])
+            ? Carbon::parse((string) $filters['from'])->startOfDay()
+            : $to->copy()->subDays(6)->startOfDay();
         if ($from->gt($to)) {
-            [$from, $to] = [$to->copy()->startOfDay(), $from->copy()->endOfDay()];
+            [$from, $to] = [
+                $to->copy()->startOfDay(),
+                $from->copy()->endOfDay(),
+            ];
         }
 
         return [$from, $to];

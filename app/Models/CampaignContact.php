@@ -8,6 +8,7 @@ use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Support\Carbon;
 
 /**
@@ -58,6 +59,11 @@ class CampaignContact extends Model
     public function attemptsLog(): HasMany
     {
         return $this->hasMany(CampaignAttempt::class)->latest('id');
+    }
+
+    public function latestAttempt(): HasOne
+    {
+        return $this->hasOne(CampaignAttempt::class)->latestOfMany();
     }
 
     public function fullName(): string

@@ -40,7 +40,7 @@ return [
         'app_secret' => env('META_APP_SECRET'),
         'webhook_verify_token' => env('META_WEBHOOK_VERIFY_TOKEN'),
         'graph_version' => env('META_GRAPH_VERSION', 'v23.0'),
-        'oauth_scopes' => env('META_OAUTH_SCOPES', 'pages_show_list,pages_messaging,pages_manage_metadata,business_management'),
+        'oauth_scopes' => env('META_OAUTH_SCOPES', 'pages_show_list,pages_messaging,pages_manage_metadata,pages_read_engagement,pages_manage_posts,business_management'),
     ],
 
     'whatsapp' => [

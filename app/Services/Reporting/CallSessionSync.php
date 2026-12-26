@@ -20,8 +20,10 @@ class CallSessionSync
     /**
      * @return array{teams:int,sessions:int}
      */
-    public function syncAll(CarbonInterface $from, CarbonInterface $to): array
-    {
+    public function syncAll(
+        CarbonInterface $from,
+        CarbonInterface $to,
+    ): array {
         $sessions = 0;
         $teams = 0;
 
@@ -35,8 +37,11 @@ class CallSessionSync
         return ['teams' => $teams, 'sessions' => $sessions];
     }
 
-    public function syncTeam(Team $team, CarbonInterface $from, CarbonInterface $to): int
-    {
+    public function syncTeam(
+        Team $team,
+        CarbonInterface $from,
+        CarbonInterface $to,
+    ): int {
         $legs = $this->callStats->legs($team, $from, $to);
         $agentIds = $this->agentUserIdsByExtension($team);
         $count = 0;

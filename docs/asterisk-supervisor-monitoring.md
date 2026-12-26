@@ -40,7 +40,7 @@ Add this context to the dialplan included by Asterisk:
 
 ```asterisk
 [supervisor-monitor]
-exten => spy,1,NoOp(Callcenter supervisor monitoring: target=${SPY_TARGET} whisper=${SPY_WHISPER})
+exten => spy,1,NoOp(BaroHub supervisor monitoring: target=${SPY_TARGET} whisper=${SPY_WHISPER})
  same => n,Answer()
  same => n,Set(SPY_OPTIONS=q${IF($["${SPY_WHISPER}" = "1"]?w:)})
  same => n,ChanSpy(PJSIP/${SPY_TARGET},${SPY_OPTIONS})

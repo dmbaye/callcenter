@@ -57,6 +57,7 @@ class ProvisionAsteriskTeam extends Command
         $this->newLine();
         $this->line('Make sure Asterisk knows this context (php artisan asterisk:contexts-config):');
         $this->line($dialplan->configStanza($team));
+        $this->line($dialplan->internalOnlyConfigStanza($team));
 
         return self::SUCCESS;
     }

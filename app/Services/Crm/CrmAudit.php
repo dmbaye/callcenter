@@ -9,8 +9,14 @@ class CrmAudit
     /**
      * @param  array<string, mixed>  $meta
      */
-    public static function log(int $teamId, ?int $userId, string $action, string $entityType, ?int $entityId = null, array $meta = []): void
-    {
+    public static function log(
+        int $teamId,
+        ?int $userId,
+        string $action,
+        string $entityType,
+        ?int $entityId = null,
+        array $meta = [],
+    ): void {
         CrmAuditLog::query()->create([
             'team_id' => $teamId,
             'user_id' => $userId,

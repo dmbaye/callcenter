@@ -13,7 +13,9 @@ use Illuminate\Support\Facades\DB;
 
 class QaScorecardService
 {
-    public function __construct(private QaScoringService $scoring) {}
+    public function __construct(
+        private QaScoringService $scoring,
+    ) {}
 
     public function list(Team $team): Collection
     {
@@ -27,8 +29,10 @@ class QaScorecardService
             ->map(fn (QaScorecard $scorecard) => $this->payload($scorecard));
     }
 
-    public function create(Team $team, array $data): QaScorecard
-    {
+    public function create(
+        Team $team,
+        array $data,
+    ): QaScorecard {
         return DB::transaction(function () use ($data, $team): QaScorecard {
             $scorecard = QaScorecard::query()->create([
                 'team_id' => $team->id,
@@ -41,14 +45,18 @@ class QaScorecardService
             ]);
 
             $this->syncTopics($scorecard, $data['topics']);
-            $this->scoring->assertScorecardWeightsValid($scorecard->fresh('topics.criteria'));
+            $this->scoring->assertScorecardWeightsValid(
+                $scorecard->fresh('topics.criteria')
+            );
 
             return $scorecard;
         });
     }
 
-    public function update(QaScorecard $scorecard, array $data): QaScorecard
-    {
+    public function update(
+        QaScorecard $scorecard,
+        array $data,
+    ): QaScorecard {
         return DB::transaction(function () use ($scorecard, $data): QaScorecard {
             $hasSubmitted = $scorecard->evaluations()->whereNot('status', 'draft')->exists();
 
@@ -84,7 +92,9 @@ class QaScorecardService
             });
 
             $this->syncTopics($scorecard, $data['topics']);
-            $this->scoring->assertScorecardWeightsValid($scorecard->fresh('topics.criteria'));
+            $this->scoring->assertScorecardWeightsValid(
+                $scorecard->fresh('topics.criteria')
+            );
 
             return $scorecard;
         });
@@ -119,8 +129,10 @@ class QaScorecardService
         });
     }
 
-    public function assertTeam(Team $team, QaScorecard $scorecard): void
-    {
+    public function assertTeam(
+        Team $team,
+        QaScorecard $scorecard,
+    ): void {
         abort_unless($scorecard->team_id === $team->id, 404);
     }
 
@@ -163,8 +175,10 @@ class QaScorecardService
     /**
      * @param  array<int, array<string, mixed>>  $topics
      */
-    private function syncTopics(QaScorecard $scorecard, array $topics): void
-    {
+    private function syncTopics(
+        QaScorecard $scorecard,
+        array $topics,
+    ): void {
         foreach (array_values($topics) as $topicIndex => $topicData) {
             $topic = QaTopic::query()->create([
                 'team_id' => $scorecard->team_id,

@@ -18,8 +18,11 @@ class CrmRecordService
     /**
      * @param  array<string, mixed>  $values
      */
-    public function create(CrmObject $object, array $values, ?int $userId = null): CrmRecord
-    {
+    public function create(
+        CrmObject $object,
+        array $values,
+        ?int $userId = null,
+    ): CrmRecord {
         return DB::transaction(function () use ($object, $values, $userId): CrmRecord {
             $fields = $object->fields()->where('is_active', true)->get();
             $prepared = $this->prepareValues($object, $fields->all(), $values);
@@ -45,8 +48,10 @@ class CrmRecordService
     /**
      * @param  array<string, mixed>  $values
      */
-    public function update(CrmRecord $record, array $values): CrmRecord
-    {
+    public function update(
+        CrmRecord $record,
+        array $values,
+    ): CrmRecord {
         return DB::transaction(function () use ($record, $values): CrmRecord {
             $object = $record->object()->firstOrFail();
             $fields = $object->fields()->where('is_active', true)->get();
@@ -70,8 +75,12 @@ class CrmRecordService
      * @param  array<string, mixed>  $values
      * @return array<int, mixed>
      */
-    public function prepareValues(CrmObject $object, array $fields, array $values, ?CrmRecord $record = null): array
-    {
+    public function prepareValues(
+        CrmObject $object,
+        array $fields,
+        array $values,
+        ?CrmRecord $record = null,
+    ): array {
         $prepared = [];
         $errors = [];
 
@@ -158,8 +167,11 @@ class CrmRecordService
      * @param  list<CrmField>  $fields
      * @param  array<int, mixed>  $prepared
      */
-    private function syncValues(CrmRecord $record, array $fields, array $prepared): void
-    {
+    private function syncValues(
+        CrmRecord $record,
+        array $fields,
+        array $prepared,
+    ): void {
         foreach ($fields as $field) {
             $value = $prepared[$field->id] ?? null;
             $payload = [
@@ -202,15 +214,19 @@ class CrmRecordService
         };
     }
 
-    public function normalizeValue(CrmField $field, mixed $value): mixed
-    {
+    public function normalizeValue(
+        CrmField $field,
+        mixed $value,
+    ): mixed {
         if ($value === '' || $value === null) {
             return null;
         }
 
         return match ($field->type) {
             CrmField::TYPE_NUMBER => is_numeric($value) ? (int) $value : $value,
-            CrmField::TYPE_DECIMAL, CrmField::TYPE_CURRENCY => is_numeric($value) ? (float) $value : $value,
+            CrmField::TYPE_DECIMAL, CrmField::TYPE_CURRENCY => is_numeric($value)
+                ? (float) $value
+                : $value,
             CrmField::TYPE_CHECKBOX, CrmField::TYPE_BOOLEAN => filter_var($value, FILTER_VALIDATE_BOOLEAN, FILTER_NULL_ON_FAILURE) ?? false,
             CrmField::TYPE_PHONE => $this->normalizePhone((string) $value),
             CrmField::TYPE_EMAIL => mb_strtolower(trim((string) $value)),
@@ -220,8 +236,14 @@ class CrmRecordService
         };
     }
 
-    private function runAutomations(int $teamId, int $objectId, string $trigger, int $recordId, ?int $userId, array $context = []): void
-    {
+    private function runAutomations(
+        int $teamId,
+        int $objectId,
+        string $trigger,
+        int $recordId,
+        ?int $userId,
+        array $context = [],
+    ): void {
         $automations = CrmAutomation::query()
             ->where('team_id', $teamId)
             ->where('is_active', true)
@@ -267,8 +289,13 @@ class CrmRecordService
         }
     }
 
-    public function runCallOutcomeAutomations(int $teamId, int $objectId, int $recordId, ?int $userId, string $outcome): void
-    {
+    public function runCallOutcomeAutomations(
+        int $teamId,
+        int $objectId,
+        int $recordId,
+        ?int $userId,
+        string $outcome,
+    ): void {
         $this->runAutomations($teamId, $objectId, 'call_outcome', $recordId, $userId, ['outcome' => $outcome]);
     }
 
@@ -302,9 +329,17 @@ class CrmRecordService
      * @param  list<CrmField>  $fields
      * @param  array<int, mixed>  $prepared
      */
-    private function displayName(array $fields, array $prepared): ?string
-    {
-        $name = $this->firstBySlugs($fields, $prepared, ['name', 'full_name', 'nom', 'nom_complet', 'company_name']);
+    private function displayName(
+        array $fields,
+        array $prepared,
+    ): ?string {
+        $name = $this->firstBySlugs($fields, $prepared, [
+            'name',
+            'full_name',
+            'nom',
+            'nom_complet',
+            'company_name',
+        ]);
         if ($name !== null) {
             return $name;
         }
@@ -324,8 +359,11 @@ class CrmRecordService
      * @param  array<int, mixed>  $prepared
      * @param  list<string>  $slugs
      */
-    private function firstBySlugs(array $fields, array $prepared, array $slugs): ?string
-    {
+    private function firstBySlugs(
+        array $fields,
+        array $prepared,
+        array $slugs,
+    ): ?string {
         foreach ($fields as $field) {
             if (! in_array($field->slug, $slugs, true)) {
                 continue;

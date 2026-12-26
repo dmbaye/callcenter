@@ -20,30 +20,42 @@ class QueueEventSync
     /**
      * @return array{teams:int,events:int}
      */
-    public function syncAll(CarbonInterface $from, CarbonInterface $to): array
-    {
+    public function syncAll(
+        CarbonInterface $from,
+        CarbonInterface $to,
+    ): array {
         $events = 0;
         $teams = 0;
 
-        Team::query()->whereNotNull('asterisk_key')->chunkById(100, function ($chunk) use ($from, $to, &$events, &$teams): void {
-            foreach ($chunk as $team) {
-                $events += $this->syncTeam($team, $from, $to);
-                $teams++;
-            }
-        });
+        Team::query()
+            ->whereNotNull('asterisk_key')
+            ->chunkById(100, function ($chunk) use ($from, $to, &$events, &$teams): void {
+                foreach ($chunk as $team) {
+                    $events += $this->syncTeam($team, $from, $to);
+                    $teams++;
+                }
+            });
 
         return ['teams' => $teams, 'events' => $events];
     }
 
-    public function syncTeam(Team $team, CarbonInterface $from, CarbonInterface $to): int
-    {
-        $queueNames = $team->callQueues()->pluck('asterisk_name')->filter()->values()->all();
+    public function syncTeam(
+        Team $team,
+        CarbonInterface $from,
+        CarbonInterface $to,
+    ): int {
+        $queueNames = $team->callQueues()
+            ->pluck('asterisk_name')
+            ->filter()
+            ->values()
+            ->all();
         if ($queueNames === []) {
             return 0;
         }
 
         try {
-            $rows = $this->members->connection()->table('queue_log')
+            $rows = $this->members->connection()
+                ->table('queue_log')
                 ->whereIn('queuename', $queueNames)
                 ->whereBetween('time', [$from, $to])
                 ->orderBy('time')
@@ -110,8 +122,10 @@ class QueueEventSync
         return $count;
     }
 
-    private function extensionFromAgent(string $agent, string $teamKey): ?string
-    {
+    private function extensionFromAgent(
+        string $agent,
+        string $teamKey,
+    ): ?string {
         if ($agent === '') {
             return null;
         }

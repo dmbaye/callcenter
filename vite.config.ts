@@ -13,7 +13,7 @@ export default defineConfig({
             refresh: true,
             fonts: [
                 // The project's only typeface (app, marketing, numbers).
-                bunny('Figtree', {
+                bunny('Outfit', {
                     weights: [400, 500, 600, 700],
                 }),
             ],

@@ -27,7 +27,7 @@ const documents = [
 </script>
 
 <template>
-    <Head :title="`${title} — Callcenter`" />
+    <Head :title="`${title} — BaroHub`" />
 
     <section class="px-4 pt-14 pb-10 sm:px-6 md:pt-20">
         <div class="mx-auto max-w-5xl">

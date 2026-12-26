@@ -1,5 +1,5 @@
 [Unit]
-Description=LiveKit SFU (Callcenter video meetings)
+Description=LiveKit SFU (BaroHub video meetings)
 After=network-online.target
 Wants=network-online.target
 

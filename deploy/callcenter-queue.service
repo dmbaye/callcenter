@@ -1,5 +1,5 @@
 [Unit]
-Description=Callcenter queue worker
+Description=BaroHub queue worker
 After=network-online.target
 
 [Service]

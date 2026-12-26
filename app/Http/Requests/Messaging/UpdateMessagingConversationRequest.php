@@ -22,6 +22,8 @@ class UpdateMessagingConversationRequest extends FormRequest
             'status' => ['sometimes', Rule::enum(MessagingConversationStatus::class)],
             'assigned_to_user_id' => ['sometimes', 'nullable', 'integer', 'exists:users,id'],
             'crm_record_id' => ['sometimes', 'nullable', 'integer', 'exists:crm_records,id'],
+            'outcome' => ['sometimes', 'nullable', 'string', 'max:60', 'required_if:status,closed'],
+            'outcome_note' => ['sometimes', 'nullable', 'string', 'max:2000'],
         ];
     }
 }

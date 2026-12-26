@@ -17,6 +17,7 @@ class NewMessagingMessageNotification extends Notification implements ShouldQueu
         public int $conversationId,
         public string $conversationUrl,
         public string $senderName,
+        public string $channelName,
         public string $preview,
     ) {}
 
@@ -61,8 +62,9 @@ class NewMessagingMessageNotification extends Notification implements ShouldQueu
             'conversation_id' => $this->conversationId,
             'url' => $this->conversationUrl,
             'sender_name' => $this->senderName,
-            'title' => __('New message'),
-            'message' => __('New message from :name: :preview', ['name' => $this->senderName, 'preview' => $this->preview]),
+            'channel_name' => $this->channelName,
+            'title' => __('New :channel message', ['channel' => $this->channelName]),
+            'message' => __('New :channel message from :name: :preview', ['channel' => $this->channelName, 'name' => $this->senderName, 'preview' => $this->preview]),
         ];
     }
 }

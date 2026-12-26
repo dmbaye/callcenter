@@ -44,8 +44,11 @@ class AsteriskQueueMembers
      *
      * @param  array{paused: bool, reason: string}|null  $pause
      */
-    public function join(User $user, ?Team $team = null, ?array $pause = null): void
-    {
+    public function join(
+        User $user,
+        ?Team $team = null,
+        ?array $pause = null,
+    ): void {
         $team ??= $user->currentTeam;
         $interface = $team ? $this->interfaceFor($user, $team) : null;
 
@@ -110,11 +113,17 @@ class AsteriskQueueMembers
      *
      * @param  array<int, int>  $penalties
      */
-    public function syncQueueAgents(CallQueue $queue, array $penalties): void
-    {
-        $before = $queue->members()->pluck('queue_memberships.penalty', 'users.id')->map(fn ($p) => (int) $p)->all();
+    public function syncQueueAgents(
+        CallQueue $queue,
+        array $penalties,
+    ): void {
+        $before = $queue->members()
+            ->pluck('queue_memberships.penalty', 'users.id')
+            ->map(fn ($p) => (int) $p)
+            ->all();
 
-        $queue->members()->sync(collect($penalties)->map(fn ($penalty) => ['penalty' => max(0, (int) $penalty)])->all());
+        $queue->members()
+            ->sync(collect($penalties)->map(fn ($penalty) => ['penalty' => max(0, (int) $penalty)])->all());
 
         $changed = collect(array_keys($before + $penalties))
             ->filter(fn (int $id) => ($before[$id] ?? null) !== (isset($penalties[$id]) ? max(0, (int) $penalties[$id]) : null))
@@ -144,12 +153,17 @@ class AsteriskQueueMembers
             return;
         }
 
-        $queueNames = $team->callQueues()->pluck('asterisk_name')->filter()->values()->all();
+        $queueNames = $team->callQueues()
+            ->pluck('asterisk_name')
+            ->filter()
+            ->values()
+            ->all();
         $this->leaveInterface($interface);
 
         foreach ($queueNames as $queueName) {
             try {
-                app(AsteriskAmi::class)->removeQueueMember($queueName, $interface);
+                app(AsteriskAmi::class)
+                    ->removeQueueMember($queueName, $interface);
             } catch (\Throwable $exception) {
                 report($exception);
             }
@@ -161,11 +175,18 @@ class AsteriskQueueMembers
     /** Remove an endpoint from every queue (endpoints are tenant-scoped, so this never crosses teams). */
     public function leaveInterface(string $interface): void
     {
-        $this->connection()->table('queue_members')->where('interface', $interface)->delete();
+        $this->connection()
+            ->table('queue_members')
+            ->where('interface', $interface)
+            ->delete();
     }
 
-    public function setPaused(User $user, bool $paused, ?Team $team = null, string $reason = 'Pause'): void
-    {
+    public function setPaused(
+        User $user,
+        bool $paused,
+        ?Team $team = null,
+        string $reason = 'Pause',
+    ): void {
         $team ??= $user->currentTeam;
         $interface = $team ? $this->interfaceFor($user, $team) : null;
 
@@ -186,7 +207,9 @@ class AsteriskQueueMembers
     {
         $team ??= $user->currentTeam;
 
-        return $team ? ($this->statusesFor([$user], $team)[$user->id] ?? self::OFFLINE) : self::OFFLINE;
+        return $team
+            ? ($this->statusesFor([$user], $team)[$user->id] ?? self::OFFLINE)
+            : self::OFFLINE;
     }
 
     /**
@@ -203,8 +226,16 @@ class AsteriskQueueMembers
             'queues' => $user->asteriskQueueNames($team),
         ]]);
 
-        $interfaces = $targets->pluck('interface')->filter()->unique()->values()->all();
-        $queueNames = $targets->flatMap(fn (array $target) => $target['queues'])->unique()->values()->all();
+        $interfaces = $targets->pluck('interface')
+            ->filter()
+            ->unique()
+            ->values()
+            ->all();
+        $queueNames = $targets
+            ->flatMap(fn (array $target) => $target['queues'])
+            ->unique()
+            ->values()
+            ->all();
 
         $byInterface = $interfaces === [] || $queueNames === []
             ? collect()
@@ -215,8 +246,10 @@ class AsteriskQueueMembers
                 ->groupBy('interface');
 
         return $targets->map(function (array $target) use ($byInterface): string {
-            $rows = $target['interface'] === null ? collect() : $byInterface->get($target['interface'], collect())
-                ->filter(fn ($row) => in_array($row->queue_name, $target['queues'], true));
+            $rows = $target['interface'] === null
+                ? collect()
+                : $byInterface->get($target['interface'], collect())
+                    ->filter(fn ($row) => in_array($row->queue_name, $target['queues'], true));
 
             return match (true) {
                 $rows->isEmpty() => self::OFFLINE,

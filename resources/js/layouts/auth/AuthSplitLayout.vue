@@ -51,7 +51,7 @@ const agents = [
                 </span>
                 <span
                     class="font-display text-xl font-semibold tracking-tight"
-                    >{{ t('Callcenter') }}</span
+                    >{{ t('BaroHub') }}</span
                 >
             </Link>
 
@@ -109,7 +109,7 @@ const agents = [
             </div>
 
             <p class="text-xs text-muted-foreground">
-                {{ t('© :p0 Callcenter', { p0: new Date().getFullYear() }) }}
+                {{ t('© :p0 BaroHub', { p0: new Date().getFullYear() }) }}
             </p>
         </aside>
 
@@ -124,7 +124,7 @@ const agents = [
                     </span>
                     <span
                         class="font-display text-lg font-semibold tracking-tight"
-                        >{{ t('Callcenter') }}</span
+                        >{{ t('BaroHub') }}</span
                     >
                 </Link>
                 <Button

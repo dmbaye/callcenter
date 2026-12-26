@@ -1,5 +1,5 @@
 [Unit]
-Description=Callcenter outbound campaign dialer (pacing)
+Description=BaroHub outbound campaign dialer (pacing)
 After=network-online.target callcenter-asterisk-ami.service
 Wants=network-online.target callcenter-asterisk-ami.service
 

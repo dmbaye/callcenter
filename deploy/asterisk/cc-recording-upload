@@ -1,5 +1,5 @@
 #!/bin/sh
-# Uploads a finished call recording to the Callcenter app, then deletes it.
+# Uploads a finished call recording to the BaroHub app, then deletes it.
 #
 # Run by MixMonitor when a recorded call ends (see the cc-record context):
 #   cc-recording-upload /var/spool/asterisk/monitor/callcenter/<account>__<uniqueid>__<linkedid>.wav

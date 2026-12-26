@@ -14,25 +14,31 @@ use App\Models\Team;
 use App\Models\User;
 use App\Services\QaScoringService;
 use Illuminate\Http\Request;
+use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
 class QaEvaluationService
 {
-    public function __construct(private QaScoringService $scoring) {}
+    public function __construct(
+        private QaScoringService $scoring,
+    ) {}
 
     /**
      * @return array{filters: array<string, mixed>, queue: Collection<int, array<string, mixed>>, evaluations: Collection<int, array<string, mixed>>, agents: Collection<int, User>, scorecards: Collection<int, QaScorecard>, canViewAll: bool}
      */
-    public function indexData(Request $request, Team $team): array
-    {
+    public function indexData(
+        Request $request,
+        Team $team,
+    ): array {
         $user = $request->user();
         $canViewAll = $user->hasTeamPermission($team, TeamPermission::ViewAllQaEvaluations);
 
         $filters = [
             'agent_id' => $request->integer('agent_id') ?: null,
             'status' => $request->string('status')->toString() ?: null,
+            'direction' => $request->string('direction')->toString() ?: null,
             'date_from' => $request->string('date_from')->toString() ?: null,
             'date_to' => $request->string('date_to')->toString() ?: null,
             'min_duration' => $request->integer('min_duration') ?: null,
@@ -61,8 +67,9 @@ class QaEvaluationService
         $evaluationByRecording = $evaluations->filter(fn ($e) => $e->call_recording_id !== null)->unique('call_recording_id')->keyBy('call_recording_id');
         $agentsByExtension = $this->agentsByExtension($team);
         $recordingAgents = $this->recordingAgents($team, $recordings, $agentsByExtension);
+        $recordingDirections = $this->recordingDirections($team, $recordings);
 
-        $queue = $recordings->map(function (CallRecording $recording) use ($evaluationByRecording, $recordingAgents) {
+        $queue = $recordings->map(function (CallRecording $recording) use ($evaluationByRecording, $recordingAgents, $recordingDirections) {
             $evaluation = $evaluationByRecording->get($recording->id);
 
             return [
@@ -71,6 +78,7 @@ class QaEvaluationService
                 'linkedid' => $recording->linkedid,
                 'duration' => $recording->duration,
                 'size' => $recording->size,
+                'direction' => $recordingDirections[$recording->id] ?? null,
                 'created_at' => $recording->created_at?->toIso8601String(),
                 'agent' => $recordingAgents[$recording->id] ?? null,
                 'evaluation' => $evaluation ? $this->summary($evaluation) : null,
@@ -83,6 +91,10 @@ class QaEvaluationService
                 }
             }
 
+            if ($filters['direction'] && ($row['direction'] ?? null) !== $filters['direction']) {
+                return false;
+            }
+
             if ($filters['ungraded']) {
                 return $row['evaluation'] === null;
             }
@@ -90,9 +102,20 @@ class QaEvaluationService
             return true;
         })->values();
 
+        $perPage = in_array((int) $request->integer('per_page', 10), [10, 15, 25, 50], true) ? (int) $request->integer('per_page', 10) : 10;
+        $page = max(1, (int) $request->integer('page', 1));
+        $queuePaginator = new LengthAwarePaginator(
+            $queue->forPage($page, $perPage)->values(),
+            $queue->count(),
+            $perPage,
+            $page,
+            ['path' => $request->url(), 'query' => $request->query()],
+        );
+
         return [
             'filters' => $filters,
-            'queue' => $queue,
+            'queue' => $queuePaginator,
+            'queueAll' => $queue,
             'evaluations' => $evaluations->map(fn (QaEvaluation $evaluation) => $this->summary($evaluation))->values(),
             'agents' => User::query()->whereHas('teams', fn ($q) => $q->where('teams.id', $team->id))->orderBy('name')->get(['id', 'name']),
             'scorecards' => QaScorecard::query()->where('team_id', $team->id)->where('is_active', true)->orderBy('name')->get(['id', 'name', 'version', 'pass_threshold']),
@@ -100,11 +123,20 @@ class QaEvaluationService
         ];
     }
 
-    public function createEvaluation(Team $team, User $evaluator, array $data): QaEvaluation
-    {
-        $recording = CallRecording::query()->where('team_id', $team->id)->findOrFail($data['call_recording_id']);
-        $scorecard = QaScorecard::query()->where('team_id', $team->id)->findOrFail($data['scorecard_id']);
-        $agent = User::query()->whereHas('teams', fn ($q) => $q->where('teams.id', $team->id))->findOrFail($data['agent_id']);
+    public function createEvaluation(
+        Team $team,
+        User $evaluator,
+        array $data,
+    ): QaEvaluation {
+        $recording = CallRecording::query()
+            ->where('team_id', $team->id)
+            ->findOrFail($data['call_recording_id']);
+        $scorecard = QaScorecard::query()
+            ->where('team_id', $team->id)
+            ->findOrFail($data['scorecard_id']);
+        $agent = User::query()
+            ->whereHas('teams', fn ($q) => $q->where('teams.id', $team->id))
+            ->findOrFail($data['agent_id']);
 
         $evaluation = QaEvaluation::query()
             ->where('team_id', $team->id)
@@ -137,8 +169,10 @@ class QaEvaluationService
     /**
      * @return array<string, mixed>
      */
-    public function showPayload(QaEvaluation $evaluation, Team $team): array
-    {
+    public function showPayload(
+        QaEvaluation $evaluation,
+        Team $team,
+    ): array {
         $evaluation->load(['agent:id,name', 'evaluator:id,name', 'callRecording', 'scorecard.topics.criteria', 'items']);
         $items = $evaluation->items->keyBy('criterion_id');
 
@@ -146,19 +180,26 @@ class QaEvaluationService
             'id' => $evaluation->id,
             'status' => $evaluation->status->value,
             'status_label' => $evaluation->status->label(),
-            'total_score' => $evaluation->total_score !== null ? (float) $evaluation->total_score : null,
+            'total_score' => $evaluation->total_score !== null
+                ? (float) $evaluation->total_score
+                : null,
             'passed' => $evaluation->passed,
             'auto_failed' => $evaluation->auto_failed,
             'general_notes' => $evaluation->general_notes,
             'dispute_reason' => $evaluation->dispute_reason,
             'submitted_at' => $evaluation->submitted_at?->toIso8601String(),
             'acknowledged_at' => $evaluation->acknowledged_at?->toIso8601String(),
-            'agent' => $evaluation->agent ? ['id' => $evaluation->agent->id, 'name' => $evaluation->agent->name] : null,
-            'evaluator' => $evaluation->evaluator ? ['id' => $evaluation->evaluator->id, 'name' => $evaluation->evaluator->name] : null,
+            'agent' => $evaluation->agent
+                ? ['id' => $evaluation->agent->id, 'name' => $evaluation->agent->name]
+                : null,
+            'evaluator' => $evaluation->evaluator
+                ? ['id' => $evaluation->evaluator->id, 'name' => $evaluation->evaluator->name]
+                : null,
             'call_recording' => $evaluation->callRecording ? [
                 'id' => $evaluation->callRecording->id,
                 'uniqueid' => $evaluation->callRecording->uniqueid,
                 'duration' => $evaluation->callRecording->duration,
+                'direction' => $this->recordingDirections($team, collect([$evaluation->callRecording]))[$evaluation->callRecording->id] ?? null,
                 'audio_url' => route('qa.audio.show', [$team->slug, $evaluation->id]),
             ] : null,
             'scorecard' => [
@@ -196,10 +237,14 @@ class QaEvaluationService
         ];
     }
 
-    public function updateEvaluation(QaEvaluation $evaluation, array $data): QaEvaluation
-    {
+    public function updateEvaluation(
+        QaEvaluation $evaluation,
+        array $data,
+    ): QaEvaluation {
         if ($evaluation->status !== QaEvaluationStatus::Draft) {
-            throw ValidationException::withMessages(['evaluation' => __('Only draft evaluations can be edited.')]);
+            throw ValidationException::withMessages([
+                'evaluation' => __('Only draft evaluations can be edited.'),
+            ]);
         }
 
         $submit = (bool) ($data['submit_evaluation'] ?? false);
@@ -226,8 +271,10 @@ class QaEvaluationService
         }
     }
 
-    public function dispute(QaEvaluation $evaluation, string $reason): void
-    {
+    public function dispute(
+        QaEvaluation $evaluation,
+        string $reason,
+    ): void {
         $evaluation->forceFill([
             'status' => QaEvaluationStatus::Disputed,
             'dispute_reason' => $reason,
@@ -236,8 +283,10 @@ class QaEvaluationService
         event(new EvaluationDisputed($evaluation->fresh()));
     }
 
-    public function assertTeam(Team $team, QaEvaluation $evaluation): void
-    {
+    public function assertTeam(
+        Team $team,
+        QaEvaluation $evaluation,
+    ): void {
         abort_unless($evaluation->team_id === $team->id, 404);
     }
 
@@ -251,12 +300,20 @@ class QaEvaluationService
             'call_recording_id' => $evaluation->call_recording_id,
             'status' => $evaluation->status->value,
             'status_label' => $evaluation->status->label(),
-            'total_score' => $evaluation->total_score !== null ? (float) $evaluation->total_score : null,
+            'total_score' => $evaluation->total_score !== null
+                ? (float) $evaluation->total_score
+                : null,
             'passed' => $evaluation->passed,
             'auto_failed' => $evaluation->auto_failed,
-            'agent' => $evaluation->agent ? ['id' => $evaluation->agent->id, 'name' => $evaluation->agent->name] : null,
-            'evaluator' => $evaluation->evaluator ? ['id' => $evaluation->evaluator->id, 'name' => $evaluation->evaluator->name] : null,
-            'scorecard' => $evaluation->scorecard ? ['id' => $evaluation->scorecard->id, 'name' => $evaluation->scorecard->name] : null,
+            'agent' => $evaluation->agent
+                ? ['id' => $evaluation->agent->id, 'name' => $evaluation->agent->name]
+                : null,
+            'evaluator' => $evaluation->evaluator
+                ? ['id' => $evaluation->evaluator->id, 'name' => $evaluation->evaluator->name]
+                : null,
+            'scorecard' => $evaluation->scorecard
+                ? ['id' => $evaluation->scorecard->id, 'name' => $evaluation->scorecard->name]
+                : null,
             'updated_at' => $evaluation->updated_at?->toIso8601String(),
         ];
     }
@@ -272,7 +329,10 @@ class QaEvaluationService
         foreach ($users as $user) {
             $extension = $user->phoneExtensionFor($team)?->extension;
             if ($extension) {
-                $map[(string) $extension] = ['id' => $user->id, 'name' => $user->name];
+                $map[(string) $extension] = [
+                    'id' => $user->id,
+                    'name' => $user->name,
+                ];
             }
         }
 
@@ -284,13 +344,22 @@ class QaEvaluationService
      * @param  array<string, array{id:int,name:string}>  $agentsByExtension
      * @return array<int, array{id:int,name:string}|null>
      */
-    private function recordingAgents(Team $team, Collection $recordings, array $agentsByExtension): array
+    /**
+     * @param  Collection<int, CallRecording>  $recordings
+     * @return array<int, string|null> recording id => inbound|outbound|null
+     */
+    private function recordingDirections(Team $team, Collection $recordings): array
     {
-        if ($recordings->isEmpty() || $agentsByExtension === []) {
+        if ($recordings->isEmpty()) {
             return [];
         }
 
-        $ids = $recordings->pluck('uniqueid')->merge($recordings->pluck('linkedid'))->filter()->unique()->values();
+        $ids = $recordings
+            ->pluck('uniqueid')
+            ->merge($recordings->pluck('linkedid'))
+            ->filter()
+            ->unique()
+            ->values();
         if ($ids->isEmpty()) {
             return [];
         }
@@ -302,7 +371,72 @@ class QaEvaluationService
                 ->table('cdr')
                 ->where('accountcode', $team->asterisk_key)
                 ->where(fn ($q) => $q->whereIn('uniqueid', $ids)->orWhereIn('linkedid', $ids))
-                ->get(['uniqueid', 'linkedid', 'channel', 'dstchannel']);
+                ->get(['uniqueid', 'linkedid', 'dcontext', 'dst', 'channel', 'dstchannel', 'lastapp']);
+        } catch (\Throwable) {
+            return [];
+        }
+
+        $outboundContexts = array_filter([
+            (string) config('asterisk.outbound.context', 'cc-outbound'),
+            (string) config('asterisk.campaigns.context', 'cc-campaign'),
+        ]);
+
+        $byId = [];
+        foreach ($rows as $row) {
+            foreach ([(string) $row->uniqueid, (string) $row->linkedid] as $id) {
+                if ($id !== '') {
+                    $byId[$id][] = $row;
+                }
+            }
+        }
+
+        $result = [];
+        foreach ($recordings as $recording) {
+            $candidates = array_merge($byId[(string) $recording->uniqueid] ?? [], $byId[(string) $recording->linkedid] ?? []);
+            $direction = null;
+            foreach ($candidates as $row) {
+                $context = (string) ($row->dcontext ?? '');
+                if (in_array($context, $outboundContexts, true)) {
+                    $direction = 'outbound';
+                    break;
+                }
+                if ($context !== '' && str_starts_with($context, (string) $team->asterisk_key)) {
+                    $direction = 'inbound';
+                }
+            }
+            $result[$recording->id] = $direction;
+        }
+
+        return $result;
+    }
+
+    private function recordingAgents(
+        Team $team,
+        Collection $recordings,
+        array $agentsByExtension,
+    ): array {
+        if ($recordings->isEmpty() || $agentsByExtension === []) {
+            return [];
+        }
+
+        $ids = $recordings
+            ->pluck('uniqueid')
+            ->merge($recordings->pluck('linkedid'))
+            ->filter()
+            ->unique()
+            ->values();
+        if ($ids->isEmpty()) {
+            return [];
+        }
+
+        $connection = config('asterisk.connection', 'asterisk');
+
+        try {
+            $rows = DB::connection($connection)
+                ->table('cdr')
+                ->where('accountcode', $team->asterisk_key)
+                ->where(fn ($q) => $q->whereIn('uniqueid', $ids)->orWhereIn('linkedid', $ids))
+                ->get(['uniqueid', 'linkedid', 'channel', 'dstchannel', 'dcontext', 'lastapp']);
         } catch (\Throwable) {
             return [];
         }

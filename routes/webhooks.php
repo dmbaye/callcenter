@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\Asterisk\AsteriskHoldMusicController;
 use App\Http\Controllers\Asterisk\AsteriskRecordingWebhookController;
+use App\Http\Controllers\Asterisk\AsteriskTeamAudioController;
 use App\Http\Controllers\Asterisk\AsteriskWebhookController;
 use App\Http\Controllers\Billing\CinetPayWebhookController;
 use App\Http\Controllers\Billing\PayDunyaWebhookController;
@@ -25,6 +26,13 @@ Route::get('asterisk/moh/{track}/{signature}.wav', AsteriskHoldMusicController::
     ->where('signature', '[a-f0-9]{40}')
     ->middleware('throttle:600,1')
     ->name('webhooks.asterisk.moh');
+
+// Tenant audio files played by Asterisk (signed URL).
+Route::get('asterisk/audio/{audio}/{signature}.wav', AsteriskTeamAudioController::class)
+    ->whereNumber('audio')
+    ->where('signature', '[a-f0-9]{40}')
+    ->middleware('throttle:600,1')
+    ->name('webhooks.asterisk.audio');
 
 // PayDunya IPN (data[hash] = SHA-512 of the master key; status always re-checked with PayDunya).
 Route::post('paydunya', PayDunyaWebhookController::class)->middleware('throttle:120,1')->name('webhooks.paydunya');

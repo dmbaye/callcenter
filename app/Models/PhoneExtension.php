@@ -7,7 +7,7 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
-#[Fillable(['team_id', 'user_id', 'extension', 'secret', 'label', 'is_primary'])]
+#[Fillable(['team_id', 'user_id', 'extension', 'secret', 'label', 'is_primary', 'allow_outbound', 'outbound_quota_minutes'])]
 class PhoneExtension extends Model
 {
     use HasFactory;
@@ -19,6 +19,8 @@ class PhoneExtension extends Model
         return [
             'secret' => 'encrypted',
             'is_primary' => 'boolean',
+            'allow_outbound' => 'boolean',
+            'outbound_quota_minutes' => 'integer',
         ];
     }
 

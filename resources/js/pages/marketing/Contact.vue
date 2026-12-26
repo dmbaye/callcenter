@@ -61,7 +61,7 @@ function submit(): void {
 </script>
 
 <template>
-    <Head title="Contact — Callcenter" />
+    <Head title="Contact — BaroHub" />
 
     <section class="px-4 py-14 sm:px-6 md:py-20">
         <div

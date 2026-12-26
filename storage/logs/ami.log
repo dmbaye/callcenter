@@ -1,9 +1,223 @@
-[2026-12-23 17:59:26] local.INFO: Asterisk AMI listener connected.  
-[2026-12-23 19:02:04] local.INFO: Asterisk AMI listener connected.  
-[2026-12-23 19:09:29] local.INFO: Asterisk AMI listener connected.  
-[2026-12-23 19:29:08] local.INFO: Asterisk AMI listener connected.  
-[2026-12-23 19:52:12] local.INFO: Asterisk AMI listener connected.  
-[2026-12-23 20:15:38] local.INFO: Asterisk AMI listener connected.  
-[2026-12-23 20:30:05] local.INFO: Asterisk AMI listener connected.  
-[2026-12-23 21:03:15] local.INFO: Asterisk AMI listener connected.  
-[2026-12-23 21:25:25] local.INFO: Asterisk AMI listener connected.  
+[2026-12-24 18:19:10] local.INFO: Asterisk AMI listener connected.  
+[2026-12-24 22:41:40] local.INFO: AMI snapshot refresh failed: Asterisk is shutting down  
+[2026-12-24 22:41:41] local.INFO: AMI connection failed: Connection refused; retrying.  
+[2026-12-24 22:41:43] local.INFO: AMI connection failed: Connection refused; retrying.  
+[2026-12-24 22:41:46] local.INFO: AMI connection failed: Connection refused; retrying.  
+[2026-12-24 22:41:48] local.INFO: AMI connection failed: Connection refused; retrying.  
+[2026-12-24 22:41:50] local.INFO: AMI connection failed: Connection refused; retrying.  
+[2026-12-24 22:41:53] local.INFO: AMI connection failed: Connection refused; retrying.  
+[2026-12-24 22:41:55] local.INFO: AMI connection failed: Connection refused; retrying.  
+[2026-12-24 22:42:00] local.INFO: Asterisk AMI listener connected.  
+[2026-12-24 22:51:08] local.INFO: AMI connection closed; reconnecting.  
+[2026-12-24 22:51:08] local.INFO: AMI connection failed: Connection refused; retrying.  
+[2026-12-24 22:51:13] local.INFO: AMI connection failed: Operation timed out; retrying.  
+[2026-12-24 22:51:18] local.INFO: AMI connection failed: Operation timed out; retrying.  
+[2026-12-24 22:51:23] local.INFO: AMI connection failed: Operation timed out; retrying.  
+[2026-12-24 22:51:26] local.INFO: AMI connection failed: Connection refused; retrying.  
+[2026-12-24 22:51:28] local.INFO: AMI connection failed: Connection refused; retrying.  
+[2026-12-24 22:51:30] local.INFO: AMI connection failed: Connection refused; retrying.  
+[2026-12-24 22:51:35] local.INFO: Asterisk AMI listener connected.  
+[2026-12-25 00:39:08] local.INFO: Asterisk AMI listener connected.  
+[2026-12-25 01:14:07] local.DEBUG: AMI event {"event":"UserEvent","user_event":"CcInbound"} 
+[2026-12-25 01:14:15] local.DEBUG: AMI event {"event":"UserEvent","user_event":"CcInbound"} 
+[2026-12-25 01:14:20] local.DEBUG: AMI event {"event":"UserEvent","user_event":"CcInbound"} 
+[2026-12-25 01:14:48] local.DEBUG: AMI event {"event":"UserEvent","user_event":"CcInbound"} 
+[2026-12-25 01:14:49] local.DEBUG: AMI event {"event":"AgentCalled","user_event":null} 
+[2026-12-25 01:14:52] local.DEBUG: AMI event {"event":"AgentConnect","user_event":null} 
+[2026-12-25 01:19:00] local.DEBUG: AMI event {"event":"UserEvent","user_event":"CcInbound"} 
+[2026-12-25 01:19:00] local.DEBUG: AMI event {"event":"AgentCalled","user_event":null} 
+[2026-12-25 01:19:03] local.DEBUG: AMI event {"event":"AgentConnect","user_event":null} 
+[2026-12-25 01:22:29] local.DEBUG: AMI event {"event":"UserEvent","user_event":"CcInbound"} 
+[2026-12-25 01:22:30] local.DEBUG: AMI event {"event":"AgentCalled","user_event":null} 
+[2026-12-25 01:22:32] local.DEBUG: AMI event {"event":"AgentConnect","user_event":null} 
+[2026-12-25 01:25:36] local.DEBUG: AMI event {"event":"UserEvent","user_event":"CcInbound"} 
+[2026-12-25 01:25:36] local.DEBUG: AMI event {"event":"AgentCalled","user_event":null} 
+[2026-12-25 01:25:38] local.DEBUG: AMI event {"event":"AgentConnect","user_event":null} 
+[2026-12-25 01:30:17] local.DEBUG: AMI event {"event":"UserEvent","user_event":"CcInbound"} 
+[2026-12-25 01:30:17] local.DEBUG: AMI event {"event":"AgentCalled","user_event":null} 
+[2026-12-25 01:30:31] local.DEBUG: AMI event {"event":"AgentConnect","user_event":null} 
+[2026-12-25 01:30:50] local.DEBUG: AMI event {"event":"UserEvent","user_event":"CcInbound"} 
+[2026-12-25 01:32:18] local.DEBUG: AMI event {"event":"AgentCalled","user_event":null} 
+[2026-12-25 01:32:22] local.DEBUG: AMI event {"event":"AgentConnect","user_event":null} 
+[2026-12-25 01:41:17] local.DEBUG: AMI event {"event":"OriginateResponse","user_event":null} 
+[2026-12-25 01:41:17] local.DEBUG: AMI event {"event":"UserEvent","user_event":"CcCampaign"} 
+[2026-12-25 01:41:17] local.DEBUG: AMI event {"event":"AgentCalled","user_event":null} 
+[2026-12-25 01:41:20] local.DEBUG: AMI event {"event":"AgentConnect","user_event":null} 
+[2026-12-25 01:43:22] local.DEBUG: AMI event {"event":"UserEvent","user_event":"CcCampaignEnd"} 
+[2026-12-25 01:43:31] local.DEBUG: AMI event {"event":"OriginateResponse","user_event":null} 
+[2026-12-25 01:43:31] local.DEBUG: AMI event {"event":"UserEvent","user_event":"CcCampaign"} 
+[2026-12-25 01:43:32] local.DEBUG: AMI event {"event":"AgentCalled","user_event":null} 
+[2026-12-25 01:43:35] local.DEBUG: AMI event {"event":"AgentConnect","user_event":null} 
+[2026-12-25 01:45:42] local.DEBUG: AMI event {"event":"UserEvent","user_event":"CcCampaignEnd"} 
+[2026-12-25 01:45:48] local.DEBUG: AMI event {"event":"OriginateResponse","user_event":null} 
+[2026-12-25 01:45:53] local.DEBUG: AMI event {"event":"OriginateResponse","user_event":null} 
+[2026-12-25 01:45:53] local.DEBUG: AMI event {"event":"UserEvent","user_event":"CcCampaign"} 
+[2026-12-25 01:45:53] local.DEBUG: AMI event {"event":"AgentCalled","user_event":null} 
+[2026-12-25 01:45:55] local.DEBUG: AMI event {"event":"AgentConnect","user_event":null} 
+[2026-12-25 01:48:00] local.DEBUG: AMI event {"event":"UserEvent","user_event":"CcCampaignEnd"} 
+[2026-12-25 01:48:09] local.DEBUG: AMI event {"event":"OriginateResponse","user_event":null} 
+[2026-12-25 01:48:09] local.DEBUG: AMI event {"event":"UserEvent","user_event":"CcCampaign"} 
+[2026-12-25 01:48:11] local.DEBUG: AMI event {"event":"AgentCalled","user_event":null} 
+[2026-12-25 01:48:12] local.DEBUG: AMI event {"event":"AgentConnect","user_event":null} 
+[2026-12-25 01:50:15] local.DEBUG: AMI event {"event":"UserEvent","user_event":"CcCampaignEnd"} 
+[2026-12-25 01:50:25] local.DEBUG: AMI event {"event":"OriginateResponse","user_event":null} 
+[2026-12-25 01:50:25] local.DEBUG: AMI event {"event":"UserEvent","user_event":"CcCampaign"} 
+[2026-12-25 01:50:25] local.DEBUG: AMI event {"event":"AgentCalled","user_event":null} 
+[2026-12-25 01:50:26] local.DEBUG: AMI event {"event":"AgentConnect","user_event":null} 
+[2026-12-25 01:52:31] local.DEBUG: AMI event {"event":"UserEvent","user_event":"CcCampaignEnd"} 
+[2026-12-25 01:52:43] local.DEBUG: AMI event {"event":"OriginateResponse","user_event":null} 
+[2026-12-25 01:52:43] local.DEBUG: AMI event {"event":"UserEvent","user_event":"CcCampaign"} 
+[2026-12-25 01:52:43] local.DEBUG: AMI event {"event":"AgentCalled","user_event":null} 
+[2026-12-25 01:52:44] local.DEBUG: AMI event {"event":"AgentConnect","user_event":null} 
+[2026-12-25 01:54:47] local.DEBUG: AMI event {"event":"UserEvent","user_event":"CcCampaignEnd"} 
+[2026-12-25 01:54:57] local.DEBUG: AMI event {"event":"OriginateResponse","user_event":null} 
+[2026-12-25 01:54:57] local.DEBUG: AMI event {"event":"UserEvent","user_event":"CcCampaign"} 
+[2026-12-25 01:54:58] local.DEBUG: AMI event {"event":"AgentCalled","user_event":null} 
+[2026-12-25 01:54:59] local.DEBUG: AMI event {"event":"AgentConnect","user_event":null} 
+[2026-12-25 01:57:06] local.DEBUG: AMI event {"event":"UserEvent","user_event":"CcCampaignEnd"} 
+[2026-12-25 01:57:17] local.DEBUG: AMI event {"event":"OriginateResponse","user_event":null} 
+[2026-12-25 01:57:17] local.DEBUG: AMI event {"event":"UserEvent","user_event":"CcCampaign"} 
+[2026-12-25 01:57:17] local.DEBUG: AMI event {"event":"AgentCalled","user_event":null} 
+[2026-12-25 01:57:19] local.DEBUG: AMI event {"event":"AgentConnect","user_event":null} 
+[2026-12-25 01:59:53] local.DEBUG: AMI event {"event":"UserEvent","user_event":"CcCampaignEnd"} 
+[2026-12-25 02:00:03] local.DEBUG: AMI event {"event":"OriginateResponse","user_event":null} 
+[2026-12-25 02:00:03] local.DEBUG: AMI event {"event":"UserEvent","user_event":"CcCampaign"} 
+[2026-12-25 02:00:03] local.DEBUG: AMI event {"event":"AgentCalled","user_event":null} 
+[2026-12-25 02:00:04] local.DEBUG: AMI event {"event":"AgentConnect","user_event":null} 
+[2026-12-25 02:02:10] local.DEBUG: AMI event {"event":"UserEvent","user_event":"CcCampaignEnd"} 
+[2026-12-25 02:02:19] local.DEBUG: AMI event {"event":"OriginateResponse","user_event":null} 
+[2026-12-25 02:02:19] local.DEBUG: AMI event {"event":"UserEvent","user_event":"CcCampaign"} 
+[2026-12-25 02:02:20] local.DEBUG: AMI event {"event":"AgentCalled","user_event":null} 
+[2026-12-25 02:02:21] local.DEBUG: AMI event {"event":"AgentConnect","user_event":null} 
+[2026-12-25 02:04:49] local.DEBUG: AMI event {"event":"UserEvent","user_event":"CcCampaignEnd"} 
+[2026-12-25 02:05:19] local.DEBUG: AMI event {"event":"OriginateResponse","user_event":null} 
+[2026-12-25 02:05:23] local.DEBUG: AMI event {"event":"OriginateResponse","user_event":null} 
+[2026-12-25 02:05:23] local.DEBUG: AMI event {"event":"UserEvent","user_event":"CcCampaign"} 
+[2026-12-25 02:05:23] local.DEBUG: AMI event {"event":"AgentCalled","user_event":null} 
+[2026-12-25 02:05:29] local.DEBUG: AMI event {"event":"AgentConnect","user_event":null} 
+[2026-12-25 02:07:35] local.DEBUG: AMI event {"event":"UserEvent","user_event":"CcCampaignEnd"} 
+[2026-12-25 02:07:43] local.DEBUG: AMI event {"event":"OriginateResponse","user_event":null} 
+[2026-12-25 02:07:43] local.DEBUG: AMI event {"event":"UserEvent","user_event":"CcCampaign"} 
+[2026-12-25 02:07:45] local.DEBUG: AMI event {"event":"AgentCalled","user_event":null} 
+[2026-12-25 02:07:48] local.DEBUG: AMI event {"event":"AgentConnect","user_event":null} 
+[2026-12-25 02:09:55] local.DEBUG: AMI event {"event":"UserEvent","user_event":"CcCampaignEnd"} 
+[2026-12-25 02:10:25] local.DEBUG: AMI event {"event":"OriginateResponse","user_event":null} 
+[2026-12-25 02:10:29] local.DEBUG: AMI event {"event":"OriginateResponse","user_event":null} 
+[2026-12-25 02:10:29] local.DEBUG: AMI event {"event":"UserEvent","user_event":"CcCampaign"} 
+[2026-12-25 02:10:29] local.DEBUG: AMI event {"event":"AgentCalled","user_event":null} 
+[2026-12-25 02:10:31] local.DEBUG: AMI event {"event":"AgentConnect","user_event":null} 
+[2026-12-25 02:12:35] local.DEBUG: AMI event {"event":"UserEvent","user_event":"CcCampaignEnd"} 
+[2026-12-25 02:12:45] local.DEBUG: AMI event {"event":"OriginateResponse","user_event":null} 
+[2026-12-25 02:12:45] local.DEBUG: AMI event {"event":"UserEvent","user_event":"CcCampaign"} 
+[2026-12-25 02:12:46] local.DEBUG: AMI event {"event":"AgentCalled","user_event":null} 
+[2026-12-25 02:12:48] local.DEBUG: AMI event {"event":"AgentConnect","user_event":null} 
+[2026-12-25 02:14:58] local.DEBUG: AMI event {"event":"UserEvent","user_event":"CcCampaignEnd"} 
+[2026-12-25 02:15:21] local.DEBUG: AMI event {"event":"OriginateResponse","user_event":null} 
+[2026-12-25 02:15:21] local.DEBUG: AMI event {"event":"UserEvent","user_event":"CcCampaign"} 
+[2026-12-25 02:15:21] local.DEBUG: AMI event {"event":"AgentCalled","user_event":null} 
+[2026-12-25 02:15:22] local.DEBUG: AMI event {"event":"AgentConnect","user_event":null} 
+[2026-12-25 02:17:27] local.DEBUG: AMI event {"event":"UserEvent","user_event":"CcCampaignEnd"} 
+[2026-12-25 02:17:32] local.DEBUG: AMI event {"event":"OriginateResponse","user_event":null} 
+[2026-12-25 02:17:37] local.DEBUG: AMI event {"event":"OriginateResponse","user_event":null} 
+[2026-12-25 02:17:37] local.DEBUG: AMI event {"event":"UserEvent","user_event":"CcCampaign"} 
+[2026-12-25 02:17:37] local.DEBUG: AMI event {"event":"AgentCalled","user_event":null} 
+[2026-12-25 02:17:38] local.DEBUG: AMI event {"event":"AgentConnect","user_event":null} 
+[2026-12-25 02:19:47] local.DEBUG: AMI event {"event":"UserEvent","user_event":"CcCampaignEnd"} 
+[2026-12-25 02:19:55] local.DEBUG: AMI event {"event":"OriginateResponse","user_event":null} 
+[2026-12-25 02:19:55] local.DEBUG: AMI event {"event":"UserEvent","user_event":"CcCampaign"} 
+[2026-12-25 02:19:57] local.DEBUG: AMI event {"event":"AgentCalled","user_event":null} 
+[2026-12-25 02:19:59] local.DEBUG: AMI event {"event":"AgentConnect","user_event":null} 
+[2026-12-25 02:22:02] local.DEBUG: AMI event {"event":"UserEvent","user_event":"CcCampaignEnd"} 
+[2026-12-25 02:22:08] local.DEBUG: AMI event {"event":"OriginateResponse","user_event":null} 
+[2026-12-25 02:22:10] local.DEBUG: AMI event {"event":"OriginateResponse","user_event":null} 
+[2026-12-25 02:22:15] local.DEBUG: AMI event {"event":"OriginateResponse","user_event":null} 
+[2026-12-25 02:22:15] local.DEBUG: AMI event {"event":"UserEvent","user_event":"CcCampaign"} 
+[2026-12-25 02:22:15] local.DEBUG: AMI event {"event":"AgentCalled","user_event":null} 
+[2026-12-25 02:22:16] local.DEBUG: AMI event {"event":"AgentConnect","user_event":null} 
+[2026-12-25 02:24:20] local.DEBUG: AMI event {"event":"UserEvent","user_event":"CcCampaignEnd"} 
+[2026-12-25 02:24:29] local.DEBUG: AMI event {"event":"OriginateResponse","user_event":null} 
+[2026-12-25 02:24:29] local.DEBUG: AMI event {"event":"UserEvent","user_event":"CcCampaign"} 
+[2026-12-25 02:24:30] local.DEBUG: AMI event {"event":"AgentCalled","user_event":null} 
+[2026-12-25 02:24:31] local.DEBUG: AMI event {"event":"AgentConnect","user_event":null} 
+[2026-12-25 02:26:44] local.DEBUG: AMI event {"event":"UserEvent","user_event":"CcCampaignEnd"} 
+[2026-12-25 12:01:15] local.INFO: AMI connection closed; reconnecting.  
+[2026-12-25 12:01:15] local.INFO: AMI connection failed: Connection refused; retrying.  
+[2026-12-25 12:01:18] local.INFO: AMI connection failed: Connection refused; retrying.  
+[2026-12-25 12:01:23] local.INFO: Asterisk AMI listener connected.  
+[2026-12-25 12:02:52] local.DEBUG: AMI event {"event":"OriginateResponse","user_event":null} 
+[2026-12-25 12:02:54] local.DEBUG: AMI event {"event":"OriginateResponse","user_event":null} 
+[2026-12-25 12:02:56] local.DEBUG: AMI event {"event":"OriginateResponse","user_event":null} 
+[2026-12-25 12:03:23] local.DEBUG: AMI event {"event":"OriginateResponse","user_event":null} 
+[2026-12-25 12:03:49] local.DEBUG: AMI event {"event":"OriginateResponse","user_event":null} 
+[2026-12-25 12:03:50] local.DEBUG: AMI event {"event":"OriginateResponse","user_event":null} 
+[2026-12-25 12:25:09] local.DEBUG: AMI event {"event":"OriginateResponse","user_event":null} 
+[2026-12-25 12:25:09] local.DEBUG: AMI event {"event":"UserEvent","user_event":"CcCampaign"} 
+[2026-12-25 12:25:12] local.DEBUG: AMI event {"event":"UserEvent","user_event":"CcCampaign"} 
+[2026-12-25 12:35:06] local.DEBUG: AMI event {"event":"UserEvent","user_event":"CcCampaignEnd"} 
+[2026-12-25 12:40:57] local.DEBUG: AMI event {"event":"OriginateResponse","user_event":null} 
+[2026-12-25 12:40:57] local.DEBUG: AMI event {"event":"UserEvent","user_event":"CcCampaign"} 
+[2026-12-25 12:40:57] local.DEBUG: AMI event {"event":"UserEvent","user_event":"CcCampaignEnd"} 
+[2026-12-25 12:41:12] local.DEBUG: AMI event {"event":"OriginateResponse","user_event":null} 
+[2026-12-25 12:41:12] local.DEBUG: AMI event {"event":"UserEvent","user_event":"CcCampaign"} 
+[2026-12-25 12:41:13] local.DEBUG: AMI event {"event":"UserEvent","user_event":"CcCampaignEnd"} 
+[2026-12-25 12:41:34] local.DEBUG: AMI event {"event":"OriginateResponse","user_event":null} 
+[2026-12-25 12:41:35] local.DEBUG: AMI event {"event":"UserEvent","user_event":"CcCampaign"} 
+[2026-12-25 12:41:35] local.DEBUG: AMI event {"event":"UserEvent","user_event":"CcCampaignEnd"} 
+[2026-12-25 12:42:29] local.DEBUG: AMI event {"event":"OriginateResponse","user_event":null} 
+[2026-12-25 12:42:29] local.DEBUG: AMI event {"event":"UserEvent","user_event":"CcCampaign"} 
+[2026-12-25 12:42:32] local.DEBUG: AMI event {"event":"UserEvent","user_event":"CcCampaign"} 
+[2026-12-25 12:45:35] local.DEBUG: AMI event {"event":"UserEvent","user_event":"CcCampaignEnd"} 
+[2026-12-25 13:11:44] local.DEBUG: AMI event {"event":"OriginateResponse","user_event":null} 
+[2026-12-25 13:11:44] local.DEBUG: AMI event {"event":"UserEvent","user_event":"CcCampaign"} 
+[2026-12-25 13:11:44] local.DEBUG: AMI event {"event":"UserEvent","user_event":"CcCampaignEnd"} 
+[2026-12-25 13:11:51] local.DEBUG: AMI event {"event":"OriginateResponse","user_event":null} 
+[2026-12-25 13:11:51] local.DEBUG: AMI event {"event":"UserEvent","user_event":"CcCampaign"} 
+[2026-12-25 13:12:16] local.DEBUG: AMI event {"event":"UserEvent","user_event":"CcCampaignEnd"} 
+[2026-12-25 13:12:30] local.DEBUG: AMI event {"event":"OriginateResponse","user_event":null} 
+[2026-12-25 13:12:30] local.DEBUG: AMI event {"event":"UserEvent","user_event":"CcCampaign"} 
+[2026-12-25 13:12:42] local.DEBUG: AMI event {"event":"UserEvent","user_event":"CcCampaignEnd"} 
+[2026-12-25 13:12:56] local.DEBUG: AMI event {"event":"OriginateResponse","user_event":null} 
+[2026-12-25 13:12:56] local.DEBUG: AMI event {"event":"UserEvent","user_event":"CcCampaign"} 
+[2026-12-25 13:13:18] local.DEBUG: AMI event {"event":"UserEvent","user_event":"CcCampaignEnd"} 
+[2026-12-25 13:13:29] local.DEBUG: AMI event {"event":"OriginateResponse","user_event":null} 
+[2026-12-25 13:13:29] local.DEBUG: AMI event {"event":"UserEvent","user_event":"CcCampaign"} 
+[2026-12-25 13:13:33] local.DEBUG: AMI event {"event":"UserEvent","user_event":"CcCampaign"} 
+[2026-12-25 13:19:16] local.DEBUG: AMI event {"event":"UserEvent","user_event":"CcCampaignEnd"} 
+[2026-12-25 13:26:32] local.DEBUG: AMI event {"event":"OriginateResponse","user_event":null} 
+[2026-12-25 13:26:32] local.DEBUG: AMI event {"event":"UserEvent","user_event":"CcCampaign"} 
+[2026-12-25 13:26:32] local.DEBUG: AMI event {"event":"UserEvent","user_event":"CcCampaignEnd"} 
+[2026-12-25 13:26:42] local.DEBUG: AMI event {"event":"OriginateResponse","user_event":null} 
+[2026-12-25 13:26:42] local.DEBUG: AMI event {"event":"UserEvent","user_event":"CcCampaign"} 
+[2026-12-25 13:27:07] local.DEBUG: AMI event {"event":"UserEvent","user_event":"CcCampaignEnd"} 
+[2026-12-25 14:28:53] local.INFO: Asterisk AMI listener connected.  
+[2026-12-25 16:54:44] local.DEBUG: AMI event {"event":"UserEvent","user_event":"CcInbound"} 
+[2026-12-25 16:54:45] local.DEBUG: AMI event {"event":"AgentCalled","user_event":null} 
+[2026-12-25 16:54:47] local.DEBUG: AMI event {"event":"AgentConnect","user_event":null} 
+[2026-12-26 10:19:56] local.INFO: Asterisk AMI listener connected.  
+[2026-12-26 10:48:25] local.DEBUG: AMI event {"event":"UserEvent","user_event":"CcInbound"} 
+[2026-12-26 10:49:16] local.DEBUG: AMI event {"event":"UserEvent","user_event":"CcInbound"} 
+[2026-12-26 10:49:39] local.DEBUG: AMI event {"event":"UserEvent","user_event":"CcInbound"} 
+[2026-12-26 10:49:39] local.DEBUG: AMI event {"event":"AgentCalled","user_event":null} 
+[2026-12-26 10:49:46] local.DEBUG: AMI event {"event":"AgentConnect","user_event":null} 
+[2026-12-26 10:50:43] local.DEBUG: AMI event {"event":"UserEvent","user_event":"CcInbound"} 
+[2026-12-26 10:50:44] local.DEBUG: AMI event {"event":"AgentCalled","user_event":null} 
+[2026-12-26 10:50:57] local.DEBUG: AMI event {"event":"AgentConnect","user_event":null} 
+[2026-12-26 11:43:00] local.INFO: AMI connection closed; reconnecting.  
+[2026-12-26 11:43:00] local.INFO: AMI connection failed: Connection refused; retrying.  
+[2026-12-26 11:43:02] local.INFO: AMI connection failed: Connection refused; retrying.  
+[2026-12-26 11:43:04] local.INFO: AMI connection failed: Connection refused; retrying.  
+[2026-12-26 11:43:10] local.INFO: Asterisk AMI listener connected.  
+[2026-12-26 11:54:14] local.INFO: Asterisk AMI listener connected.  
+[2026-12-26 12:00:25] local.DEBUG: AMI event {"event":"UserEvent","user_event":"CcInbound"} 
+[2026-12-26 12:00:50] local.DEBUG: AMI event {"event":"AgentCalled","user_event":null} 
+[2026-12-26 12:00:51] local.DEBUG: AMI event {"event":"AgentConnect","user_event":null} 
+[2026-12-26 12:01:21] local.DEBUG: AMI event {"event":"UserEvent","user_event":"CcInbound"} 
+[2026-12-26 12:23:37] local.DEBUG: AMI event {"event":"UserEvent","user_event":"CcInbound"} 
+[2026-12-26 12:26:16] local.DEBUG: AMI event {"event":"UserEvent","user_event":"CcInbound"} 
+[2026-12-26 12:26:24] local.DEBUG: AMI event {"event":"AgentCalled","user_event":null} 
+[2026-12-26 12:26:27] local.DEBUG: AMI event {"event":"AgentConnect","user_event":null} 
+[2026-12-26 12:35:22] local.DEBUG: AMI event {"event":"UserEvent","user_event":"CcInbound"} 
+[2026-12-26 12:35:34] local.DEBUG: AMI event {"event":"AgentCalled","user_event":null} 
+[2026-12-26 12:35:35] local.DEBUG: AMI event {"event":"AgentConnect","user_event":null} 
+[2026-12-26 12:47:51] local.INFO: Asterisk AMI listener connected.  
+[2026-12-26 13:03:42] local.INFO: Asterisk AMI listener connected.  

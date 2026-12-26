@@ -104,7 +104,7 @@ const poles: Card[] = [
         icon: Globe,
         title: 'Développement web et mobile',
         description:
-            'Applications métier, plateformes en ligne et applications mobiles, dont Callcenter.',
+            'Applications métier, plateformes en ligne et applications mobiles, dont BaroHub.',
         tone: 'blue',
     },
     {
@@ -136,7 +136,7 @@ const poles: Card[] = [
         <meta
             head-key="description"
             name="description"
-            content="mbayelab, entreprise technologique basée à Bamako, conçoit Callcenter : un centre d'appels complet dans le navigateur, pensé pour les entreprises d'Afrique de l'Ouest."
+            content="mbayelab, entreprise technologique basée à Bamako, conçoit BaroHub : un centre d'appels complet dans le navigateur, pensé pour les entreprises d'Afrique de l'Ouest."
         />
     </Head>
 
@@ -159,7 +159,7 @@ const poles: Card[] = [
             <p
                 class="mk-pop mt-6 max-w-3xl text-lg leading-relaxed text-muted-foreground [animation-delay:80ms] sm:text-xl"
             >
-                Callcenter est développé par mbayelab, une entreprise
+                BaroHub est développé par mbayelab, une entreprise
                 technologique malienne. Notre conviction : chaque entreprise, de
                 la PME à la banque, mérite un accueil téléphonique
                 professionnel, à un prix et avec des outils adaptés à notre
@@ -327,7 +327,7 @@ const poles: Card[] = [
                     Une entreprise technologique, quatre métiers.
                 </h2>
                 <p class="mt-4 text-lg text-muted-foreground">
-                    Callcenter s'appuie sur l'expérience de mbayelab auprès des
+                    BaroHub s'appuie sur l'expérience de mbayelab auprès des
                     entreprises maliennes : du logiciel au réseau, jusqu'au
                     matériel sur le bureau de vos agents.
                 </p>

@@ -13,8 +13,11 @@ use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 
 class DncService
 {
-    public function paginate(Team $team, ?string $search, int $perPage): LengthAwarePaginator
-    {
+    public function paginate(
+        Team $team,
+        ?string $search,
+        int $perPage,
+    ): LengthAwarePaginator {
         $perPage = in_array($perPage, [10, 15, 25, 50, 100], true) ? $perPage : 10;
         $search = $search ?? '';
 
@@ -33,8 +36,12 @@ class DncService
             ]);
     }
 
-    public function store(Team $team, User $user, string $numbers, ?string $reason): int
-    {
+    public function store(
+        Team $team,
+        User $user,
+        string $numbers,
+        ?string $reason,
+    ): int {
         $phones = collect(preg_split('/[\r\n,;]+/', $numbers) ?: [])
             ->map(fn ($raw) => PhoneNumbers::normalize($raw))
             ->filter()

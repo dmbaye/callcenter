@@ -15,7 +15,11 @@ defineOptions({
     }),
 });
 
-defineProps<{ pages: PageItem[]; whatsappAccounts?: WhatsAppAccount[]; debug?: Record<string, unknown> | null }>();
+defineProps<{
+    pages: PageItem[];
+    whatsappAccounts?: WhatsAppAccount[];
+    debug?: Record<string, unknown> | null
+}>();
 const page = usePage();
 const slug = computed(() => (page.props.currentTeam as { slug?: string } | null)?.slug ?? '');
 const form = useForm({
@@ -69,7 +73,7 @@ function connectWhatsApp(phone: { id: string; display_phone_number?: string; ver
                         <div class="text-sm text-muted-foreground">Page ID: {{ p.id }}</div>
                         <div v-if="p.instagram_business_account" class="text-sm text-muted-foreground">Instagram: {{ p.instagram_business_account.username || p.instagram_business_account.id }}</div>
                     </div>
-                    <button class="rounded-md bg-primary px-4 py-2 text-sm text-primary-foreground" :disabled="form.processing" @click="choose(p)">Connect</button>
+                    <button class="rounded-full bg-primary px-4 py-2 text-sm text-primary-foreground" :disabled="form.processing" @click="choose(p)">Connect</button>
                 </div>
                 <div v-if="pages.length === 0" class="text-sm text-muted-foreground">No pages returned by Meta.</div>
             </div>
@@ -88,7 +92,7 @@ function connectWhatsApp(phone: { id: string; display_phone_number?: string; ver
                             <div class="text-sm text-muted-foreground">Phone Number ID: {{ phone.id }}</div>
                             <div class="text-xs text-muted-foreground">WABA: {{ account.name || account.id }}</div>
                         </div>
-                        <button class="rounded-md bg-primary px-4 py-2 text-sm text-primary-foreground" :disabled="waForm.processing" @click="connectWhatsApp(phone)">Connect</button>
+                        <button class="rounded-full bg-primary px-4 py-2 text-sm text-primary-foreground" :disabled="waForm.processing" @click="connectWhatsApp(phone)">Connect</button>
                     </div>
                 </template>
                 <div v-if="!(whatsappAccounts || []).some((a) => (a.phone_numbers?.data || []).length)" class="text-sm text-muted-foreground">
@@ -96,10 +100,6 @@ function connectWhatsApp(phone: { id: string; display_phone_number?: string; ver
                 </div>
             </div>
 
-            <div v-if="debug" class="rounded-lg border bg-muted/30 p-4 text-xs">
-                <div class="font-medium mb-2">Debug (temporary)</div>
-                <pre class="whitespace-pre-wrap break-all">{{ JSON.stringify(debug, null, 2) }}</pre>
-            </div>
         </div>
     </div>
 </template>

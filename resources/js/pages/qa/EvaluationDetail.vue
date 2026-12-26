@@ -15,6 +15,7 @@ import {
     CardHeader,
     CardTitle,
 } from '@/components/ui/card';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import {
     Dialog,
     DialogContent,
@@ -53,6 +54,7 @@ const props = defineProps<{
             id: number;
             uniqueid: string;
             duration: number | null;
+            direction?: 'inbound' | 'outbound' | null;
             audio_url: string;
         } | null;
         scorecard: {
@@ -254,8 +256,11 @@ function submitDispute() {
             <Card>
                 <CardHeader>
                     <CardTitle>{{ t('Enregistrement') }}</CardTitle>
-                    <CardDescription>
-                        {{ evaluation.call_recording?.uniqueid ?? t('Aucun enregistrement') }}
+                    <CardDescription class="flex items-center gap-2">
+                        <span>{{ evaluation.call_recording?.uniqueid ?? t('Aucun enregistrement') }}</span>
+                        <Badge v-if="evaluation.call_recording?.direction" :variant="evaluation.call_recording.direction === 'inbound' ? 'secondary' : 'outline'">
+                            {{ evaluation.call_recording.direction === 'inbound' ? t('Entrant') : t('Sortant') }}
+                        </Badge>
                     </CardDescription>
                 </CardHeader>
                 <CardContent class="space-y-4">
@@ -264,50 +269,31 @@ function submitDispute() {
                             <div ref="waveform" class="w-full overflow-hidden rounded-md bg-muted/20" />
 
                             <div class="flex items-center gap-2">
-                                <Button
-                                    type="button"
-                                    variant="outline"
-                                    size="icon"
-                                    @click="skip(-5)"
-                                >
-                                    <SkipBack class="size-4" />
+                                <Button type="button" variant="outline" size="sm" class="h-8 w-8 p-0" @click="skip(-5)">
+                                    <SkipBack class="size-3.5" />
+                                </Button>
+                                <Button type="button" size="sm" class="h-8 w-8 p-0" @click="togglePlay">
+                                    <Pause v-if="playing" class="size-3.5" />
+                                    <Play v-else class="size-3.5" />
+                                </Button>
+                                <Button type="button" variant="outline" size="sm" class="h-8 w-8 p-0" @click="skip(5)">
+                                    <SkipForward class="size-3.5" />
                                 </Button>
 
-                                <Button
-                                    type="button"
-                                    size="icon"
-                                    @click="togglePlay"
-                                >
-                                    <Pause v-if="playing" class="size-4" />
+                                <Select :model-value="String(playbackRate)" @update:model-value="(v) => setRate(Number(v))">
+                                    <SelectTrigger size="sm" class="h-8 w-[84px] rounded-full text-xs">
+                                        <SelectValue />
+                                    </SelectTrigger>
+                                    <SelectContent>
+                                        <SelectItem v-for="rate in [0.75, 1, 1.25, 1.5, 2]" :key="rate" :value="String(rate)">
+                                            {{ rate }}x
+                                        </SelectItem>
+                                    </SelectContent>
+                                </Select>
 
-                                    <Play v-else class="size-4" />
-                                </Button>
-
-                                <Button
-                                    type="button"
-                                    variant="outline"
-                                    size="icon"
-                                    @click="skip(5)"
-                                >
-                                    <SkipForward class="size-4" />
-                                </Button>
-
-                                <div class="ml-auto text-sm tabular-nums text-muted-foreground">
-                                    {{ formatDuration(Math.floor(currentTime)) }} / {{ formatDuration(duration || evaluation.call_recording.duration) }}
+                                <div class="ml-auto text-xs tabular-nums text-muted-foreground">
+                                    {{ formatDuration(Math.floor(currentTime)) }} / {{ formatDuration(duration || evaluation.call_recording?.duration || 0) }}
                                 </div>
-                            </div>
-
-                            <div class="flex flex-wrap gap-2">
-                                <Button
-                                    v-for="rate in [0.75, 1, 1.25, 1.5, 2]"
-                                    :key="rate"
-                                    type="button"
-                                    size="sm"
-                                    :variant="playbackRate === rate ? 'default' : 'outline'"
-                                    @click="setRate(rate)"
-                                >
-                                    {{ rate }}x
-                                </Button>
                             </div>
                         </div>
                     </template>

@@ -40,6 +40,7 @@ class AsteriskContextsConfig extends Command
         Team::query()->orderBy('id')->each(function (Team $team) use ($dialplan) {
             $this->line("; {$team->name}");
             $this->line($dialplan->configStanza($team));
+            $this->line($dialplan->internalOnlyConfigStanza($team));
         });
 
         return self::SUCCESS;

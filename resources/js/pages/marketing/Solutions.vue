@@ -12,7 +12,7 @@ import { vReveal } from '@/lib/reveal';
         <meta
             head-key="description"
             name="description"
-            content="Banques, microfinance, cliniques, hôtels, assurances, commerce : comment Callcenter répond aux besoins téléphoniques de chaque secteur en Afrique de l'Ouest."
+            content="Banques, microfinance, cliniques, hôtels, assurances, commerce : comment BaroHub répond aux besoins téléphoniques de chaque secteur en Afrique de l'Ouest."
         />
     </Head>
 

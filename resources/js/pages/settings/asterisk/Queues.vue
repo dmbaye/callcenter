@@ -6,6 +6,7 @@ import { computed, ref, watch } from 'vue';
 import Heading from '@/components/Heading.vue';
 import InputError from '@/components/InputError.vue';
 import DestinationPicker from '@/components/routing/DestinationPicker.vue';
+import TimePicker from '@/components/TimePicker.vue';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
@@ -53,11 +54,14 @@ type QueueSettings = {
     overflow_target: string | null;
     callback_offer: boolean;
     survey_enabled: boolean;
+    survey_prompt_sound: string | null;
+    survey_thanks_sound: string | null;
     emergency_closed: boolean;
     emergency_sound: string | null;
     closed_sound: string | null;
     record_calls: boolean;
     recording_notice: boolean;
+    recording_notice_sound: string | null;
     agents: Record<string, number>;
     hours: Hour[];
     closures: { id: number; date: string; label: string | null }[];
@@ -74,6 +78,7 @@ const props = defineProps<{
     serviceLevel: { enabled: boolean; target: number };
     recording: { allowed: boolean; days: number };
     holdMusicClass: string | null;
+    tenantAudios: { id: number; name: string; kind: string; class_name: string; asterisk_sound: string | null }[];
 }>();
 
 defineOptions({
@@ -169,11 +174,14 @@ function settingsFrom(q: QueueSettings | null) {
         overflow_target: q?.overflow_target ?? null,
         callback_offer: q?.callback_offer ?? false,
         survey_enabled: q?.survey_enabled ?? false,
+        survey_prompt_sound: text(q?.survey_prompt_sound),
+        survey_thanks_sound: text(q?.survey_thanks_sound),
         emergency_closed: q?.emergency_closed ?? false,
         emergency_sound: text(q?.emergency_sound),
         closed_sound: text(q?.closed_sound),
         record_calls: q?.record_calls ?? false,
         recording_notice: q?.recording_notice ?? true,
+        recording_notice_sound: text(q?.recording_notice_sound),
     };
 }
 
@@ -210,7 +218,7 @@ const tabFields: Record<
         'periodic_announce_frequency',
         'announce',
     ],
-    after: ['record_calls', 'recording_notice', 'survey_enabled'],
+    after: ['record_calls', 'recording_notice', 'recording_notice_sound', 'survey_enabled', 'survey_prompt_sound', 'survey_thanks_sound'],
     hours: ['emergency_closed', 'emergency_sound', 'closed_sound'],
 };
 
@@ -385,7 +393,7 @@ watch(
     { immediate: true },
 );
 
-const selectClass = 'h-9 rounded-md border bg-background px-3 text-sm';
+const selectClass = 'h-[var(--control-h)] w-full rounded-full border border-input bg-[var(--field-bg)] px-3 text-sm shadow-[var(--field-shadow)] outline-none';
 </script>
 
 <template>
@@ -609,7 +617,7 @@ const selectClass = 'h-9 rounded-md border bg-background px-3 text-sm';
                                 <select
                                     id="moh"
                                     v-model="settings.musiconhold"
-                                    class="h-9 rounded-md border bg-background px-2 text-sm"
+                                    class="h-[var(--control-h)] w-full rounded-full border border-input bg-[var(--field-bg)] px-3 text-sm shadow-[var(--field-shadow)] outline-none"
                                 >
                                     <option value="default">
                                         {{ t('Musique de la plateforme') }}
@@ -621,10 +629,18 @@ const selectClass = 'h-9 rounded-md border bg-background px-3 text-sm';
                                         {{ t('Notre musique d’attente') }}
                                     </option>
                                     <option
+                                        v-for="audio in props.tenantAudios.filter((a) => a.kind === 'moh')"
+                                        :key="audio.id"
+                                        :value="audio.class_name"
+                                    >
+                                        {{ audio.name }}
+                                    </option>
+                                    <option
                                         v-if="
                                             settings.musiconhold &&
                                             settings.musiconhold !== 'default' &&
-                                            settings.musiconhold !== holdMusicClass
+                                            settings.musiconhold !== holdMusicClass &&
+                                            !props.tenantAudios.some((a) => a.class_name === settings.musiconhold)
                                         "
                                         :value="settings.musiconhold"
                                     >
@@ -632,12 +648,12 @@ const selectClass = 'h-9 rounded-md border bg-background px-3 text-sm';
                                     </option>
                                 </select>
                                 <p
-                                    v-if="!holdMusicClass"
+                                    v-if="!holdMusicClass && props.tenantAudios.length === 0"
                                     class="text-xs text-muted-foreground"
                                 >
                                     {{
                                         t(
-                                            'Ajoutez votre propre musique dans Paramètres → Musique d’attente.',
+                                            'Ajoutez vos fichiers audio dans Paramètres → Fichiers audio.',
                                         )
                                     }}
                                 </p>
@@ -988,11 +1004,29 @@ const selectClass = 'h-9 rounded-md border bg-background px-3 text-sm';
                                 <Label for="csound">{{
                                     t('Fichier audio')
                                 }}</Label>
-                                <Input
+                                <select
                                     id="csound"
                                     v-model="settings.closed_sound"
-                                    :placeholder="closedSound"
-                                />
+                                    class="h-[var(--control-h)] w-full rounded-full border border-input bg-[var(--field-bg)] px-3 text-sm shadow-[var(--field-shadow)] outline-none"
+                                >
+                                    <option value="">
+                                        {{ t('Message par défaut') }} ({{ closedSound }})
+                                    </option>
+                                    <option
+                                        v-for="audio in props.tenantAudios"
+                                        :key="'cs-' + audio.id"
+                                        :value="audio.asterisk_sound ?? ''"
+                                        :disabled="!audio.asterisk_sound"
+                                    >
+                                        {{ audio.name }} ({{ audio.kind }}){{ !audio.asterisk_sound ? ' — ' + t('non copié sur Asterisk') : '' }}
+                                    </option>
+                                    <option
+                                        v-if="settings.closed_sound && !props.tenantAudios.some((a) => a.asterisk_sound === settings.closed_sound)"
+                                        :value="settings.closed_sound"
+                                    >
+                                        {{ settings.closed_sound }}
+                                    </option>
+                                </select>
                                 <InputError
                                     :message="settings.errors.closed_sound"
                                 />
@@ -1032,13 +1066,27 @@ const selectClass = 'h-9 rounded-md border bg-background px-3 text-sm';
                                 <Label for="esound">{{
                                     t('Message joué')
                                 }}</Label>
-                                <Input
+                                <select
                                     id="esound"
                                     v-model="settings.emergency_sound"
-                                    :placeholder="
-                                        settings.closed_sound || closedSound
-                                    "
-                                />
+                                    class="h-[var(--control-h)] w-full rounded-full border border-input bg-[var(--field-bg)] px-3 text-sm shadow-[var(--field-shadow)] outline-none"
+                                >
+                                    <option value="">{{ t('Message de fermeture / défaut') }}</option>
+                                    <option
+                                        v-for="audio in props.tenantAudios"
+                                        :key="'es-' + audio.id"
+                                        :value="audio.asterisk_sound ?? ''"
+                                        :disabled="!audio.asterisk_sound"
+                                    >
+                                        {{ audio.name }} ({{ audio.kind }}){{ !audio.asterisk_sound ? ' — ' + t('non copié sur Asterisk') : '' }}
+                                    </option>
+                                    <option
+                                        v-if="settings.emergency_sound && !props.tenantAudios.some((a) => a.asterisk_sound === settings.emergency_sound)"
+                                        :value="settings.emergency_sound"
+                                    >
+                                        {{ settings.emergency_sound }}
+                                    </option>
+                                </select>
                                 <InputError
                                     :message="settings.errors.emergency_sound"
                                 />
@@ -1187,13 +1235,26 @@ const selectClass = 'h-9 rounded-md border bg-background px-3 text-sm';
                                     <Label for="periodic">{{
                                         t('Message périodique')
                                     }}</Label>
-                                    <Input
+                                    <select
                                         id="periodic"
                                         v-model="settings.periodic_announce"
-                                        :placeholder="
-                                            t('custom/merci-de-patienter')
-                                        "
-                                    />
+                                        class="h-[var(--control-h)] w-full rounded-full border border-input bg-[var(--field-bg)] px-3 text-sm shadow-[var(--field-shadow)] outline-none"
+                                    >
+                                        <option value="">{{ t('Aucun') }}</option>
+                                        <option
+                                            v-for="audio in props.tenantAudios.filter((a) => a.asterisk_sound)"
+                                            :key="'pa-' + audio.id"
+                                            :value="audio.asterisk_sound"
+                                        >
+                                            {{ audio.name }} ({{ audio.kind }})
+                                        </option>
+                                        <option
+                                            v-if="settings.periodic_announce && !props.tenantAudios.some((a) => a.asterisk_sound === settings.periodic_announce)"
+                                            :value="settings.periodic_announce"
+                                        >
+                                            {{ settings.periodic_announce }}
+                                        </option>
+                                    </select>
                                     <InputError
                                         :message="
                                             settings.errors.periodic_announce
@@ -1315,13 +1376,40 @@ const selectClass = 'h-9 rounded-md border bg-background px-3 text-sm';
                                         class="block text-xs text-muted-foreground"
                                         >{{
                                             t(
-                                                'Son : :p0 (« Cet appel peut être enregistré… »). Recommandé : informer vos clients est en général une obligation légale.',
-                                                { p0: sounds.recording_notice },
+                                                'Recommandé : informer vos clients est en général une obligation légale.',
                                             )
                                         }}</span
                                     >
                                 </span>
                             </label>
+                            <div
+                                v-if="settings.record_calls && settings.recording_notice"
+                                class="grid max-w-md gap-2 pl-6"
+                            >
+                                <Label for="rec_notice_sound">{{ t("Audio d'annonce d'enregistrement") }}</Label>
+                                <select
+                                    id="rec_notice_sound"
+                                    v-model="settings.recording_notice_sound"
+                                    class="h-[var(--control-h)] w-full rounded-full border border-input bg-[var(--field-bg)] px-3 text-sm shadow-[var(--field-shadow)] outline-none"
+                                >
+                                    <option value="">{{ t('Audio par défaut') }} ({{ sounds.recording_notice }})</option>
+                                    <option
+                                        v-for="audio in props.tenantAudios"
+                                        :key="'rn-' + audio.id"
+                                        :value="audio.asterisk_sound ?? ''"
+                                        :disabled="!audio.asterisk_sound"
+                                    >
+                                        {{ audio.name }} ({{ audio.kind }}){{ !audio.asterisk_sound ? ' — ' + t('non copié sur Asterisk') : '' }}
+                                    </option>
+                                    <option
+                                        v-if="settings.recording_notice_sound && !props.tenantAudios.some((a) => a.asterisk_sound === settings.recording_notice_sound)"
+                                        :value="settings.recording_notice_sound"
+                                    >
+                                        {{ settings.recording_notice_sound }}
+                                    </option>
+                                </select>
+                                <InputError :message="settings.errors.recording_notice_sound" />
+                            </div>
                             <InputError
                                 :message="settings.errors.record_calls"
                             />
@@ -1341,18 +1429,34 @@ const selectClass = 'h-9 rounded-md border bg-background px-3 text-sm';
                                 }}
                                 <span
                                     class="block text-xs text-muted-foreground"
-                                    >{{
-                                        t(
-                                            'Sons : :p0, :p1. Résultats sur le tableau de bord.',
-                                            {
-                                                p0: sounds.survey,
-                                                p1: sounds.survey_thanks,
-                                            },
-                                        )
-                                    }}</span
+                                    >{{ t('Résultats sur le tableau de bord.') }}</span
                                 >
                             </span>
                         </label>
+                        <div v-if="settings.survey_enabled" class="grid max-w-md gap-4 pl-6">
+                            <div class="grid gap-2">
+                                <Label for="survey_prompt_sound">{{ t("Audio enquête (question)") }}</Label>
+                                <select id="survey_prompt_sound" v-model="settings.survey_prompt_sound" class="h-[var(--control-h)] w-full rounded-full border border-input bg-[var(--field-bg)] px-3 text-sm shadow-[var(--field-shadow)] outline-none">
+                                    <option value="">{{ t('Audio par défaut') }} ({{ sounds.survey }})</option>
+                                    <option v-for="audio in props.tenantAudios" :key="'sp-' + audio.id" :value="audio.asterisk_sound ?? ''" :disabled="!audio.asterisk_sound">
+                                        {{ audio.name }} ({{ audio.kind }}){{ !audio.asterisk_sound ? ' — ' + t('non copié sur Asterisk') : '' }}
+                                    </option>
+                                    <option v-if="settings.survey_prompt_sound && !props.tenantAudios.some((a) => a.asterisk_sound === settings.survey_prompt_sound)" :value="settings.survey_prompt_sound">{{ settings.survey_prompt_sound }}</option>
+                                </select>
+                                <InputError :message="settings.errors.survey_prompt_sound" />
+                            </div>
+                            <div class="grid gap-2">
+                                <Label for="survey_thanks_sound">{{ t('Audio enquête (merci)') }}</Label>
+                                <select id="survey_thanks_sound" v-model="settings.survey_thanks_sound" class="h-[var(--control-h)] w-full rounded-full border border-input bg-[var(--field-bg)] px-3 text-sm shadow-[var(--field-shadow)] outline-none">
+                                    <option value="">{{ t('Audio par défaut') }} ({{ sounds.survey_thanks }})</option>
+                                    <option v-for="audio in props.tenantAudios" :key="'st-' + audio.id" :value="audio.asterisk_sound ?? ''" :disabled="!audio.asterisk_sound">
+                                        {{ audio.name }} ({{ audio.kind }}){{ !audio.asterisk_sound ? ' — ' + t('non copié sur Asterisk') : '' }}
+                                    </option>
+                                    <option v-if="settings.survey_thanks_sound && !props.tenantAudios.some((a) => a.asterisk_sound === settings.survey_thanks_sound)" :value="settings.survey_thanks_sound">{{ settings.survey_thanks_sound }}</option>
+                                </select>
+                                <InputError :message="settings.errors.survey_thanks_sound" />
+                            </div>
+                        </div>
                         <p class="text-sm text-muted-foreground">
                             {{
                                 t(

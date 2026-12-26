@@ -13,8 +13,10 @@ class QueueReportService
      * @param  array<string,mixed>  $filters
      * @return array{summary:array<string,mixed>,byQueue:list<array<string,mixed>>}
      */
-    public function overview(Team $team, array $filters): array
-    {
+    public function overview(
+        Team $team,
+        array $filters,
+    ): array {
         [$from, $to] = $this->range($filters);
         $queueName = $this->queueName($filters);
 
@@ -22,7 +24,15 @@ class QueueReportService
             ->where('team_id', $team->id)
             ->whereBetween('occurred_at', [$from, $to])
             ->when($queueName, fn ($q) => $q->where('queue_name', $queueName))
-            ->get(['queue_name', 'call_id', 'event', 'data1', 'data2', 'data3', 'occurred_at']);
+            ->get([
+                'queue_name',
+                'call_id',
+                'event',
+                'data1',
+                'data2',
+                'data3',
+                'occurred_at',
+            ]);
 
         $byQueue = $events->groupBy(fn ($e) => (string) ($e->queue_name ?? ''))->map(function (Collection $group, string $name) use ($team) {
             return $this->queueMetrics($name, $group, $team);
@@ -40,8 +50,11 @@ class QueueReportService
      * @param  Collection<int,QueueEvent>  $events
      * @return array<string,mixed>
      */
-    private function queueMetrics(string $queueName, Collection $events, Team $team): array
-    {
+    private function queueMetrics(
+        string $queueName,
+        Collection $events,
+        Team $team,
+    ): array {
         $entered = $events->where('event', 'ENTERQUEUE')->count();
         $connected = $events->where('event', 'CONNECT')->count();
         $abandoned = $events->where('event', 'ABANDON');
@@ -101,8 +114,12 @@ class QueueReportService
             'connected' => $connected,
             'abandoned' => $abandoned,
             'timeouts' => $timeouts,
-            'answer_rate' => $entered > 0 ? round(($connected / $entered) * 100, 2) : null,
-            'abandonment_rate' => $entered > 0 ? round(($abandoned / $entered) * 100, 2) : null,
+            'answer_rate' => $entered > 0
+                ? round(($connected / $entered) * 100, 2)
+                : null,
+            'abandonment_rate' => $entered > 0
+                ? round(($abandoned / $entered) * 100, 2)
+                : null,
         ];
     }
 
@@ -139,10 +156,17 @@ class QueueReportService
      */
     private function range(array $filters): array
     {
-        $to = ! empty($filters['to']) ? Carbon::parse((string) $filters['to'])->endOfDay() : now();
-        $from = ! empty($filters['from']) ? Carbon::parse((string) $filters['from'])->startOfDay() : $to->copy()->subDays(6)->startOfDay();
+        $to = ! empty($filters['to'])
+            ? Carbon::parse((string) $filters['to'])->endOfDay()
+            : now();
+        $from = ! empty($filters['from'])
+            ? Carbon::parse((string) $filters['from'])->startOfDay()
+            : $to->copy()->subDays(6)->startOfDay();
         if ($from->gt($to)) {
-            [$from, $to] = [$to->copy()->startOfDay(), $from->copy()->endOfDay()];
+            [$from, $to] = [
+                $to->copy()->startOfDay(),
+                $from->copy()->endOfDay(),
+            ];
         }
 
         return [$from, $to];
@@ -155,6 +179,8 @@ class QueueReportService
     {
         $queue = $filters['queue'] ?? null;
 
-        return is_string($queue) && $queue !== '' && $queue !== 'all' ? $queue : null;
+        return is_string($queue) && $queue !== '' && $queue !== 'all'
+            ? $queue
+            : null;
     }
 }

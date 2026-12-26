@@ -57,9 +57,11 @@ class CampaignsController extends Controller
         $campaigns = $currentTeam->campaigns()
             ->withCount([
                 'contacts',
-                'contacts as open_contacts_count' => fn ($query) => $query->whereIn('status', array_map(fn (ContactStatus $s) => $s->value, ContactStatus::open())),
+                'contacts as open_contacts_count' => fn ($query) => $query
+                    ->whereIn('status', array_map(fn (ContactStatus $s) => $s->value, ContactStatus::open())),
                 'attempts',
-                'attempts as connected_count' => fn ($query) => $query->where('result', 'connected'),
+                'attempts as connected_count' => fn ($query) => $query
+                    ->where('result', 'connected'),
             ])
             ->latest()
             ->paginate($perPage)
@@ -83,9 +85,15 @@ class CampaignsController extends Controller
         $allCampaigns = $currentTeam->campaigns();
         $stats = [
             'total' => (clone $allCampaigns)->count(),
-            'running' => (clone $allCampaigns)->where('status', CampaignStatus::Running)->count(),
-            'paused' => (clone $allCampaigns)->where('status', CampaignStatus::Paused)->count(),
-            'contacts' => (int) CampaignContact::query()->whereIn('campaign_id', $currentTeam->campaigns()->select('id'))->count(),
+            'running' => (clone $allCampaigns)
+                ->where('status', CampaignStatus::Running)
+                ->count(),
+            'paused' => (clone $allCampaigns)
+                ->where('status', CampaignStatus::Paused)
+                ->count(),
+            'contacts' => (int) CampaignContact::query()
+                ->whereIn('campaign_id', $currentTeam->campaigns()->select('id'))
+                ->count(),
         ];
 
         return Inertia::render('campaigns/Index', [
@@ -120,7 +128,13 @@ class CampaignsController extends Controller
         [$data, $agentIds, $dispositions] = $request->payload();
 
         $campaign = $this->manager
-            ->create($currentTeam, $request->user(), $data, $agentIds, $dispositions);
+            ->create(
+                $currentTeam,
+                $request->user(),
+                $data,
+                $agentIds,
+                $dispositions
+            );
 
         Inertia::flash('toast', [
             'type' => 'success',
@@ -146,11 +160,13 @@ class CampaignsController extends Controller
         $filters = $request->filters();
 
         $contacts = $campaign->contacts()
-            ->with('disposition:id,label')
-            ->when($filters['status'] ?? null, fn ($query, $status) => $query->where('status', $status))
+            ->with(['disposition:id,label', 'latestAttempt.agent:id,name'])
+            ->when($filters['status'] ?? null, fn ($query, $status) => $query
+                ->where('status', $status))
             ->when($filters['search'] ?? null, function ($query, $search) {
                 $like = '%'.addcslashes($search, '%_\\').'%';
-                $query->where(fn ($query) => $query->where('phone', 'like', $like)
+                $query->where(fn ($query) => $query
+                    ->where('phone', 'like', $like)
                     ->orWhere('first_name', 'like', $like)
                     ->orWhere('last_name', 'like', $like)
                     ->orWhere('company', 'like', $like));
@@ -161,10 +177,15 @@ class CampaignsController extends Controller
             ->through(fn (CampaignContact $contact) => [
                 ...$contact->toCard(),
                 'disposition' => $contact->disposition?->label,
+                'agent' => $contact->latestAttempt?->agent?->name,
             ]);
 
-        $agents = $campaign->queue?->members()->orderBy('name')->get(['users.id', 'users.name']) ?? collect();
-        $statuses = $agents->isEmpty() ? [] : rescue(fn () => $presence->statusesFor($agents, $currentTeam), [], false);
+        $agents = $campaign->queue?->members()
+            ->orderBy('name')
+            ->get(['users.id', 'users.name']) ?? collect();
+        $statuses = $agents->isEmpty()
+            ? []
+            : rescue(fn () => $presence->statusesFor($agents, $currentTeam), [], false);
 
         return Inertia::render('campaigns/Show', [
             'campaign' => $this->campaignData($campaign),
@@ -173,17 +194,26 @@ class CampaignsController extends Controller
             'agents' => $agents->map(fn (User $agent) => [
                 'id' => $agent->id,
                 'name' => $agent->name,
-                'presence' => $statuses[$agent->id] ?? AsteriskQueueMembers::OFFLINE,
+                'presence' => $statuses[$agent->id]
+                    ?? AsteriskQueueMembers::OFFLINE,
             ])->values()->all(),
             'contacts' => $contacts,
             'filters' => $filters,
-            'contactStatuses' => collect(ContactStatus::cases())->map(fn (ContactStatus $s) => ['value' => $s->value, 'label' => $s->label()])->all(),
+            'contactStatuses' => collect(ContactStatus::cases())
+                ->map(fn (ContactStatus $s) => [
+                    'value' => $s->value,
+                    'label' => $s->label(),
+                ])
+                ->all(),
             'canManage' => $this->canManage($request->user(), $currentTeam),
             'enabled' => $currentTeam->plan()->allows('campaigns'),
             'survey' => [
                 'questions' => $campaign->surveyQuestions()->count(),
                 'responses' => $campaign->surveyResponses()->count(),
-                'completed' => $campaign->surveyResponses()->whereNotNull('completed_at')->count(),
+                'completed' => $campaign
+                    ->surveyResponses()
+                    ->whereNotNull('completed_at')
+                    ->count(),
             ],
         ]);
     }
@@ -200,24 +230,27 @@ class CampaignsController extends Controller
         return Inertia::render('campaigns/Form', [
             'campaign' => [
                 ...$this->campaignData($campaign),
-                'agentIds' => $campaign->queue?->members()->pluck('users.id')->all() ?? [],
+                'agentIds' => $campaign->queue?->members()
+                    ->pluck('users.id')
+                    ->all() ?? [],
             ],
             ...$this->formOptions($currentTeam, $agents),
         ]);
     }
 
     public function update(
-        Request $request,
+        CampaignRequest $request,
         Team $currentTeam,
         Campaign $campaign,
     ): RedirectResponse {
         $this->ensureTeamCampaign($currentTeam, $campaign);
         $this->authorizeManage($request->user(), $currentTeam);
+
         if (! $campaign->isCallbackList()) {
             $this->limits->ensureFeature($currentTeam, 'campaigns', 'name');
         }
 
-        [$data, $agentIds, $dispositions] = $this->validated($request, $currentTeam);
+        [$data, $agentIds, $dispositions] = $request->payload();
 
         $this->manager->update($campaign, $data, $agentIds, $dispositions);
 
@@ -269,9 +302,14 @@ class CampaignsController extends Controller
 
             $this->manager->start($campaign);
         } elseif ($action === 'pause') {
-            $campaign->update(['status' => CampaignStatus::Paused]);
+            $campaign->update([
+                'status' => CampaignStatus::Paused,
+            ]);
         } elseif ($action === 'complete') {
-            $campaign->update(['status' => CampaignStatus::Completed, 'completed_at' => now()]);
+            $campaign->update([
+                'status' => CampaignStatus::Completed,
+                'completed_at' => now(),
+            ]);
         } else {
             abort(404);
         }
@@ -316,15 +354,15 @@ class CampaignsController extends Controller
         return response()->streamDownload(function () use ($campaign) {
             $out = fopen('php://output', 'w');
             fwrite($out, "\xEF\xBB\xBF");
-            fputcsv($out, ['telephone', 'prenom', 'nom', 'entreprise', 'email', 'statut', 'tentatives', 'dernier_resultat', 'qualification', 'prochain_appel', 'notes'], ';', '"', '');
+            fputcsv($out, ['telephone', 'prenom', 'nom', 'entreprise', 'email', 'statut', 'tentatives', 'dernier_resultat', 'qualification', 'agent', 'prochain_appel', 'notes'], ';', '"', '');
 
-            $campaign->contacts()->with('disposition:id,label')->orderBy('id')
+            $campaign->contacts()->with(['disposition:id,label', 'latestAttempt.agent:id,name'])->orderBy('id')
                 ->chunkById(1000, function ($contacts) use ($out) {
                     foreach ($contacts as $contact) {
                         fputcsv($out, [
                             $contact->phone, $contact->first_name, $contact->last_name, $contact->company, $contact->email,
                             $contact->status->label(), $contact->attempts, $contact->last_result?->label(),
-                            $contact->disposition?->label, $contact->next_attempt_at?->format('Y-m-d H:i'), $contact->notes,
+                            $contact->disposition?->label, $contact->latestAttempt?->agent?->name, $contact->next_attempt_at?->format('Y-m-d H:i'), $contact->notes,
                         ], ';', '"', '');
                     }
                 });
@@ -357,39 +395,68 @@ class CampaignsController extends Controller
             'voicemailSound' => $campaign->voicemail_sound,
             'abandonSound' => $campaign->abandon_sound,
             'maxAttempts' => $campaign->max_attempts,
-            'retryMinutes' => [...Campaign::DEFAULT_RETRY_MINUTES, ...(array) ($campaign->retry_minutes ?? [])],
+            'retryMinutes' => [
+                ...Campaign::DEFAULT_RETRY_MINUTES,
+                ...(array) ($campaign->retry_minutes ?? []),
+            ],
             'timezone' => $campaign->timezone,
             'schedule' => $campaign->scheduleWindow(),
             'script' => $campaign->script,
             'startedAt' => $campaign->started_at?->toIso8601String(),
-            'dispositions' => $campaign->dispositions->map(fn (CampaignDisposition $d) => [
-                'id' => $d->id,
-                'label' => $d->label,
-                'outcome' => $d->outcome->value,
-                'retry_minutes' => $d->retry_minutes,
-            ])->values()->all(),
+            'dispositions' => $campaign
+                ->dispositions
+                ->map(fn (CampaignDisposition $d) => [
+                    'id' => $d->id,
+                    'label' => $d->label,
+                    'outcome' => $d->outcome->value,
+                    'retry_minutes' => $d->retry_minutes,
+                ])
+                ->values()
+                ->all(),
         ];
     }
 
     /** @return array<string, mixed> */
-    private function formOptions(Team $team, TeamAgents $agents): array
-    {
+    private function formOptions(
+        Team $team,
+        TeamAgents $agents,
+    ): array {
         return [
             'agents' => $agents->for($team)->map(fn (User $agent) => [
                 'id' => $agent->id,
                 'name' => $agent->name,
                 'extension' => $agent->phoneExtensionFor($team)?->extension,
             ])->values()->all(),
-            'dialModes' => collect(DialMode::cases())->map(fn (DialMode $m) => ['value' => $m->value, 'label' => $m->label()])->all(),
-            'outcomes' => collect(DispositionOutcome::cases())->map(fn (DispositionOutcome $o) => ['value' => $o->value, 'label' => $o->label()])->all(),
+            'dialModes' => collect(DialMode::cases())->map(fn (DialMode $m) => [
+                'value' => $m->value,
+                'label' => $m->label(),
+            ])->all(),
+            'outcomes' => collect(DispositionOutcome::cases())->map(fn (DispositionOutcome $o) => [
+                'value' => $o->value,
+                'label' => $o->label(),
+            ])->all(),
             'defaultDispositions' => CampaignDisposition::DEFAULTS,
             'defaultRetryMinutes' => Campaign::DEFAULT_RETRY_MINUTES,
             'defaultSchedule' => Campaign::DEFAULT_SCHEDULE,
             'defaultDialPrefix' => config('asterisk.campaigns.dial_prefix'),
             // Shown when "Numéro présenté" is left empty (the team's main number).
             'defaultCallerId' => $team->mainNumber(),
-            'teamNumbers' => $team->inboundNumbers()->orderBy('number')->pluck('number')->all(),
-            'timezones' => ['Africa/Bamako', 'Africa/Abidjan', 'Africa/Dakar', 'Africa/Ouagadougou', 'Africa/Niamey', 'Africa/Conakry', 'Africa/Lagos', 'Europe/Paris', 'UTC'],
+            'teamNumbers' => $team
+                ->inboundNumbers()
+                ->orderBy('number')
+                ->pluck('number')
+                ->all(),
+            'timezones' => [
+                'Africa/Bamako',
+                'Africa/Abidjan',
+                'Africa/Dakar',
+                'Africa/Ouagadougou',
+                'Africa/Niamey',
+                'Africa/Conakry',
+                'Africa/Lagos',
+                'Europe/Paris',
+                'UTC',
+            ],
         ];
     }
 

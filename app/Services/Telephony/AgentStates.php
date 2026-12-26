@@ -82,7 +82,9 @@ class AgentStates
         ?string $label = null,
     ): AgentStatus {
         $reason = $state === AgentState::NotReady ? $reason : null;
-        $reasonName = $state === AgentState::NotReady ? ($reason?->name ?? $label) : null;
+        $reasonName = $state === AgentState::NotReady
+            ? ($reason?->name ?? $label)
+            : null;
         $current = $this->current($user, $team);
         $previous = $current->state ?? AgentState::Ready;
 

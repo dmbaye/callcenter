@@ -18,8 +18,10 @@ use Inertia\Response;
 
 class MetaOAuthController extends Controller
 {
-    public function redirect(Request $request, Team $currentTeam): RedirectResponse
-    {
+    public function redirect(
+        Request $request,
+        Team $currentTeam,
+    ): RedirectResponse {
         abort_unless($request->user()?->hasTeamPermission($currentTeam, TeamPermission::ManageMessaging), 403);
 
         $appId = config('services.meta.app_id');
@@ -45,7 +47,7 @@ class MetaOAuthController extends Controller
             'response_type' => 'code',
         ]);
 
-        $version = config('services.meta.graph_version', 'v23.0');
+        $version = config('services.meta.graph_version', 'v27.0');
 
         return redirect("https://www.facebook.com/{$version}/dialog/oauth?{$query}");
     }
@@ -85,7 +87,7 @@ class MetaOAuthController extends Controller
         $user = $team->members()->where('users.id', (int) $payload['user_id'])->firstOrFail();
         abort_unless($user->hasTeamPermission($team, TeamPermission::ManageMessaging), 403);
 
-        $version = config('services.meta.graph_version', 'v23.0');
+        $version = config('services.meta.graph_version', 'v27.0');
 
         $tokenResponse = Http::get("https://graph.facebook.com/{$version}/oauth/access_token", [
             'client_id' => config('services.meta.app_id'),
@@ -180,8 +182,10 @@ class MetaOAuthController extends Controller
         return redirect()->route('messaging.meta.select', ['current_team' => $team->slug]);
     }
 
-    public function select(Request $request, Team $currentTeam): Response|RedirectResponse
-    {
+    public function select(
+        Request $request,
+        Team $currentTeam,
+    ): Response|RedirectResponse {
         abort_unless($request->user()?->hasTeamPermission($currentTeam, TeamPermission::ManageMessaging), 403);
         abort_unless((int) session('meta_oauth_team_id') === $currentTeam->id, 403);
 
@@ -194,8 +198,10 @@ class MetaOAuthController extends Controller
         ]);
     }
 
-    public function connect(Request $request, Team $currentTeam): RedirectResponse
-    {
+    public function connect(
+        Request $request,
+        Team $currentTeam,
+    ): RedirectResponse {
         abort_unless($request->user()?->hasTeamPermission($currentTeam, TeamPermission::ManageMessaging), 403);
         abort_unless((int) session('meta_oauth_team_id') === $currentTeam->id, 403);
 
@@ -223,7 +229,7 @@ class MetaOAuthController extends Controller
             ]
         );
 
-        $version = config('services.meta.graph_version', 'v23.0');
+        $version = config('services.meta.graph_version', 'v27.0');
         Http::post("https://graph.facebook.com/{$version}/{$data['page_id']}/subscribed_apps", [
             'subscribed_fields' => 'messages,messaging_postbacks,message_deliveries,message_reads,message_echoes',
             'access_token' => $data['page_access_token'],
@@ -255,8 +261,10 @@ class MetaOAuthController extends Controller
             ->with('success', __('Meta channel connected.'));
     }
 
-    public function connectWhatsApp(Request $request, Team $currentTeam): RedirectResponse
-    {
+    public function connectWhatsApp(
+        Request $request,
+        Team $currentTeam,
+    ): RedirectResponse {
         abort_unless($request->user()?->hasTeamPermission($currentTeam, TeamPermission::ManageMessaging), 403);
         abort_unless((int) session('meta_oauth_team_id') === $currentTeam->id, 403);
 

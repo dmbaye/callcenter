@@ -9,7 +9,7 @@ import { initializeFlashToast } from '@/lib/flashToast';
 import { initializeI18n } from '@/lib/i18n';
 import { initializeTeamHeader } from '@/lib/teamHeader';
 
-const appName = import.meta.env.VITE_APP_NAME || 'Callcenter';
+const appName = import.meta.env.VITE_APP_NAME || 'BaroHub';
 
 // Interface language (French by default, English per user).
 initializeI18n();

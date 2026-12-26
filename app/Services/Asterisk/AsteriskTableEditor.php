@@ -43,9 +43,19 @@ class AsteriskTableEditor
         'queue_log' => ['Journaux', true],
     ];
 
-    public function __construct(private ?AsteriskAmi $ami = null) {}
+    public function __construct(
+        private ?AsteriskAmi $ami = null,
+    ) {}
 
-    private const BINARY_TYPES = ['bytea', 'blob', 'tinyblob', 'mediumblob', 'longblob', 'binary', 'varbinary'];
+    private const BINARY_TYPES = [
+        'bytea',
+        'blob',
+        'tinyblob',
+        'mediumblob',
+        'longblob',
+        'binary',
+        'varbinary',
+    ];
 
     /** @var array<string, list<array<string, mixed>>> */
     private array $columnCache = [];
@@ -114,8 +124,11 @@ class AsteriskTableEditor
      *
      * @return LengthAwarePaginator<int, array<string, mixed>>
      */
-    public function rows(string $table, ?string $search, int $perPage = 25): LengthAwarePaginator
-    {
+    public function rows(
+        string $table,
+        ?string $search,
+        int $perPage = 25,
+    ): LengthAwarePaginator {
         $columns = $this->columns($table);
         $plain = array_values(array_map(fn ($c) => $c['name'], array_filter($columns, fn ($c) => ! $c['binary'])));
         $binary = array_values(array_map(fn ($c) => $c['name'], array_filter($columns, fn ($c) => $c['binary'])));
@@ -133,16 +146,23 @@ class AsteriskTableEditor
 
         $this->applyOrder($query, $table, $plain);
 
-        return $query->paginate($perPage)->through(fn ($row) => (array) $row);
+        return $query
+            ->paginate($perPage)
+            ->through(fn ($row) => (array) $row);
     }
 
     /** @param  array<string, mixed>  $values */
-    public function create(string $table, array $values, string $actor): void
-    {
+    public function create(
+        string $table,
+        array $values,
+        string $actor,
+    ): void {
         $data = $this->writable($table, $values, creating: true);
 
         if ($data === []) {
-            throw ValidationException::withMessages(['values' => __('Fill in at least one column.')]);
+            throw ValidationException::withMessages([
+                'values' => __('Fill in at least one column.'),
+            ]);
         }
 
         $this->connection()->table($table)->insert($data);
@@ -154,21 +174,35 @@ class AsteriskTableEditor
      * @param  array<string, mixed>  $identity  the row as it was shown (key columns, or every column)
      * @param  array<string, mixed>  $values
      */
-    public function update(string $table, array $identity, array $values, string $actor): void
-    {
+    public function update(
+        string $table,
+        array $identity,
+        array $values,
+        string $actor,
+    ): void {
         $data = $this->writable($table, $values, creating: false);
         $affected = $this->matching($table, $identity)->update($data);
 
-        $this->audit('update', $table, $actor, ['row' => $identity, 'values' => $data, 'affected' => $affected]);
+        $this->audit('update', $table, $actor, [
+            'row' => $identity,
+            'values' => $data,
+            'affected' => $affected,
+        ]);
         $this->reloadAfterWrite($table);
     }
 
     /** @param  array<string, mixed>  $identity */
-    public function delete(string $table, array $identity, string $actor): void
-    {
+    public function delete(
+        string $table,
+        array $identity,
+        string $actor,
+    ): void {
         $affected = $this->matching($table, $identity)->delete();
 
-        $this->audit('delete', $table, $actor, ['row' => $identity, 'affected' => $affected]);
+        $this->audit('delete', $table, $actor, [
+            'row' => $identity,
+            'affected' => $affected,
+        ]);
         $this->reloadAfterWrite($table);
     }
 
@@ -177,8 +211,11 @@ class AsteriskTableEditor
      *
      * @param  array<string, mixed>  $identity
      */
-    public function binary(string $table, array $identity, string $column): ?string
-    {
+    public function binary(
+        string $table,
+        array $identity,
+        string $column,
+    ): ?string {
         $meta = collect($this->columns($table))->firstWhere('name', $column);
 
         if ($meta === null || ! $meta['binary']) {
@@ -187,7 +224,9 @@ class AsteriskTableEditor
 
         $value = $this->matching($table, $identity)->value($column);
 
-        return is_resource($value) ? (string) stream_get_contents($value) : ($value !== null ? (string) $value : null);
+        return is_resource($value)
+            ? (string) stream_get_contents($value)
+            : ($value !== null ? (string) $value : null);
     }
 
     /**
@@ -196,8 +235,10 @@ class AsteriskTableEditor
      *
      * @param  array<string, mixed>  $identity
      */
-    private function matching(string $table, array $identity): Builder
-    {
+    private function matching(
+        string $table,
+        array $identity,
+    ): Builder {
         $columns = collect($this->columns($table));
         $key = $this->primaryKey($table);
         $match = $key !== []
@@ -208,7 +249,9 @@ class AsteriskTableEditor
 
         foreach ($match as $name) {
             if (! array_key_exists($name, $identity)) {
-                throw ValidationException::withMessages(['row' => __('The row to change is incomplete. Reload the page.')]);
+                throw ValidationException::withMessages([
+                    'row' => __('The row to change is incomplete. Reload the page.'),
+                ]);
             }
 
             $identity[$name] === null
@@ -234,8 +277,11 @@ class AsteriskTableEditor
      * @param  array<string, mixed>  $values
      * @return array<string, mixed>
      */
-    private function writable(string $table, array $values, bool $creating): array
-    {
+    private function writable(
+        string $table,
+        array $values,
+        bool $creating,
+    ): array {
         $data = [];
 
         foreach ($this->columns($table) as $column) {
@@ -246,7 +292,9 @@ class AsteriskTableEditor
             }
 
             $value = $values[$name];
-            $value = is_string($value) ? $value : ($value === null ? null : (string) $value);
+            $value = is_string($value)
+                ? $value
+                : ($value === null ? null : (string) $value);
 
             if ($value === '' || $value === null) {
                 if ($creating && ($column['auto'] || ! $column['nullable'])) {
@@ -263,8 +311,11 @@ class AsteriskTableEditor
     }
 
     /** @param  list<array<string, mixed>>  $columns */
-    private function applySearch(Builder $query, array $columns, string $search): void
-    {
+    private function applySearch(
+        Builder $query,
+        array $columns,
+        string $search,
+    ): void {
         $pgsql = $this->connection()->getDriverName() === 'pgsql';
 
         $query->where(function (Builder $where) use ($columns, $search, $pgsql) {
@@ -281,8 +332,11 @@ class AsteriskTableEditor
     }
 
     /** @param  list<string>  $plain */
-    private function applyOrder(Builder $query, string $table, array $plain): void
-    {
+    private function applyOrder(
+        Builder $query,
+        string $table,
+        array $plain,
+    ): void {
         foreach (['start', 'eventtime', 'time', 'calldate', 'origtime', 'created_at'] as $time) {
             if (in_array($time, $plain, true)) {
                 $query->orderByDesc($time);
@@ -311,7 +365,9 @@ class AsteriskTableEditor
 
     private function wrap(string $identifier): string
     {
-        return $this->connection()->getQueryGrammar()->wrap($identifier);
+        return $this->connection()
+            ->getQueryGrammar()
+            ->wrap($identifier);
     }
 
     /**
@@ -341,8 +397,12 @@ class AsteriskTableEditor
     }
 
     /** @param  array<string, mixed>  $context */
-    private function audit(string $action, string $table, string $actor, array $context): void
-    {
+    private function audit(
+        string $action,
+        string $table,
+        string $actor,
+        array $context,
+    ): void {
         Log::info("[asterisk-table] {$action} {$table} by {$actor}", $context);
     }
 }

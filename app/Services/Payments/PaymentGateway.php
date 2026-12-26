@@ -26,7 +26,12 @@ interface PaymentGateway
      *
      * @return array{url: string, reference: string|null} the payment page, and the provider's id for the payment
      */
-    public function initialize(Payment $payment, User $customer, string $description, string $returnUrl): array;
+    public function initialize(
+        Payment $payment,
+        User $customer,
+        string $description,
+        string $returnUrl
+    ): array;
 
     /**
      * The real state of a payment. `status`: ACCEPTED, REFUSED or PENDING.

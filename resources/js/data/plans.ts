@@ -84,9 +84,9 @@ export function planHighlights(plan: Plan): PlanLine[] {
             text:
                 limits.agents === null
                     ? 'Agents illimités'
-                    : `${limits.agents} agents inclus` +
+                    : `Minimum ${limits.agents} agent${(limits.agents ?? 0) > 1 ? 's' : ''}` +
                       (plan.extraAgentPrice
-                          ? ` (+${formatNumber(plan.extraAgentPrice)} F / agent supp.)`
+                          ? ` (${formatNumber(plan.extraAgentPrice)} F / agent / mois)`
                           : ''),
             included: true,
         },
@@ -101,13 +101,23 @@ export function planHighlights(plan: Plan): PlanLine[] {
             included: true,
         },
         {
+            key: 'messaging',
+            text: 'Messagerie sociale (Facebook, WhatsApp (bientôt), Instagram (bientôt)) — boîte de réception partagée',
+            included: features.messaging,
+        },
+        ...(features.messaging ? [{
+            key: 'whatsapp_fees' as const,
+            text: 'Frais de messages WhatsApp (Meta) non inclus',
+            included: false,
+        }] : []),
+        {
             key: 'supervision',
             text: 'Supervision en direct, écoute et chuchotement',
             included: features.monitoring,
         },
         {
             key: 'queues',
-            text: unlimited(limits.queues, "file d'appels", "files d'appels"),
+            text: limits.queues === null ? "Files d'appels illimitées" : `${limits.queues} files d'appels`,
             included: true,
         },
         {
@@ -202,13 +212,14 @@ export const comparisonSections: ComparisonSection[] = [
             { label: 'Softphone dans le navigateur', value: always },
             {
                 label: "Files d'appels",
-                value: (p) => limitText(p.limits.queues),
+                value: (p) => p.limits.queues === null ? 'Illimitées' : String(p.limits.queues),
             },
             { label: 'Menus vocaux (SVI) et numéros', value: always },
             { label: "Horaires d'ouverture et jours fériés", value: always },
             { label: 'Demandes de rappel des clients', value: always },
             { label: 'Fiche client à l’arrivée de l’appel', value: always },
             { label: "Qualification et transfert d'appel", value: always },
+            { label: 'Messagerie sociale (Facebook, WhatsApp (bientôt), Instagram (bientôt))', value: (p) => p.features.messaging ?? false },
             {
                 label: 'Historique des appels',
                 value: (p) => `${p.limits.history_months} mois`,

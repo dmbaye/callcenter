@@ -54,8 +54,8 @@ return [
     'plans' => [
         'starter' => [
             'name' => 'Essentiel',
-            'tagline' => 'Pour les petites équipes qui quittent les téléphones partagés.',
-            'monthly_price' => 50000,
+            'tagline' => 'Pour les petites équipes : appels et usage interne, sans inbox sociale.',
+            'monthly_price' => 37500, // 5 agents minimum x 7 500 F
             'highlighted' => false,
             'limits' => [
                 'agents' => 5,
@@ -68,7 +68,7 @@ return [
                 'outbound_minutes' => 0,
                 'recording_days' => 0,
             ],
-            'extra_agent_price' => 8000,
+            'extra_agent_price' => 7500,
             'features' => [
                 'monitoring' => true,
                 'campaigns' => false,
@@ -79,17 +79,18 @@ return [
                 'full_hd_video' => false,
                 'recording' => false,
                 'call_recording' => false,
+                'messaging' => false,
                 'web_widget' => false,
             ],
             'support' => 'E-mail',
         ],
         'pro' => [
             'name' => 'Pro',
-            'tagline' => 'Pour les équipes ventes et support qui gèrent du volume au quotidien.',
-            'monthly_price' => 150000,
+            'tagline' => 'Messagerie sociale et enregistrement pour les équipes qui montent en puissance.',
+            'monthly_price' => 62500, // 5 agents minimum x 12 500 F
             'highlighted' => true,
             'limits' => [
-                'agents' => 15,
+                'agents' => 5,
                 'supervisors' => 3,
                 'queues' => 10,
                 'history_months' => 6,
@@ -99,7 +100,7 @@ return [
                 'outbound_minutes' => 0,
                 'recording_days' => 30,
             ],
-            'extra_agent_price' => 12000,
+            'extra_agent_price' => 12500,
             'features' => [
                 'monitoring' => true,
                 'campaigns' => true,
@@ -110,17 +111,18 @@ return [
                 'full_hd_video' => false,
                 'recording' => false,
                 'call_recording' => true,
+                'messaging' => true,
                 'web_widget' => false,
             ],
             'support' => 'WhatsApp, heures ouvrables',
         ],
         'entreprise' => [
             'name' => 'Entreprise',
-            'tagline' => 'Pour les grands centres de contact, banques et institutions.',
-            'monthly_price' => 400000,
+            'tagline' => 'Tout inclus, plus d’équipes et support prioritaire.',
+            'monthly_price' => 360000, // 20 agents minimum x 18 000 F
             'highlighted' => false,
             'limits' => [
-                'agents' => 50,
+                'agents' => 20,
                 'supervisors' => null,
                 'queues' => null,
                 'history_months' => 12,
@@ -131,7 +133,7 @@ return [
                 'recording_days' => 90,
             ],
             // Monthly price of each agent above the included ones.
-            'extra_agent_price' => 12000,
+            'extra_agent_price' => 18000,
             'features' => [
                 'monitoring' => true,
                 'campaigns' => true,
@@ -142,6 +144,7 @@ return [
                 'full_hd_video' => true,
                 'recording' => true,
                 'call_recording' => true,
+                'messaging' => true,
                 'web_widget' => true,
             ],
             'support' => 'Prioritaire + accompagnement',
@@ -158,7 +161,7 @@ return [
         'private_key' => env('PAYDUNYA_PRIVATE_KEY'),
         'token' => env('PAYDUNYA_TOKEN'),
         // Shown on the PayDunya payment page.
-        'store_name' => env('PAYDUNYA_STORE_NAME', env('APP_NAME', 'Callcenter')),
+        'store_name' => env('PAYDUNYA_STORE_NAME', env('APP_NAME', 'BaroHub')),
         'logo_url' => env('PAYDUNYA_LOGO_URL'),
         // Comma-separated PayDunya channel names to offer (empty = every method enabled on the account).
         'channels' => env('PAYDUNYA_CHANNELS', ''),

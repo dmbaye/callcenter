@@ -18,6 +18,19 @@ class CallStats
 {
     public function __construct(private AsteriskQueueMembers $members) {}
 
+    public function outboundBillsec(
+        Team $team,
+        string $extension,
+        CarbonInterface $from,
+        CarbonInterface $to,
+        bool $excludeCampaigns = true,
+    ): int {
+        return (int) $this->legs($team, $from, $to, $extension)
+            ->filter(fn (array $leg) => ($leg['direction'] ?? null) === 'outbound')
+            ->when($excludeCampaigns, fn ($legs) => $legs->filter(fn (array $leg) => ! ($leg['is_campaign'] ?? false)))
+            ->sum('billsec');
+    }
+
     /**
      * CDR legs of the team between two dates, optionally for one extension.
      * `direction` is inbound when the agent's phone was the dialed side

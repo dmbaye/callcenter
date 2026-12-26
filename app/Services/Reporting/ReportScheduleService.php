@@ -30,8 +30,10 @@ class ReportScheduleService
             ])->values();
     }
 
-    public function savedReports(Team $team, User $user): Collection
-    {
+    public function savedReports(
+        Team $team,
+        User $user,
+    ): Collection {
         return SavedReport::query()
             ->where('team_id', $team->id)
             ->where(fn ($q) => $q->where('is_shared', true)->orWhere('user_id', $user->id))
@@ -42,9 +44,15 @@ class ReportScheduleService
     /**
      * @param  list<string>  $recipients
      */
-    public function create(Team $team, User $user, array $data, array $recipients): ReportSchedule
-    {
-        $report = SavedReport::query()->where('team_id', $team->id)->findOrFail($data['saved_report_id']);
+    public function create(
+        Team $team,
+        User $user,
+        array $data,
+        array $recipients,
+    ): ReportSchedule {
+        $report = SavedReport::query()
+            ->where('team_id', $team->id)
+            ->findOrFail($data['saved_report_id']);
 
         return ReportSchedule::query()->create([
             'team_id' => $team->id,
@@ -60,8 +68,11 @@ class ReportScheduleService
     /**
      * @param  list<string>  $recipients
      */
-    public function update(ReportSchedule $schedule, array $data, array $recipients): void
-    {
+    public function update(
+        ReportSchedule $schedule,
+        array $data,
+        array $recipients,
+    ): void {
         $schedule->update([
             'recipients' => $recipients,
             'frequency' => $data['frequency'],

@@ -16,7 +16,6 @@ import type {
 } from '@/components/campaigns/survey';
 import Heading from '@/components/Heading.vue';
 import InputError from '@/components/InputError.vue';
-import StatCard from '@/components/StatCard.vue';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import {
@@ -337,7 +336,7 @@ onUnmounted(() => {
 <template>
     <Head :title="t('Poste agent — campagnes')" />
 
-    <div class="flex h-full flex-1 flex-col gap-4 overflow-x-auto p-4">
+    <div class="flex h-full flex-1 flex-col gap-4 overflow-x-auto p-4 pb-44 lg:pb-48">
         <div class="flex flex-col gap-3 lg:flex-row lg:items-start lg:justify-between">
             <div>
                 <p class="text-sm font-medium text-muted-foreground">{{ t('Campagnes') }}</p>
@@ -360,11 +359,6 @@ onUnmounted(() => {
             {{ errors.campaign ?? errors.contact }}
         </p>
 
-        <div class="grid gap-4 sm:grid-cols-3">
-            <StatCard :label="t('Appels du jour')" :value="today.calls" />
-            <StatCard :label="t('Contacts joints')" :value="today.connected" tone="info" />
-            <StatCard :label="t('Appels qualifiés')" :value="today.qualified" tone="good" />
-        </div>
 
         <div class="grid gap-6 xl:grid-cols-[22rem_minmax(0,1fr)]">
             <!-- Left: campaigns, callbacks -->
@@ -423,7 +417,7 @@ onUnmounted(() => {
             </aside>
 
             <!-- Main: contact, script, wrap-up -->
-            <section v-if="current" class="grid gap-4 lg:grid-cols-2">
+            <section v-if="current" class="grid items-start gap-4 lg:grid-cols-2">
                 <Card class="overflow-hidden border-slate-200/80 shadow-sm">
                     <CardHeader>
                         <div
@@ -570,71 +564,6 @@ onUnmounted(() => {
                 </Card>
 
                 <div class="space-y-4">
-                    <Card class="overflow-hidden border-slate-200/80 shadow-sm">
-                        <CardHeader class="border-b pb-4"
-                            ><CardTitle>{{
-                                t('Script')
-                            }}</CardTitle></CardHeader
-                        >
-                        <CardContent>
-                            <p
-                                class="text-sm leading-relaxed whitespace-pre-line"
-                            >
-                                {{
-                                    current.campaign.script ||
-                                    t('Aucun script.')
-                                }}
-                            </p>
-                        </CardContent>
-                    </Card>
-
-                    <Card v-if="current.survey" class="overflow-hidden border-slate-200/80 shadow-sm">
-                        <CardHeader
-                            class="flex flex-row items-center justify-between space-y-0 border-b pb-4"
-                        >
-                            <CardTitle>{{ t('Questionnaire') }}</CardTitle>
-                            <Badge
-                                v-if="current.survey.completed"
-                                class="border-transparent bg-positive text-white"
-                                >{{ t('Terminé') }}</Badge
-                            >
-                        </CardHeader>
-                        <CardContent class="space-y-5">
-                            <SurveyForm
-                                v-model="survey.answers"
-                                :questions="current.survey.questions"
-                                :errors="surveyErrors"
-                                :disabled="survey.processing"
-                            />
-                            <div class="flex flex-wrap gap-2 border-t pt-4">
-                                <Button
-                                    :disabled="survey.processing"
-                                    @click="saveSurvey(true)"
-                                    >{{
-                                        current.survey.completed
-                                            ? t('Mettre à jour les réponses')
-                                            : t('Terminer le questionnaire')
-                                    }}</Button
-                                >
-                                <Button
-                                    variant="outline"
-                                    :disabled="
-                                        survey.processing || !survey.isDirty
-                                    "
-                                    @click="saveSurvey(false)"
-                                    >{{ t('Enregistrer le brouillon') }}</Button
-                                >
-                            </div>
-                            <p class="text-xs text-muted-foreground">
-                                {{
-                                    t(
-                                        'Le brouillon est aussi enregistré quand vous qualifiez l’appel. Rappelé plus tard, le contact reprend là où il s’était arrêté.',
-                                    )
-                                }}
-                            </p>
-                        </CardContent>
-                    </Card>
-
                     <Card v-if="canQualify" class="overflow-hidden border-slate-200/80 shadow-sm">
                         <CardHeader class="border-b pb-4"
                             ><CardTitle>{{
@@ -702,6 +631,72 @@ onUnmounted(() => {
                             </form>
                         </CardContent>
                     </Card>
+
+                    <Card class="overflow-hidden border-slate-200/80 shadow-sm">
+                        <CardHeader class="border-b pb-4"
+                            ><CardTitle>{{
+                                t('Script')
+                            }}</CardTitle></CardHeader
+                        >
+                        <CardContent>
+                            <p
+                                class="text-sm leading-relaxed whitespace-pre-line"
+                            >
+                                {{
+                                    current.campaign.script ||
+                                    t('Aucun script.')
+                                }}
+                            </p>
+                        </CardContent>
+                    </Card>
+
+                    <Card v-if="current.survey" class="overflow-hidden border-slate-200/80 shadow-sm">
+                        <CardHeader
+                            class="flex flex-row items-center justify-between space-y-0 border-b pb-4"
+                        >
+                            <CardTitle>{{ t('Questionnaire') }}</CardTitle>
+                            <Badge
+                                v-if="current.survey.completed"
+                                class="border-transparent bg-positive text-white"
+                                >{{ t('Terminé') }}</Badge
+                            >
+                        </CardHeader>
+                        <CardContent class="space-y-5">
+                            <SurveyForm
+                                v-model="survey.answers"
+                                :questions="current.survey.questions"
+                                :errors="surveyErrors"
+                                :disabled="survey.processing"
+                            />
+                            <div class="flex flex-wrap gap-2 border-t pt-4">
+                                <Button
+                                    :disabled="survey.processing"
+                                    @click="saveSurvey(true)"
+                                    >{{
+                                        current.survey.completed
+                                            ? t('Mettre à jour les réponses')
+                                            : t('Terminer le questionnaire')
+                                    }}</Button
+                                >
+                                <Button
+                                    variant="outline"
+                                    :disabled="
+                                        survey.processing || !survey.isDirty
+                                    "
+                                    @click="saveSurvey(false)"
+                                    >{{ t('Enregistrer le brouillon') }}</Button
+                                >
+                            </div>
+                            <p class="text-xs text-muted-foreground">
+                                {{
+                                    t(
+                                        'Le brouillon est aussi enregistré quand vous qualifiez l’appel. Rappelé plus tard, le contact reprend là où il s’était arrêté.',
+                                    )
+                                }}
+                            </p>
+                        </CardContent>
+                    </Card>
+
                 </div>
             </section>
 
@@ -716,6 +711,5 @@ onUnmounted(() => {
                     }}</p>
                 </CardContent>
             </Card>
-        </div>
-    </div>
+        </div>    </div>
 </template>

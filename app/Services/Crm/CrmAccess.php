@@ -10,8 +10,12 @@ use App\Models\User;
 
 class CrmAccess
 {
-    public static function can(User $user, Team $team, string $action, ?CrmObject $object = null): bool
-    {
+    public static function can(
+        User $user,
+        Team $team,
+        string $action,
+        ?CrmObject $object = null,
+    ): bool {
         $role = $user->teamRole($team)?->value;
         if ($role === null) {
             return false;

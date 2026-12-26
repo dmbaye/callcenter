@@ -16,6 +16,7 @@ import {
     CardHeader,
     CardTitle,
 } from '@/components/ui/card';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import {
     Dialog,
     DialogContent,
@@ -65,6 +66,7 @@ const props = defineProps<{
             id: number;
             uniqueid: string;
             duration: number | null;
+            direction?: 'inbound' | 'outbound' | null;
             audio_url: string;
         } | null;
         scorecard: {
@@ -402,8 +404,11 @@ function submitDispute() {
                     <CardTitle>
                         {{ t('Enregistrement de l’appel') }}
                     </CardTitle>
-                    <CardDescription>
-                        {{ evaluation.call_recording?.uniqueid ?? t('Aucun enregistrement associé') }}
+                    <CardDescription class="flex items-center gap-2">
+                        <span>{{ evaluation.call_recording?.uniqueid ?? t('Aucun enregistrement associé') }}</span>
+                        <Badge v-if="evaluation.call_recording?.direction" :variant="evaluation.call_recording.direction === 'inbound' ? 'secondary' : 'outline'">
+                            {{ evaluation.call_recording.direction === 'inbound' ? t('Entrant') : t('Sortant') }}
+                        </Badge>
                     </CardDescription>
                 </CardHeader>
                 <CardContent class="space-y-4">
@@ -414,59 +419,51 @@ function submitDispute() {
                             <div class="flex items-center gap-2">
                                 <Button
                                     type="button"
-                                    variant="outline"
-                                    size="icon"
+                                    variant="icon"
+                                    size="xs"
+                                    class="h-6 w-6 p-0"
                                     @click="skip(-5)"
                                 >
-                                    <SkipBack class="size-4" />
+                                    <SkipBack class="size-3.5" />
                                 </Button>
-
                                 <Button
                                     type="button"
-                                    size="icon"
+                                    variant="icon"
+                                    size="xs"
+                                    class="h-6 w-6 p-0"
                                     @click="togglePlay"
                                 >
-                                    <Pause v-if="playing" class="size-4" />
-
-                                    <Play v-else class="size-4" />
+                                    <Pause v-if="playing" class="size-3.5" />
+                                    <Play v-else class="size-3.5" />
                                 </Button>
-
                                 <Button
                                     type="button"
-                                    variant="outline"
-                                    size="icon"
+                                    variant="icon"
+                                    size="xs"
+                                    class="h-6 w-6 p-0"
                                     @click="skip(5)"
                                 >
-                                    <SkipForward class="size-4" />
+                                    <SkipForward class="size-3.5" />
                                 </Button>
-
-                                <select name="" id="" class="text-xs">
-                                    <option
-                                        value=""
-                                        v-for="rate in [0.75, 1, 1.25, 1.5, 2]"
-                                        :key="rate"
-                                        @selected="setRate(rate)"
-                                    >
-                                        {{ rate }}x
-                                    </option>
-                                </select>
-
-                                <div class="ml-auto text-xs tabular-nums text-muted-foreground">
-                                    {{ formatDuration(Math.floor(currentTime)) }} / {{ formatDuration(duration || evaluation.call_recording.duration) }}
-                                </div>
-                            </div>
-
-                            <div class="flex flex-wrap gap-2">
-                                <Button
-                                    v-for="rate in [0.75, 1, 1.25, 1.5, 2]"
-                                    :key="rate"
-                                    type="button"
-                                    size="xs"
-                                    :variant="playbackRate === rate ? 'default' : 'outline'"
-                                    @click="setRate(rate)"
+                                <Select
+                                    :model-value="String(playbackRate)"
+                                    @update:model-value="(v) => setRate(Number(v))"
                                 >
-                                    {{ rate }}x
-                                </Button>
+                                    <SelectTrigger
+                                        size="sm"
+                                        class="h-6 rounded-full text-xs"
+                                    >
+                                        <SelectValue />
+                                    </SelectTrigger>
+                                    <SelectContent>
+                                        <SelectItem v-for="rate in [0.75, 1, 1.25, 1.5, 2]" :key="rate" :value="String(rate)">
+                                            {{ rate }}x
+                                        </SelectItem>
+                                    </SelectContent>
+                                </Select>
+                                <div class="ml-auto text-xs tabular-nums text-muted-foreground">
+                                    {{ formatDuration(Math.floor(currentTime)) }} / {{ formatDuration(duration || evaluation.call_recording?.duration || 0) }}
+                                </div>
                             </div>
                         </div>
 

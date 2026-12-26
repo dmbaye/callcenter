@@ -7,7 +7,6 @@ import { useAgentQueue } from '@/composables/useAgentQueue';
 import { useWebRTC } from '@/composables/useWebRTC';
 import AppSidebarLayout from '@/layouts/app/AppSidebarLayout.vue';
 import GlobalIncomingCall from '@/components/GlobalIncomingCall.vue';
-import SubscriptionBanner from '@/components/SubscriptionBanner.vue';
 import CampaignCallListener from '@/components/campaigns/CampaignCallListener.vue';
 import AppTour from '@/components/AppTour.vue';
 import { useAppTour } from '@/composables/useAppTour';
@@ -30,10 +29,14 @@ const page = usePage();
  */
 const remoteAudio = ref<HTMLAudioElement | null>(null);
 const lastMessagingUnread = ref<number | null>(null);
+const isNavigating = ref(false);
 const chatSound: HTMLAudioElement | null =
     typeof window !== 'undefined' ? new Audio('/sounds/chat.mp3') : null;
 let lastChatSoundAt = 0;
 let messagingChannelName: string | null = null;
+let messagingPollTimer: number | null = null;
+let removeRouterStart: (() => void) | null = null;
+let removeRouterFinish: (() => void) | null = null;
 
 if (chatSound) {
     chatSound.preload = 'auto';
@@ -86,7 +89,7 @@ watch(
             return;
         }
 
-        if (unread > lastMessagingUnread.value) {
+        if (unread > lastMessagingUnread.value && !isNavigating.value) {
             playChatSound();
         }
 
@@ -94,6 +97,10 @@ watch(
     },
     { immediate: true },
 );
+
+function reloadMessaging() {
+    router.reload({ only: ['messaging'] });
+}
 
 function subscribeMessagingChannel() {
     const echo = getEcho();
@@ -109,7 +116,7 @@ function subscribeMessagingChannel() {
 
     messagingChannelName = name;
     echo.private(name).listen('.messaging.message.received', () => {
-        router.reload({ only: ['messaging'] });
+        reloadMessaging();
     });
 }
 
@@ -276,6 +283,19 @@ const startTourIfNew = () => {
 };
 
 onMounted(() => {
+    removeRouterStart = router.on('start', (event: any) => {
+        const only = event?.detail?.visit?.only;
+        const messagingOnlyReload = Array.isArray(only) && only.length > 0 && only.every((k: string) => k === 'messaging');
+        isNavigating.value = !messagingOnlyReload;
+    });
+    removeRouterFinish = router.on('finish', () => {
+        isNavigating.value = false;
+    });
+    messagingPollTimer = window.setInterval(() => {
+        const teamId = (page.props.currentTeam as { id?: number } | null | undefined)?.id;
+        if (teamId) reloadMessaging();
+    }, 15000);
+
     window.addEventListener('pagehide', onPageHide);
     window.addEventListener('beforeunload', onBeforeUnload);
     window.setTimeout(startTourIfNew, 900);
@@ -283,6 +303,15 @@ onMounted(() => {
 });
 
 onUnmounted(() => {
+    removeRouterStart?.();
+    removeRouterFinish?.();
+    removeRouterStart = null;
+    removeRouterFinish = null;
+    if (messagingPollTimer) {
+        window.clearInterval(messagingPollTimer);
+        messagingPollTimer = null;
+    }
+
     window.removeEventListener('pagehide', onPageHide);
     window.removeEventListener('beforeunload', onBeforeUnload);
     unsubscribeMessagingChannel();
@@ -293,7 +322,6 @@ onUnmounted(() => {
 
 <template>
     <AppSidebarLayout :breadcrumbs="props.breadcrumbs">
-        <SubscriptionBanner />
         <CampaignCallListener />
 
         <!-- Global incoming-call popup -->

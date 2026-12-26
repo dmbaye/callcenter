@@ -66,7 +66,7 @@ const selectedRecording = ref<QueueRow|null>(null);
 const createOpen = ref(false);
 
 watch(() => createForm.call_recording_id, (id) => {
-    const row = props.queue.find((r) => r.id === Number(id));
+    const row = props.queue.data.find((r) => r.id === Number(id));
 
     if (row?.agent?.id) {
         createForm.agent_id = String(row.agent.id);
@@ -74,7 +74,7 @@ watch(() => createForm.call_recording_id, (id) => {
 });
 
 function applyFilters() {
-    filter.get(`/${team()}/qa/evaluations`, {
+    filter.transform((data) => ({ ...data, page: 1 })).get(`/${team()}/qa/evaluations`, {
         preserveState: true,
         preserveScroll: true,
     });
@@ -178,6 +178,18 @@ function statusVariant(status: string) {
                 </div>
 
                 <div class="grid gap-1">
+                    <Label>{{ t('Direction') }}</Label>
+                    <select
+                        v-model="filter.direction"
+                        class="h-[var(--control-h)] w-full rounded-full border border-input bg-[var(--field-bg)] px-3 text-sm shadow-[var(--field-shadow)] outline-none"
+                    >
+                        <option value="">{{ t('Toutes') }}</option>
+                        <option value="inbound">{{ t('Entrant') }}</option>
+                        <option value="outbound">{{ t('Sortant') }}</option>
+                    </select>
+                </div>
+
+                <div class="grid gap-1">
                     <Label>{{ t('Du') }}</Label>
 
                     <Input v-model="filter.date_from" type="date" />
@@ -220,6 +232,7 @@ function statusVariant(status: string) {
                         <TableHeader>
                             <TableRow>
                                 <TableHead>{{ t('Date') }}</TableHead>
+                                <TableHead>{{ t('Direction') }}</TableHead>
                                 <TableHead>{{ t('Appel') }}</TableHead>
                                 <TableHead>{{ t('Agent') }}</TableHead>
                                 <TableHead>{{ t('Durée') }}</TableHead>
@@ -228,9 +241,15 @@ function statusVariant(status: string) {
                             </TableRow>
                         </TableHeader>
                         <TableBody>
-                            <TableRow v-for="row in queue" :key="row.id">
+                            <TableRow v-for="row in queue.data" :key="row.id">
                                 <TableCell>
                                     {{ row.created_at ? formatDateTime(row.created_at) : '—' }}
+                                </TableCell>
+                                <TableCell>
+                                    <Badge v-if="row.direction" :variant="row.direction === 'inbound' ? 'secondary' : 'outline'">
+                                        {{ row.direction === 'inbound' ? t('Entrant') : t('Sortant') }}
+                                    </Badge>
+                                    <span v-else class="text-sm text-muted-foreground">—</span>
                                 </TableCell>
                                 <TableCell class="font-mono text-xs">
                                     {{ row.uniqueid }}
@@ -295,6 +314,14 @@ function statusVariant(status: string) {
                             </TableRow>
                         </TableBody>
                     </Table>
+                    <div class="border-t p-4">
+                        <PaginationBar
+                            :pagination="queue"
+                            :item-label="t('appels')"
+                            @update:page="(p: number) => router.get(`/${team()}/qa/evaluations`, { ...filter.data(), page: p }, { preserveState: true, preserveScroll: true })"
+                            @update:per-page="(n: number) => router.get(`/${team()}/qa/evaluations`, { ...filter.data(), per_page: n, page: 1 }, { preserveState: true, preserveScroll: true })"
+                        />
+                    </div>
                 </CardContent>
             </Card>
 
@@ -383,7 +410,7 @@ function statusVariant(status: string) {
                         >
                             <option :value="0">{{ t('Sélectionner un appel') }}</option>
                             <option
-                                v-for="row in queue"
+                                v-for="row in queueAll"
                                 :key="row.id"
                                 :value="row.id"
                             >

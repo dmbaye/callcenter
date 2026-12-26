@@ -190,6 +190,28 @@ return [
         'max_upload_kb' => (int) env('ASTERISK_MOH_MAX_KB', 20480),
     ],
 
+    'audio' => [
+        'disk' => env('ASTERISK_AUDIO_DISK', 'local'),
+        'ffmpeg' => env('ASTERISK_AUDIO_FFMPEG', env('ASTERISK_MOH_FFMPEG', 'ffmpeg')),
+        // Where tenant audio files are copied for Asterisk playback (must be readable by Asterisk).
+        'sounds_dir' => env('ASTERISK_AUDIO_SOUNDS_DIR', '/var/lib/asterisk/sounds/custom'),
+        // MOH files can be copied to Asterisk's MOH directory.
+        'moh_dir' => env('ASTERISK_AUDIO_MOH_DIR', '/var/lib/asterisk/moh'),
+        // Prefix used when building the Asterisk sound name from sounds_dir.
+        'sound_prefix' => env('ASTERISK_AUDIO_SOUND_PREFIX', 'custom'),
+        'max_upload_kb' => (int) env('ASTERISK_AUDIO_MAX_KB', 20480),
+
+        // When Asterisk runs on another server, push files over SSH/SCP.
+        'remote' => [
+            'enabled' => (bool) env('ASTERISK_AUDIO_REMOTE_ENABLED', false),
+            'host' => env('ASTERISK_AUDIO_REMOTE_HOST'),
+            'user' => env('ASTERISK_AUDIO_REMOTE_USER', 'root'),
+            'port' => (int) env('ASTERISK_AUDIO_REMOTE_PORT', 22),
+            'ssh_key' => env('ASTERISK_AUDIO_REMOTE_SSH_KEY'),
+            'timeout' => (int) env('ASTERISK_AUDIO_REMOTE_TIMEOUT', 20),
+        ],
+    ],
+
     'outbound' => [
         'context' => env('ASTERISK_OUTBOUND_CONTEXT', 'cc-outbound'),
         'dial_timeout' => (int) env('ASTERISK_OUTBOUND_DIAL_TIMEOUT', 60),

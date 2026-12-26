@@ -1,4 +1,4 @@
-# LiveKit server for Callcenter video meetings.
+# LiveKit server for BaroHub video meetings.
 # Install: https://docs.livekit.io/home/self-hosting/vm/  (single binary: livekit-server)
 # Copy to /etc/livekit/livekit.yaml and use deploy/livekit.service.
 

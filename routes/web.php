@@ -26,6 +26,7 @@ use App\Http\Controllers\Marketing\LegalController;
 use App\Http\Controllers\MeetingsController;
 use App\Http\Controllers\Messaging\MessagingChannelController;
 use App\Http\Controllers\Messaging\MessagingConversationController;
+use App\Http\Controllers\Messaging\MessagingPostController;
 use App\Http\Controllers\Messaging\MetaOAuthController;
 use App\Http\Controllers\NotificationsController;
 use App\Http\Controllers\Onboarding\OnboardingController;
@@ -221,15 +222,19 @@ Route::prefix('{current_team}')->where(['current_team' => '(?!settings(?:/|$)|ad
         Route::post('telephony/reconnect', [TelephonyController::class, 'reconnect'])->middleware('throttle:10,1')->name('telephony.reconnect');
         Route::post('telephony/sip-log', [TelephonyController::class, 'sipLog'])->middleware('throttle:60,1')->name('telephony.sip-log');
 
-        Route::prefix('messaging')->name('messaging.')->group(function () {
+        Route::prefix('messaging')->name('messaging.')->middleware(EnsurePlanAllows::class.':messaging')->group(function () {
             Route::get('inbox', [MessagingConversationController::class, 'index'])->name('inbox');
+            Route::get('posts', [MessagingPostController::class, 'index'])->name('posts.index');
+            Route::post('posts', [MessagingPostController::class, 'store'])->name('posts.store');
             Route::patch('conversations/{conversation}', [MessagingConversationController::class, 'update'])->name('conversations.update');
             Route::post('conversations/{conversation}/reply', [MessagingConversationController::class, 'reply'])->name('conversations.reply');
             Route::patch('conversations/{conversation}/messages/{message}', [MessagingConversationController::class, 'updateMessage'])->name('conversations.messages.update');
             Route::delete('conversations/{conversation}/messages/{message}', [MessagingConversationController::class, 'destroyMessage'])->name('conversations.messages.destroy');
+            Route::post('conversations/{conversation}/messages/{message}/retry', [MessagingConversationController::class, 'retryMessage'])->name('conversations.messages.retry');
             Route::get('conversations/{conversation}/details', [MessagingConversationController::class, 'details'])->name('conversations.details');
             Route::get('channels', [MessagingChannelController::class, 'index'])->name('channels.index');
             Route::post('channels', [MessagingChannelController::class, 'store'])->name('channels.store');
+            Route::post('channels/settings', [MessagingChannelController::class, 'updateSettings'])->name('channels.settings.update');
             Route::delete('channels/{channel}', [MessagingChannelController::class, 'destroy'])->name('channels.destroy');
             Route::get('channels/meta/redirect', [MetaOAuthController::class, 'redirect'])->name('meta.redirect');
             Route::get('channels/meta/select', [MetaOAuthController::class, 'select'])->name('meta.select');

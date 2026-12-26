@@ -24,6 +24,8 @@ class PjsipEndpointRequest extends FormRequest
             'allow' => [$creating ? 'required' : 'nullable', 'string', 'max:80', 'regex:/^[a-z0-9_,]+$/i'],
             'password' => [$creating ? 'required' : 'nullable', 'string', 'min:8', 'max:80'],
             'max_contacts' => ['nullable', 'integer', 'between:1,10'],
+            'allow_outbound' => ['nullable', 'boolean'],
+            'outbound_quota_minutes' => ['nullable', 'integer', 'min:0', 'max:525600'],
         ];
     }
 }

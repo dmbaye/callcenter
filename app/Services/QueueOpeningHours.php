@@ -4,6 +4,8 @@ namespace App\Services;
 
 use App\Models\CallQueue;
 use App\Models\QueueHour;
+use Carbon\CarbonInterface;
+use Illuminate\Support\Carbon;
 use RuntimeException;
 
 /**
@@ -11,6 +13,52 @@ use RuntimeException;
  */
 class QueueOpeningHours
 {
+    /**
+     * @return array{open: bool, reason: 'open'|'emergency'|'holiday'|'closed'}
+     */
+    public function status(CallQueue $queue, ?CarbonInterface $at = null): array
+    {
+        $at ??= Carbon::now();
+
+        if ($queue->emergency_closed) {
+            return ['open' => false, 'reason' => 'emergency'];
+        }
+
+        $closures = $queue->relationLoaded('closures')
+            ? $queue->closures
+            : $queue->closures()->get();
+
+        $date = $at->toDateString();
+        $isHoliday = $closures->contains(fn ($closure) => $closure->date?->toDateString() === $date);
+        if ($isHoliday) {
+            return ['open' => false, 'reason' => 'holiday'];
+        }
+
+        $hours = $queue->relationLoaded('hours')
+            ? $queue->hours
+            : $queue->hours()->orderBy('weekday')->get();
+
+        if ($hours->isEmpty()) {
+            return ['open' => true, 'reason' => 'open'];
+        }
+
+        $weekday = $at->dayOfWeekIso - 1; // 0=Monday ... 6=Sunday
+        $time = $at->format('H:i:s');
+
+        $open = $hours->contains(function (QueueHour $row) use ($weekday, $time) {
+            if ((int) $row->weekday !== $weekday) {
+                return false;
+            }
+
+            $opens = (string) $row->opens_at;
+            $closes = (string) $row->closes_at;
+
+            return $time >= $opens && $time < $closes;
+        });
+
+        return ['open' => $open, 'reason' => $open ? 'open' : 'closed'];
+    }
+
     /**
      * Days sharing the same time range are grouped, e.g.
      * [['times' => '08:00-18:00', 'days' => 'mon&tue&wed&thu&fri'], ...].
